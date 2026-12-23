@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { authClient, signOut } from "@/lib/auth/client";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Mark } from "@/components/edu/bits";
-import { addSchool, approveSchool, openOwnerAccount, rejectSchool, setSchoolLive, superAdminHome } from "@/lib/edubharat/platform-api";
+import { addSchool, approveSchool, openOwnerAccount, rejectSchool, seedPrinceSchool, setSchoolLive, superAdminHome } from "@/lib/edubharat/platform-api";
 
 export const Route = createFileRoute("/super-admin")({
   component: SuperAdmin,
@@ -58,6 +58,7 @@ function SuperAdmin() {
               </div>
             </section>
             <ManualAdd onDone={(next) => { setOpened(next); void load(); }} />
+            <PrinceDemo onDone={() => void load()} />
             <section className="mt-8">
               <h2 className="font-display text-3xl">Schools</h2>
               <div className="mt-3 grid gap-3">
@@ -222,6 +223,52 @@ function ManualAdd({ onDone }: { onDone: (opened: Opened) => void }) {
       <input name="email" type="email" required placeholder="Office email" className="min-h-11 rounded-2xl border border-line bg-bg px-3" />
       <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-navy text-white">Create and issue ID</button>
     </form>
+  );
+}
+
+function PrinceDemo({ onDone }: { onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [slip, setSlip] = useState<Awaited<ReturnType<typeof seedPrinceSchool>> | null>(null);
+  async function loadDemo() {
+    setBusy(true);
+    try {
+      const next = await seedPrinceSchool();
+      setSlip(next);
+      onDone();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load Prince School");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const text = slip
+    ? [
+        `Prince School ${slip.orgCode}`,
+        `Office ${slip.officeEmail}`,
+        slip.officePassword ? `Office password ${slip.officePassword}` : "Office password was shown only the first time.",
+        slip.teacherCode ? `Teacher ${slip.teacherCode} / ${slip.teacherPassword}` : "",
+        `Child ${slip.childName} ${slip.childClass}`,
+        `Mobile ${slip.mobile}`,
+        slip.parentCode ? `Parent invite ${slip.parentCode}` : "",
+        slip.studentCode ? `Student invite ${slip.studentCode}` : "",
+      ].filter(Boolean).join("\n")
+    : "";
+  return (
+    <section className="mt-8 rounded-3xl border border-line bg-surface p-4">
+      <h2 className="font-display text-3xl">Prince School demo</h2>
+      <p className="mt-1 text-sm text-muted">Loads 1,000 generated students, today’s attendance, April fees, and one class test. Aarav Meena in 8-A is absent and has a fee due, so you can test the office, a teacher, a parent, and the AI teacher.</p>
+      <button type="button" disabled={busy} className="mt-3 min-h-11 rounded-full bg-navy px-4 text-sm text-white" onClick={() => void loadDemo()}>
+        {busy ? "Loading 1,000 students…" : "Load Prince School"}
+      </button>
+      {slip ? (
+        <div className="mt-3 rounded-2xl bg-mint p-3 text-sm">
+          <p className="font-display text-2xl">{slip.orgCode}</p>
+          {slip.already ? <p>This school is already on the database. Passwords are not shown again.</p> : <p>{slip.students} students loaded. Write these logins down. They are shown once.</p>}
+          <pre className="mt-2 whitespace-pre-wrap font-sans">{text}</pre>
+          <button type="button" className="mt-2 min-h-11 rounded-full border border-line bg-surface px-4" onClick={() => void navigator.clipboard.writeText(text)}>Copy logins</button>
+        </div>
+      ) : null}
+    </section>
   );
 }
 

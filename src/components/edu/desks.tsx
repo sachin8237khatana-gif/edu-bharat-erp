@@ -333,6 +333,7 @@ export function SchoolDesk({ section }: { section: string }) {
         <Card><p className="text-sm text-muted">Present today</p><p className="font-display text-4xl tabular-nums">{present}</p></Card>
         <Card><p className="text-sm text-muted">Pending fees</p><p className="font-display text-3xl tabular-nums">{rupees(pending)}</p></Card>
       </div>
+      <WatchList />
       <Card className="mt-3 h-64">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={chart}>
@@ -348,19 +349,54 @@ export function SchoolDesk({ section }: { section: string }) {
   );
 }
 
+function WatchList() {
+  const { ws, school } = useCampus();
+  if (!school) return null;
+  const mine = ws.learners.filter((learner) => learner.schoolId === school.id);
+  const rows = mine.flatMap((learner) => {
+    const mark = ws.attendance.find((row) => row.learnerId === learner.id && row.day === ws.today);
+    const due = ws.invoices.find((row) => row.learnerId === learner.id && row.status !== "paid");
+    const reasons = [
+      mark && mark.status !== "present" ? mark.status : "",
+      due ? `fee ${rupees(due.amountPaise)}` : "",
+    ].filter(Boolean);
+    return reasons.length ? [{ id: learner.id, name: learner.name, klass: `${learner.classLabel}-${learner.section}`, reasons: reasons.join(" · ") }] : [];
+  });
+  return (
+    <Card className="mt-3">
+      <p className="font-mono text-[11px] tracking-[0.16em] text-marigold uppercase">Call today</p>
+      <h2 className="font-display text-2xl">Attendance and fee watch</h2>
+      <p className="text-sm text-muted">{rows.length} students are absent, late, or have a fee due. Showing the first 8.</p>
+      <div className="mt-2 space-y-2">
+        {rows.slice(0, 8).map((row) => (
+          <p key={row.id} className="text-sm">{row.name} · {row.klass} · {row.reasons}</p>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 function People() {
   const { ws, school, save } = useCampus();
   const [form, setForm] = useState({ name: "", classLabel: "5", section: "A", rollNo: "", guardianName: "", guardianPhone: "", stream: "", consent: false });
   const [staffName, setStaffName] = useState("");
   const [code, setCode] = useState("");
   const [join, setJoin] = useState("");
+  const [query, setQuery] = useState("");
   const [inviteLearner, setInviteLearner] = useState("");
   const [issued, setIssued] = useState<{ teacherCode: string; tempPassword: string } | null>(null);
   if (!school) return null;
+  const people = ws.learners.filter((learner) => {
+    if (learner.schoolId !== school.id) return false;
+    const hay = `${learner.name} ${learner.classLabel} ${learner.section} ${learner.rollNo}`.toLowerCase();
+    return hay.includes(query.trim().toLowerCase());
+  });
   return (
     <div>
       <PageTitle title="People" />
-      {ws.learners.filter((learner) => learner.schoolId === school.id).map((learner) => (
+      <Field label="Find a student" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, class, or roll" />
+      <p className="mb-2 text-sm text-muted">{people.length} match. Showing {Math.min(40, people.length)} so the phone stays usable.</p>
+      {people.slice(0, 40).map((learner) => (
         <div key={learner.id} className="mb-2 flex items-center gap-3">
           <Monogram name={learner.name} />
           <div className="text-sm">
@@ -407,11 +443,14 @@ function People() {
       </Card>
       <Card className="mt-3">
         <h2 className="font-display text-2xl">Invite</h2>
-        <p className="mt-1 text-sm text-muted">A parent or student code is for one child. It works once and expires in 7 days.</p>
-        <select className="mt-2 min-h-11 w-full rounded-2xl border border-line bg-bg px-3" value={inviteLearner} onChange={(event) => setInviteLearner(event.target.value)}>
-          <option value="">Child for this code</option>
-          {ws.learners.filter((learner) => learner.schoolId === school.id).map((learner) => <option key={learner.id} value={learner.id}>{learner.name}</option>)}
-        </select>
+        <p className="mt-1 text-sm text-muted">A parent or student code is for one child. Search above, tap the child, then create the code. It works once and expires in 7 days.</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {people.slice(0, 8).map((learner) => (
+            <button key={learner.id} type="button" className={`min-h-11 rounded-full border px-3 text-sm ${inviteLearner === learner.id ? "border-green bg-green/10" : "border-line"}`} onClick={() => setInviteLearner(learner.id)}>
+              {learner.name} {learner.classLabel}-{learner.section}
+            </button>
+          ))}
+        </div>
         <div className="mt-2 flex flex-wrap gap-2">
           {(["teacher", "parent", "student"] as const).map((role) => (
             <Btn key={role} kind="line" onClick={() => {
@@ -439,22 +478,35 @@ function Fees({ collected, pending }: { collected: number; pending: number }) {
   const { ws, school, save } = useCampus();
   const [title, setTitle] = useState("January fee");
   const [amount, setAmount] = useState("500");
-  const [learnerId, setLearnerId] = useState(ws.learners[0]?.id ?? "");
+  const [learnerId, setLearnerId] = useState("");
+  const [query, setQuery] = useState("");
   if (!school) return null;
+  const matches = ws.learners.filter((learner) => learner.schoolId === school.id && `${learner.name} ${learner.classLabel}`.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8);
+  const chosen = ws.learners.find((learner) => learner.id === learnerId);
   return (
     <div>
       <PageTitle title="Fees" />
       <p className="mb-3 text-sm">Collected {rupees(collected)} · Pending {rupees(pending)}. Receipts are school records, not a card charge.</p>
-      <ParentDesk section="fees" />
       <Card className="mt-3">
-        <div className="grid gap-2 md:grid-cols-3">
+        <div className="grid gap-2 md:grid-cols-2">
           <Field label="Title" value={title} onChange={(event) => setTitle(event.target.value)} />
           <Field label="Rupees" value={amount} onChange={(event) => setAmount(event.target.value)} />
-          <select className="min-h-11 self-end rounded-2xl border border-line bg-bg px-3" value={learnerId} onChange={(event) => setLearnerId(event.target.value)}>
-            {ws.learners.filter((learner) => learner.schoolId === school.id).map((learner) => <option key={learner.id} value={learner.id}>{learner.name}</option>)}
-          </select>
+          <Field label="Find student" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name or class" />
         </div>
-        <Btn className="mt-2" onClick={() => void save({ type: "fee.create", schoolId: school.id, learnerId, title, amountRupees: Number(amount) || 1 })}>Create invoice</Btn>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {matches.map((learner) => (
+            <button key={learner.id} type="button" className={`min-h-11 rounded-full border px-3 text-sm ${learnerId === learner.id ? "border-green bg-green/10" : "border-line"}`} onClick={() => setLearnerId(learner.id)}>
+              {learner.name} {learner.classLabel}-{learner.section}
+            </button>
+          ))}
+        </div>
+        <Btn className="mt-2" onClick={() => {
+          if (!chosen) {
+            toast.error("Choose the student first.");
+            return;
+          }
+          void save({ type: "fee.create", schoolId: school.id, learnerId, title, amountRupees: Number(amount) || 1 });
+        }}>Create invoice{chosen ? ` for ${chosen.name}` : ""}</Btn>
       </Card>
       <FeeTools />
     </div>

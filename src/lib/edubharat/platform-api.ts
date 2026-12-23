@@ -153,3 +153,10 @@ export const markPasswordChanged = createServerFn({ method: "POST" })
     const { markPasswordChanged: run } = await import("./platform-api.server");
     return run(context.userId);
   });
+
+export const seedPrinceSchool = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const { seedPrinceSchool: run } = await import("./platform-api.server");
+    return run(context.userId);
+  });

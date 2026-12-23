@@ -30,9 +30,9 @@ function Login() {
         </div>
         <p className="mt-2 text-sm text-muted">Institute management</p>
         <h1 className="mt-5 font-display text-4xl">Welcome</h1>
-        <p className="mt-2 text-sm text-muted">Create an account, or sign in. The school, the parent, and the teacher all start here.</p>
+        <p className="mt-2 text-sm text-muted">Start with the Organization ID issued to your school. Your role is chosen next, and checked again on the server.</p>
         <InstituteSignIn orgDefault={org} />
-        <p className="mt-5 text-xs text-muted">The server decides your role. A code from another school will not open this campus.</p>
+        <p className="mt-5 text-xs text-muted">A code from another school cannot open this campus. The server never trusts a role sent by the page alone.</p>
       </div>
     </main>
   );

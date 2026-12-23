@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
+import { Route as SuperAdminRouteImport } from './routes/super-admin'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as SSlugDeskRouteImport } from './routes/s/$slug/$desk'
 import { Route as SSlugDownloadRouteImport } from './routes/s/$slug/download'
@@ -36,6 +37,11 @@ const LoginRoute = LoginRouteImport.update({
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
   path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SuperAdminRoute = SuperAdminRouteImport.update({
+  id: '/super-admin',
+  path: '/super-admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/app': typeof AppRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
+  '/super-admin': typeof SuperAdminRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
   '/s/$slug/download': typeof SSlugDownloadRoute
@@ -75,6 +82,7 @@ export interface FileRoutesByTo {
   '/app': typeof AppRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
+  '/super-admin': typeof SuperAdminRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
   '/s/$slug/download': typeof SSlugDownloadRoute
@@ -86,6 +94,7 @@ export interface FileRoutesById {
   '/app': typeof AppRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
+  '/super-admin': typeof SuperAdminRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
   '/s/$slug/download': typeof SSlugDownloadRoute
@@ -98,6 +107,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/login'
     | '/register'
+    | '/super-admin'
     | '/api/auth/$'
     | '/s/$slug/$desk'
     | '/s/$slug/download'
@@ -108,6 +118,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/login'
     | '/register'
+    | '/super-admin'
     | '/api/auth/$'
     | '/s/$slug/$desk'
     | '/s/$slug/download'
@@ -118,6 +129,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/login'
     | '/register'
+    | '/super-admin'
     | '/api/auth/$'
     | '/s/$slug/$desk'
     | '/s/$slug/download'
@@ -129,6 +141,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRoute
   LoginRoute: typeof LoginRoute
   RegisterRoute: typeof RegisterRoute
+  SuperAdminRoute: typeof SuperAdminRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   SSlugDeskRoute: typeof SSlugDeskRouteWithChildren
   SSlugDownloadRoute: typeof SSlugDownloadRoute
@@ -162,6 +175,13 @@ declare module '@tanstack/react-router' {
       path: '/register'
       fullPath: '/register'
       preLoaderRoute: typeof RegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/super-admin': {
+      id: '/super-admin'
+      path: '/super-admin'
+      fullPath: '/super-admin'
+      preLoaderRoute: typeof SuperAdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
@@ -212,6 +232,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRoute,
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
+  SuperAdminRoute: SuperAdminRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   SSlugDeskRoute: SSlugDeskRouteWithChildren,
   SSlugDownloadRoute: SSlugDownloadRoute,

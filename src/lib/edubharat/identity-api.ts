@@ -3,6 +3,7 @@ import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql } from "@/lib/db";
 import { canStoreKeys, encryptSecret } from "./crypto";
 import { digits, randomOrgCode, slugify } from "./org";
+import { parseOrgCode } from "./org-code";
 
 type Row = Record<string, unknown>;
 
@@ -43,7 +44,7 @@ export const claimOrg = createServerFn({ method: "POST" })
     const role = ["student", "parent", "teacher", "school", "platform"].includes(String(body?.role))
       ? String(body.role)
       : "";
-    return { orgCode: digits(String(body?.orgCode ?? ""), 6), role };
+    return { orgCode: parseOrgCode(String(body?.orgCode ?? "")) || digits(String(body?.orgCode ?? ""), 6), role };
   })
   .handler(async ({ context, data }) => {
     const sql = await getSql();
@@ -72,8 +73,8 @@ export const claimOrg = createServerFn({ method: "POST" })
       await sql`update profiles set active_role = ${"school"} where user_id = ${context.userId}`;
       return { ok: true as const, role: "school" };
     }
-    const school = await sql<Row>`select id from schools where org_code = ${data.orgCode}`;
-    if (!school[0]) throw new Error("That organization ID was not found.");
+    const school = await sql<Row>`select id, is_live from schools where org_code = ${data.orgCode}`;
+    if (!school[0] || school[0].is_live !== true) throw new Error("No live school found for this Organization ID.");
     const schoolId = String(school[0].id);
     const owned = await sql`select id from schools where id = ${schoolId} and owner_user_id = ${context.userId}`;
     const membership = await sql<{ role: string }>`

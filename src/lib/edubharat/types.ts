@@ -369,6 +369,7 @@ export type Profile = {
   notifyFees: boolean;
   notifyExams: boolean;
   lowData: boolean;
+  mustChangePassword: boolean;
 };
 
 export type Workspace = {
@@ -436,6 +437,8 @@ export type PerformResult = {
   total?: number;
   certificate?: string;
   inviteCode?: string;
+  teacherCode?: string;
+  tempPassword?: string;
 };
 
 export type Action =

@@ -21,6 +21,7 @@ export async function seedSampleCampus(sql: Sql, userId: string) {
     )
   `;
   await assignOrg(sql, schoolId, "Kalyan Vidya Mandir");
+  await sql`update schools set is_live = ${true}, city = ${"Dausa"} where id = ${schoolId}`;
 
   const kids: [string, string, string, string, string, string, string | null][] = [
     ["Mira Choudhary", "UKG", "A", "12", "Smt. Anita Choudhary", "9000000012", null],

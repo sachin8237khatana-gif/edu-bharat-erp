@@ -1,97 +1,100 @@
-import { useEffect, useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { getPublicCatalog, perform } from "@/lib/edubharat/api";
-import { useCurrentUserState } from "@/lib/auth/use-current-user";
-import { EmailAuth } from "@/components/edu/email-auth";
-import { Btn, Field, Mark } from "@/components/edu/bits";
+import { Mark } from "@/components/edu/bits";
+import { submitSchoolRequest } from "@/lib/edubharat/platform-api";
 
 export const Route = createFileRoute("/register")({
   component: Register,
 });
 
 function Register() {
-  const { user, isPending } = useCurrentUserState();
-  const navigate = useNavigate();
-  const [boards, setBoards] = useState<{ id: string; name: string }[]>([]);
-  const [slots, setSlots] = useState<number | null>(null);
-  const [form, setForm] = useState({
-    name: "",
-    branchName: "Main campus",
-    district: "Dausa",
-    stateName: "Rajasthan",
-    boardId: "rbse",
-    medium: "Hindi",
-    phone: "",
-    foundingOptIn: true,
-  });
+  const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    void getPublicCatalog()
-      .then((catalog) => {
-        setBoards(catalog.boards);
-        setSlots(catalog.foundingSlotsLeft);
-      })
-      .catch(() => undefined);
-  }, []);
-
-  if (isPending) {
-    return <main className="grid min-h-screen place-items-center bg-bg">Opening registration…</main>;
-  }
-  if (!user) {
-    return (
-      <main className="grid min-h-screen place-items-center bg-bg px-6 text-ink">
-        <div className="w-full max-w-sm">
-          <Mark />
-          <h1 className="mt-4 font-display text-4xl">Sign in to register</h1>
-          <p className="mt-2 text-sm text-muted">Create an account first. Then you can save the campus.</p>
-          <EmailAuth next="/register" />
-        </div>
-      </main>
-    );
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const file = form.get("logo");
+    let logoUrl = "";
+    if (file instanceof File && file.size > 0) {
+      if (file.size > 120_000) {
+        toast.error("Use a logo smaller than 120 KB.");
+        return;
+      }
+      logoUrl = await readFile(file);
+    }
+    setBusy(true);
+    try {
+      await submitSchoolRequest({
+        data: {
+          schoolName: String(form.get("schoolName") ?? ""),
+          principalName: String(form.get("principalName") ?? ""),
+          city: String(form.get("city") ?? ""),
+          mobile: String(form.get("mobile") ?? ""),
+          email: String(form.get("email") ?? ""),
+          message: String(form.get("message") ?? ""),
+          logoUrl,
+        },
+      });
+      setSent(true);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not send the request");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <main className="min-h-screen bg-bg px-5 py-10 text-ink">
-      <form
-        className="mx-auto max-w-xl"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setBusy(true);
-          void perform({ data: { type: "school.register", ...form } })
-            .then(() => navigate({ to: "/app" }))
-            .catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not register"))
-            .finally(() => setBusy(false));
-        }}
-      >
-        <Mark />
-        <h1 className="mt-4 font-display text-5xl">Register a school</h1>
-        <p className="mt-2 text-sm text-muted">
-          Founding seats remaining for Dausa: {slots ?? "…"}. Only a Dausa campus can take one, and only while seats remain.
-        </p>
-        <div className="mt-6 grid gap-3">
-          <Field label="School name" required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
-          <Field label="Branch" required value={form.branchName} onChange={(event) => setForm({ ...form, branchName: event.target.value })} />
-          <Field label="District" required value={form.district} onChange={(event) => setForm({ ...form, district: event.target.value })} />
-          <Field label="State" required value={form.stateName} onChange={(event) => setForm({ ...form, stateName: event.target.value })} />
-          <label className="text-sm">
-            <span className="text-muted">Board</span>
-            <select className="mt-1 min-h-11 w-full rounded-2xl border border-line bg-surface px-3" value={form.boardId} onChange={(event) => setForm({ ...form, boardId: event.target.value })}>
-              {boards.map((board) => (
-                <option key={board.id} value={board.id}>{board.name}</option>
-              ))}
-            </select>
-          </label>
-          <Field label="Medium" value={form.medium} onChange={(event) => setForm({ ...form, medium: event.target.value })} />
-          <Field label="Campus phone" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" checked={form.foundingOptIn} onChange={(event) => setForm({ ...form, foundingOptIn: event.target.checked })} />
-            Apply for the Dausa founding year if a seat is open
-          </label>
-          <Btn type="submit" disabled={busy}>Save campus</Btn>
-        </div>
+    <main className="min-h-screen bg-bg px-4 py-8 text-ink">
+      <form className="mx-auto grid max-w-lg gap-3" onSubmit={(event) => void submit(event)}>
+        <Link to="/" className="w-fit"><Mark /></Link>
+        <p className="font-mono text-[11px] tracking-[0.18em] text-marigold uppercase">School request</p>
+        <h1 className="font-display text-5xl">Ask for a campus</h1>
+        <p className="text-sm text-muted">This does not open a school by itself. The platform admin reviews the request and issues an Organization ID.</p>
+        {sent ? (
+          <div className="rounded-3xl border border-line bg-mint p-5">
+            <p className="font-display text-3xl">Request received.</p>
+            <p className="mt-2 text-sm">Our Super Admin will contact you to activate your school and issue your Organization ID.</p>
+            <Link to="/" className="mt-4 inline-flex min-h-11 items-center text-green">Back to Edu Bharat</Link>
+          </div>
+        ) : (
+          <>
+            <Label name="schoolName" label="School name" required />
+            <Label name="principalName" label="Principal name" required />
+            <Label name="city" label="City" required />
+            <Label name="mobile" label="Mobile" required />
+            <Label name="email" label="Email" type="email" required />
+            <label className="text-sm">
+              <span className="text-muted">Message</span>
+              <textarea name="message" className="mt-1 min-h-28 w-full rounded-2xl border border-line bg-surface px-3 py-2" />
+            </label>
+            <label className="text-sm">
+              <span className="text-muted">Logo, optional, under 120 KB</span>
+              <input name="logo" type="file" accept="image/*" className="mt-1 block w-full text-sm" />
+            </label>
+            <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-green px-4 text-green-ink">{busy ? "Sending…" : "Send request"}</button>
+          </>
+        )}
       </form>
     </main>
   );
+}
+
+function Label({ name, label, type = "text", required = false }: { name: string; label: string; type?: string; required?: boolean }) {
+  return (
+    <label className="text-sm">
+      <span className="text-muted">{label}</span>
+      <input name={name} type={type} required={required} className="mt-1 min-h-11 w-full rounded-2xl border border-line bg-surface px-3" />
+    </label>
+  );
+}
+
+function readFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(new Error("Could not read the logo"));
+    reader.readAsDataURL(file);
+  });
 }

@@ -5,6 +5,7 @@ import { Area, Btn, Card, Field, Monogram, PageTitle, rupees } from "./bits";
 import { LearnerSwitch, SampleBanner } from "./student";
 import { useCampus } from "./provider";
 import { AiSettings, AttendanceExtra, DataDesk, FeeTools, PaperVault, PhoneAlerts, PrintCenter, RegisterScan, SchoolPapers } from "./tools";
+import { formatOrgCode } from "@/lib/edubharat/org-code";
 
 export function ParentDesk({ section }: { section: string }) {
   const { ws, learner, school, save } = useCampus();
@@ -315,7 +316,7 @@ export function SchoolDesk({ section }: { section: string }) {
       {school.sample && !school.sampleAck ? <SampleBanner /> : null}
       <Card className="mb-3 bg-mint">
         <p className="font-mono text-[11px] tracking-[0.16em] text-green uppercase">Your campus</p>
-        <p className="mt-1 font-display text-4xl tabular-nums">{school.orgCode || "—"}</p>
+        <p className="mt-1 font-display text-4xl tabular-nums">{formatOrgCode(school.orgCode) || "—"}</p>
         <p className="text-sm text-muted">Organization ID. Give this only to your own staff and families.</p>
         <ol className="mt-3 space-y-1 text-sm">
           <li>1. People: add the child, with the guardian’s consent.</li>
@@ -354,6 +355,7 @@ function People() {
   const [code, setCode] = useState("");
   const [join, setJoin] = useState("");
   const [inviteLearner, setInviteLearner] = useState("");
+  const [issued, setIssued] = useState<{ teacherCode: string; tempPassword: string } | null>(null);
   if (!school) return null;
   return (
     <div>
@@ -391,7 +393,17 @@ function People() {
           <p key={person.id} className="text-sm">{person.name} · {person.roleTitle}{person.loginId ? ` · ${person.loginId}` : ""} · {person.subjects}</p>
         ))}
         <Field label="Name" value={staffName} onChange={(event) => setStaffName(event.target.value)} />
-        <Btn className="mt-2" kind="line" onClick={() => void save({ type: "staff.add", schoolId: school.id, name: staffName, roleTitle: "Teacher", subjects: "General", assignedClasses: "*" })}>Add staff</Btn>
+        <Btn className="mt-2" kind="line" onClick={() => void save({ type: "staff.add", schoolId: school.id, name: staffName, roleTitle: "Teacher", subjects: "General", assignedClasses: "*" }).then((result) => {
+          if (result?.tempPassword && result.teacherCode) setIssued({ teacherCode: result.teacherCode, tempPassword: result.tempPassword });
+        })}>Add teacher</Btn>
+        {issued ? (
+          <div className="mt-3 rounded-2xl bg-mint p-3 text-sm">
+            <p>Teacher ID {issued.teacherCode}</p>
+            <p>Temporary password {issued.tempPassword}</p>
+            <p className="mt-1 text-muted">Shown once. The teacher signs in with Organization ID {formatOrgCode(school.orgCode)}, then this ID. They must set a new password.</p>
+            <a className="mt-2 inline-flex min-h-11 items-center text-green" href={`https://wa.me/?text=${encodeURIComponent(`Edu Bharat\nOrganization ID: ${formatOrgCode(school.orgCode)}\nTeacher ID: ${issued.teacherCode}\nTemporary password: ${issued.tempPassword}`)}`}>Share on WhatsApp</a>
+          </div>
+        ) : null}
       </Card>
       <Card className="mt-3">
         <h2 className="font-display text-2xl">Invite</h2>
@@ -641,7 +653,7 @@ export function PlatformDesk({ section }: { section: string }) {
   }
   return (
     <div>
-      <PageTitle eyebrow="Dausa first" title="Platform" />
+      <PageTitle eyebrow="Platform" title="Platform" />
       <div className="grid gap-3 md:grid-cols-4">
         <Card><p className="text-sm text-muted">Schools</p><p className="font-display text-4xl tabular-nums">{counts?.schools ?? 0}</p></Card>
         <Card><p className="text-sm text-muted">Students</p><p className="font-display text-4xl tabular-nums">{counts?.learners ?? 0}</p></Card>

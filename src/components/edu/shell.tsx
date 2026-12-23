@@ -18,6 +18,9 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { UserButton } from "@/lib/auth/gates";
+import { authClient } from "@/lib/auth/client";
+import { markPasswordChanged } from "@/lib/edubharat/platform-api";
+import { formatOrgCode } from "@/lib/edubharat/org-code";
 import { t } from "@/lib/edubharat/i18n";
 import type { Role } from "@/lib/edubharat/types";
 import { Mark } from "./bits";
@@ -112,7 +115,7 @@ export function Shell({ section }: { section: string }) {
           <div className="min-w-0">
             <p className="font-display text-lg leading-none">Edu Bharat</p>
             <p className="truncate text-xs text-muted">
-              {school ? `${school.appDisplayName || school.name}${school.orgCode ? ` · ${school.orgCode}` : ""}` : "No campus yet"}
+              {school ? `${school.appDisplayName || school.name}${school.orgCode ? ` · ${formatOrgCode(school.orgCode)}` : ""}` : "No campus yet"}
             </p>
           </div>
           <div className="ml-auto flex items-center gap-2">
@@ -205,42 +208,53 @@ function NavButton({ item, current, wide = false }: { item: Item; current: strin
 function Desk({ section }: { section: string }) {
   const { ws, save } = useCampus();
   const [code, setCode] = useState("");
+  const [nextPassword, setNextPassword] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
   const role = ws.profile.activeRole;
   if (!ws.schools.length && role !== "platform") {
     return (
       <div className="mx-auto max-w-lg">
-        <p className="font-mono text-[11px] tracking-[0.18em] text-marigold uppercase">Start here</p>
-        <h1 className="mt-2 font-display text-4xl">Do one of these two things</h1>
-        <p className="mt-2 text-muted">Pehle yeh tay karo: aap school khol rahe ho, ya kisi school ka code lekar aa rahe ho.</p>
-        <div className="mt-5 grid gap-3">
-          <a href="/register" className="rounded-3xl border border-line bg-surface p-4">
-            <p className="font-display text-2xl">1. This is my school</p>
-            <p className="mt-1 text-sm text-muted">Register the campus. You will get a 6-digit organization ID.</p>
-          </a>
-          <form
-            className="rounded-3xl border border-line bg-mint p-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save({ type: "invite.accept", code: code.trim() });
-            }}
-          >
-            <p className="font-display text-2xl">2. My school sent a code</p>
-            <p className="mt-1 text-sm text-muted">Parent, student, or teacher. The code works once and opens only your child or your class job.</p>
-            <input
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              placeholder="Invite code"
-              className="mt-3 min-h-11 w-full rounded-2xl border border-line bg-bg px-3"
-            />
-            <button type="submit" className="mt-3 min-h-11 rounded-full bg-green px-4 text-sm text-green-ink">Open my campus</button>
-          </form>
-        </div>
+        <p className="font-mono text-[11px] tracking-[0.18em] text-marigold uppercase">Not linked yet</p>
+        <h1 className="mt-2 font-display text-4xl">This account is not on a live school</h1>
+        <p className="mt-2 text-muted">Schools are opened by the platform admin. If you already have an invite, paste it. Otherwise sign in again with the Organization ID.</p>
+        <form className="mt-5 rounded-3xl border border-line bg-surface p-4" onSubmit={(event) => { event.preventDefault(); void save({ type: "invite.accept", code: code.trim() }); }}>
+          <input value={code} onChange={(event) => setCode(event.target.value)} placeholder="Invite code" className="min-h-11 w-full rounded-2xl border border-line bg-bg px-3" />
+          <button type="submit" className="mt-3 min-h-11 rounded-full bg-green px-4 text-sm text-green-ink">Use invite</button>
+        </form>
+        <a href="/login" className="mt-4 inline-flex min-h-11 items-center text-green">Enter an Organization ID</a>
       </div>
     );
   }
-  if (role === "student") return <StudentDesk section={section} />;
-  if (role === "parent") return <ParentDesk section={section} />;
-  if (role === "teacher") return <TeacherDesk section={section} />;
-  if (role === "platform") return <PlatformDesk section={section} />;
-  return <SchoolDesk section={section} />;
+  return (
+    <div>
+      {ws.profile.mustChangePassword ? (
+        <form
+          className="mb-4 rounded-3xl border border-line bg-mint p-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void authClient.$fetch("/change-password", {
+              method: "POST",
+              body: { currentPassword, newPassword: nextPassword, revokeOtherSessions: true },
+            }).then(async (result) => {
+              if (result.error) throw new Error(result.error.message || "Could not change the password");
+              await markPasswordChanged();
+              window.location.assign("/app");
+            }).catch((error: unknown) => {
+              window.alert(error instanceof Error ? error.message : "Could not change the password");
+            });
+          }}
+        >
+          <p className="font-display text-2xl">Set your own password</p>
+          <input type="password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} placeholder="Temporary password" className="mt-3 min-h-11 w-full rounded-2xl border border-line bg-bg px-3" />
+          <input type="password" value={nextPassword} onChange={(event) => setNextPassword(event.target.value)} placeholder="New password, at least 8 characters" className="mt-2 min-h-11 w-full rounded-2xl border border-line bg-bg px-3" />
+          <button type="submit" className="mt-3 min-h-11 rounded-full bg-navy px-4 text-sm text-white">Save password</button>
+        </form>
+      ) : null}
+      {role === "student" ? <StudentDesk section={section} /> : null}
+      {role === "parent" ? <ParentDesk section={section} /> : null}
+      {role === "teacher" ? <TeacherDesk section={section} /> : null}
+      {role === "platform" ? <PlatformDesk section={section} /> : null}
+      {role === "school" ? <SchoolDesk section={section} /> : null}
+    </div>
+  );
 }

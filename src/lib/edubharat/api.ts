@@ -4,10 +4,8 @@ import { authMiddleware } from "@/lib/auth/middleware";
 import {
   AI_DAILY_CAP,
   availableRoles,
-  canFound,
   FOUNDING_LIMIT,
   parseAction,
-  planForCount,
   publicQuestion,
   safetyReply,
   scoreQuiz,
@@ -31,7 +29,7 @@ import { seedSampleCampus } from "./seed";
 import { completeChat } from "./gateway";
 import { noteEvent } from "./events";
 import { assignOrg } from "./identity-api";
-import { teacherLoginId } from "./org";
+import { provisionTeacher } from "./platform-api";
 import type {
   Action,
   AiTurn,
@@ -734,6 +732,9 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
   if (activeLearnerId && !learnerIds.has(activeLearnerId)) activeLearnerId = learners[0]?.id ?? null;
   if (!activeLearnerId) activeLearnerId = learners[0]?.id ?? null;
 
+  const passwordFlag = await sql<{ must: boolean }>`
+    select must_change_password as must from staff where user_id = ${userId} and must_change_password = true limit 1
+  `;
   const profile: Profile = {
     displayName: String(profileRow.display_name),
     email: String(profileRow.email ?? ""),
@@ -748,6 +749,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
     notifyFees: asBool(profileRow.notify_fees),
     notifyExams: asBool(profileRow.notify_exams),
     lowData: asBool(profileRow.low_data),
+    mustChangePassword: passwordFlag[0]?.must === true,
   };
 
   let directory: DirectoryRow[] | null = null;
@@ -913,41 +915,7 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
   }
 
   if (action.type === "school.register") {
-    const board = await sql`select id from boards where id = ${action.boardId}`;
-    if (!board[0]) throw new Error("Choose RBSE or CBSE");
-    const slots = await sql<{ n: number }>`select count(*)::int as n from schools where founding = true`;
-    const slotsLeft = Math.max(0, FOUNDING_LIMIT - asNum(slots[0]?.n));
-    const founding = canFound(action.district, slotsLeft, action.foundingOptIn);
-    const planRows = await sql<Row>`select * from plans`;
-    const plans: Plan[] = planRows.map((row) => ({
-      id: String(row.id),
-      name: String(row.name),
-      priceInr: asNum(row.price_inr),
-      minStudents: asNum(row.min_students),
-      maxStudents: row.max_students == null ? null : asNum(row.max_students),
-      blurb: String(row.blurb),
-    }));
-    const plan = planForCount(1, plans);
-    const schoolId = crypto.randomUUID();
-    const trial = new Date();
-    trial.setDate(trial.getDate() + (founding ? 365 : 14));
-    await sql`
-      insert into schools (
-        id, owner_user_id, name, branch_name, district, state_name, board_id, medium,
-        academic_year, plan_id, status, student_cap, founding, sample, phone, trial_ends_on
-      ) values (
-        ${schoolId}, ${userId}, ${action.name}, ${action.branchName}, ${action.district}, ${action.stateName},
-        ${action.boardId}, ${action.medium}, ${"2026-27"}, ${plan?.id ?? "starter"},
-        ${founding ? "founding" : "trial"}, ${plan?.maxStudents ?? 200}, ${founding}, ${false},
-        ${action.phone}, ${trial.toISOString().slice(0, 10)}
-      )
-    `;
-    await assignOrg(sql, schoolId, action.name);
-    await sql`
-      update profiles set active_school_id = ${schoolId}, active_role = ${"school"} where user_id = ${userId}
-    `;
-    await audit(sql, userId, schoolId, "school.register", action.name);
-    return { ok: true };
+    throw new Error("A school is opened by the platform admin after the request is approved.");
   }
 
   if (action.type === "invite.accept") {
@@ -1434,15 +1402,22 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
     }
     case "staff.add": {
       assertCan(role, desk);
-      const loginId = teacherLoginId();
-      await sql`
-        insert into staff (id, school_id, owner_user_id, name, role_title, subjects, assigned_classes, login_id)
-        values (
-          ${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.name},
-          ${action.roleTitle}, ${action.subjects}, ${action.assignedClasses}, ${loginId}
-        )
-      `;
-      return { ok: true };
+      let orgCode = String(school.org_code ?? "");
+      if (!orgCode) {
+        const assigned = await assignOrg(sql, schoolId, String(school.name));
+        orgCode = assigned.orgCode;
+      }
+      const issued = await provisionTeacher(sql, {
+        schoolId,
+        ownerUserId: String(school.owner_user_id),
+        name: action.name,
+        roleTitle: action.roleTitle,
+        subjects: action.subjects,
+        assignedClasses: action.assignedClasses,
+        orgCode,
+      });
+      await audit(sql, userId, schoolId, "staff.add", issued.teacherCode);
+      return { ok: true, teacherCode: issued.teacherCode, tempPassword: issued.tempPassword };
     }
     case "library.toggle": {
       assertCan(role, desk);

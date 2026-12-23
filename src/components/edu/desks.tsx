@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Area, Btn, Card, Field, Monogram, PageTitle, rupees } from "./bits";
 import { LearnerSwitch, SampleBanner } from "./student";
@@ -57,7 +58,7 @@ export function ParentDesk({ section }: { section: string }) {
           className="mt-2"
           onClick={() => {
             if (!child || !body.trim()) return;
-            void save({ type: "message.send", schoolId: school.id, fromRole: "parent", learnerId: child.id, body });
+            void save({ type: "message.send", schoolId: school.id, learnerId: child.id, body });
             setBody("");
           }}
         >
@@ -381,14 +382,20 @@ function People() {
       </Card>
       <Card className="mt-3">
         <h2 className="font-display text-2xl">Invite</h2>
-        <p className="mt-1 text-sm text-muted">A parent or student code should name the child. Without that, they can join the campus but cannot open that child's papers.</p>
+        <p className="mt-1 text-sm text-muted">A parent or student code is for one child. It works once and expires in 7 days.</p>
         <select className="mt-2 min-h-11 w-full rounded-2xl border border-line bg-bg px-3" value={inviteLearner} onChange={(event) => setInviteLearner(event.target.value)}>
           <option value="">Child for this code</option>
           {ws.learners.filter((learner) => learner.schoolId === school.id).map((learner) => <option key={learner.id} value={learner.id}>{learner.name}</option>)}
         </select>
         <div className="mt-2 flex flex-wrap gap-2">
           {(["teacher", "parent", "student"] as const).map((role) => (
-            <Btn key={role} kind="line" onClick={() => void save({ type: "invite.create", schoolId: school.id, role, learnerId: role === "teacher" ? undefined : inviteLearner || undefined }).then((result) => setCode(result?.inviteCode ?? ""))}>{role}</Btn>
+            <Btn key={role} kind="line" onClick={() => {
+              if (role !== "teacher" && !inviteLearner) {
+                toast.error("Choose the child this invite is for");
+                return;
+              }
+              void save({ type: "invite.create", schoolId: school.id, role, learnerId: role === "teacher" ? undefined : inviteLearner }).then((result) => setCode(result?.inviteCode ?? ""));
+            }}>{role}</Btn>
           ))}
         </div>
         {code ? (

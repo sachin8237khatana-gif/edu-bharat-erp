@@ -60,6 +60,25 @@ export function visibleLearners(learners: Learner[], access: Access, userId: str
   });
 }
 
+/** Parent and student workspaces only receive the child linked to this login. */
+export function visibleLearnersForRole(
+  learners: Learner[],
+  access: Access,
+  userId: string,
+  activeRole: Role,
+): Learner[] {
+  const rows = visibleLearners(learners, access, userId);
+  if (activeRole === "parent") return rows.filter((learner) => learner.guardianUserId === userId);
+  if (activeRole === "student") return rows.filter((learner) => learner.linkedUserId === userId);
+  return rows;
+}
+
+/** Homework, quizzes and the planner are submitted by that student, or by the school office. */
+export function submitsAsSelf(role: string, linkedUserId: string | null, userId: string): boolean {
+  if (role === "owner" || role === "school") return true;
+  return role === "student" && linkedUserId === userId;
+}
+
 export function planForCount(count: number, plans: Plan[]): Plan | null {
   const sorted = [...plans].sort((a, b) => a.minStudents - b.minStudents);
   return (
@@ -385,11 +404,9 @@ export function parseAction(input: unknown): Action {
     case "planner.toggle":
       return { type, schoolId: schoolId(), taskId: str(body.taskId, 80, "task") };
     case "message.send":
-      if (!ROLES.includes(body.fromRole as Role)) throw new Error("Role is invalid");
       return {
         type,
         schoolId: schoolId(),
-        fromRole: body.fromRole as Role,
         learnerId: str(body.learnerId, 80, "student"),
         body: str(body.body, 2000, "message"),
       };
@@ -535,6 +552,9 @@ export function parseAction(input: unknown): Action {
       const learnerId = typeof body.learnerId === "string" && body.learnerId.trim()
         ? str(body.learnerId, 80, "student")
         : undefined;
+      if ((body.role === "parent" || body.role === "student") && !learnerId) {
+        throw new Error("Choose the child this invite is for");
+      }
       return { type, schoolId: schoolId(), role: body.role, learnerId };
     }
     case "invite.accept":

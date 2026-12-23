@@ -434,7 +434,7 @@ export type Action =
   | { type: "quiz.submit"; schoolId: string; learnerId: string; nodeId: string; answers: { questionId: string; choice: number }[] }
   | { type: "planner.add"; schoolId: string; learnerId: string; title: string; dayLabel: string }
   | { type: "planner.toggle"; schoolId: string; taskId: string }
-  | { type: "message.send"; schoolId: string; fromRole: Role; learnerId: string; body: string }
+  | { type: "message.send"; schoolId: string; learnerId: string; body: string }
   | { type: "learner.admit"; schoolId: string; name: string; classLabel: string; section: string; rollNo: string; guardianName: string; guardianPhone: string; stream: string; consent: boolean }
   | { type: "learner.remove"; schoolId: string; learnerId: string }
   | { type: "sample.clear"; schoolId: string }

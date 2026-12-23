@@ -14,7 +14,8 @@ const databaseUrl =
  * Active backend: real **Neon** when `DATABASE_URL` is set (deployed / configured
  * sandbox), otherwise a local embedded **PGLite** (Postgres compiled to WASM) so
  * the app has a working database even with nothing configured — the live preview
- * included. Swap in Neon later by just setting `DATABASE_URL`; no code changes.
+ * included. Set `DATABASE_URL` to the Neon pooled connection string. Queries use
+ * that host over port 443, not TCP 5432.
  */
 export const dbSource: DbSource = databaseUrl ? "neon" : "pglite";
 
@@ -87,22 +88,28 @@ function toSql(run: Run): Sql {
 
 function createNeonSql(): Promise<Sql> {
   globalRef.__pgSqlPromise__ ??= (async () => {
-    // Regular Postgres driver: node-postgres (`pg`) — works directly with Neon's
-    // pooled endpoint. One pool per process; warm serverless instances reuse it.
-    const { Pool, types } = await import("pg");
-    types.setTypeParser(OID_INT8, Number);
-    types.setTypeParser(OID_DATE, identity);
-    types.setTypeParser(OID_INTERVAL, identity);
-    const pool = new Pool({ connectionString: databaseUrl });
+    // Neon serverless driver: queries go to the pooled host over HTTPS, and
+    // sessions over a websocket. Neither uses TCP 5432.
+    const { neonPool } = await import("../../scripts/neon-pool.mjs");
+    const pool = neonPool(databaseUrl as string);
     return toSql(async <T>(text: string, params: unknown[]) => {
       const res = await pool.query(text, params);
-      return res.rows as T[];
+      return res.rows.map((row) => normalizeRow<T>(row));
     });
   })().catch((err) => {
     globalRef.__pgSqlPromise__ = undefined;
     throw err;
   });
   return globalRef.__pgSqlPromise__;
+}
+
+function normalizeRow<T>(row: T): T {
+  if (!row || typeof row !== "object") return row;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(row as Record<string, unknown>)) {
+    out[key] = typeof value === "bigint" ? Number(value) : value;
+  }
+  return out as T;
 }
 
 async function createPgliteSql(): Promise<Sql> {

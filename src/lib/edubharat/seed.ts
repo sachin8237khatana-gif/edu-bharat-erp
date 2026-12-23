@@ -30,13 +30,14 @@ export async function seedSampleCampus(sql: Sql, userId: string) {
   for (const [name, classLabel, section, roll, guardian, phone, stream] of kids) {
     const id = crypto.randomUUID();
     learnerIds[name] = id;
+    const linked = name === "Aanya Sharma" ? userId : null;
     await sql`
       insert into learners (
         id, school_id, owner_user_id, name, class_label, section, roll_no, guardian_name,
-        guardian_phone, board_id, stream, consent_on, sample
+        guardian_phone, board_id, stream, consent_on, sample, guardian_user_id, linked_user_id
       ) values (
         ${id}, ${schoolId}, ${userId}, ${name}, ${classLabel}, ${section}, ${roll}, ${guardian},
-        ${phone}, ${"rbse"}, ${stream}, ${"2026-06-01"}, ${true}
+        ${phone}, ${"rbse"}, ${stream}, ${"2026-06-01"}, ${true}, ${linked}, ${linked}
       )
     `;
     await sql`

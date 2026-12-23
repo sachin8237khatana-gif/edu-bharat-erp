@@ -13,7 +13,8 @@ import {
   scoreQuiz,
   seesClassRow,
   seesOfficeData,
-  visibleLearners,
+  visibleLearnersForRole,
+  submitsAsSelf,
   dataTier,
   familyMaySeeNotice,
   tierForRole,
@@ -134,8 +135,8 @@ function assertCan(role: string | null, allowed: string[]) {
   }
 }
 
-async function learnerRow(sql: Sql, learnerId: string) {
-  const found = await sql<Row>`select * from learners where id = ${learnerId}`;
+async function learnerRow(sql: Sql, learnerId: string, schoolId: string) {
+  const found = await sql<Row>`select * from learners where id = ${learnerId} and school_id = ${schoolId}`;
   if (!found[0]) throw new Error("Student not found");
   return found[0];
 }
@@ -272,8 +273,17 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
     access.rolesBySchool[row.school_id] = list;
   }
 
+  const admin = asBool(profileRow.is_platform_admin);
+  const roles = availableRoles(
+    admin,
+    owned.length > 0,
+    membership.map((row) => row.role as Role),
+  );
+  let activeRole = String(profileRow.active_role) as Role;
+  if (!roles.includes(activeRole)) activeRole = roles[0] ?? "school";
+
   const learnerRows = await rowsFor(sql, schoolIds, "learners", "order by class_label, roll_no");
-  const learners = visibleLearners(learnerRows.map(mapLearner), access, userId);
+  const learners = visibleLearnersForRole(learnerRows.map(mapLearner), access, userId, activeRole);
   const learnerIds = new Set(learners.map((learner) => learner.id));
 
   const staff = (await rowsFor(sql, schoolIds, "staff")).map(
@@ -580,7 +590,6 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
       createdAt: asString(row.created_at),
     }),
   );
-  const admin = asBool(profileRow.is_platform_admin);
   const audits = (
     admin
       ? await sql<Row>`select * from audit_logs order by created_at desc limit 40`
@@ -641,13 +650,6 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
   `;
   const founding = await sql<{ n: number }>`select count(*)::int as n from schools where founding = true`;
   const todayRow = await sql<{ today: string }>`select current_date as today`;
-  const roles = availableRoles(
-    admin,
-    owned.length > 0,
-    membership.map((row) => row.role as Role),
-  );
-  let activeRole = String(profileRow.active_role) as Role;
-  if (!roles.includes(activeRole)) activeRole = roles[0] ?? "school";
 
   const tierOf = (schoolId: string) =>
     tierForRole(
@@ -875,12 +877,10 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
       throw new Error("Too many attempts. Wait 15 minutes and try again.");
     }
     const invite = await sql<Row>`
-      update invites
-      set used_at = now(), used_by = ${userId}
+      select school_id, role, learner_id from invites
       where code = ${action.code}
         and used_at is null
         and expires_at > now()
-      returning school_id, role, learner_id
     `;
     if (!invite[0]) {
       await audit(sql, userId, null, "invite.fail", "rejected");
@@ -889,17 +889,43 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
     const schoolId = String(invite[0].school_id);
     const role = String(invite[0].role);
     const linkedId = invite[0].learner_id ? String(invite[0].learner_id) : null;
+    if ((role === "parent" || role === "student") && !linkedId) {
+      throw new Error("This invite is not attached to a child.");
+    }
+    if (linkedId && role === "parent") {
+      const claimed = await sql`
+        update learners set guardian_user_id = ${userId}
+        where id = ${linkedId} and school_id = ${schoolId}
+          and (guardian_user_id is null or guardian_user_id = '' or guardian_user_id = ${userId})
+        returning id
+      `;
+      if (!claimed[0]) throw new Error("This child is already linked to a parent.");
+    }
+    if (linkedId && role === "student") {
+      const claimed = await sql`
+        update learners set linked_user_id = ${userId}
+        where id = ${linkedId} and school_id = ${schoolId}
+          and (linked_user_id is null or linked_user_id = '' or linked_user_id = ${userId})
+        returning id
+      `;
+      if (!claimed[0]) throw new Error("This child already has a student login.");
+    }
+    const used = await sql`
+      update invites
+      set used_at = now(), used_by = ${userId}
+      where code = ${action.code}
+        and used_at is null
+        and expires_at > now()
+      returning code
+    `;
+    if (!used[0]) {
+      throw new Error("Invite code is invalid, expired, or already used.");
+    }
     await sql`
       insert into memberships (id, user_id, school_id, role)
       values (${crypto.randomUUID()}, ${userId}, ${schoolId}, ${role})
       on conflict (user_id, school_id, role) do nothing
     `;
-    if (linkedId && role === "parent") {
-      await sql`update learners set guardian_user_id = ${userId} where id = ${linkedId} and school_id = ${schoolId}`;
-    }
-    if (linkedId && role === "student") {
-      await sql`update learners set linked_user_id = ${userId} where id = ${linkedId} and school_id = ${schoolId}`;
-    }
     if (linkedId) {
       await sql`
         update profiles set active_school_id = ${schoolId}, active_role = ${role}, active_learner_id = ${linkedId}
@@ -936,7 +962,7 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
   switch (action.type) {
     case "attendance": {
       assertCan(role, teach);
-      const learner = await learnerRow(sql, action.learnerId);
+      const learner = await learnerRow(sql, action.learnerId, schoolId);
       assertLearnerSchool(learner, schoolId);
       await sql`
         insert into attendance_marks (id, school_id, owner_user_id, learner_id, day, status)
@@ -964,9 +990,11 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
     }
     case "homework.submit": {
       assertCan(role, study);
-      const learner = await learnerRow(sql, action.learnerId);
+      const learner = await learnerRow(sql, action.learnerId, schoolId);
       assertLearnerSchool(learner, schoolId);
-      if (!canActAsLearner(role ?? "", learner, userId)) throw new Error("This student record is not linked to you");
+      if (!submitsAsSelf(role ?? "", asNull(learner.linked_user_id), userId)) {
+        throw new Error("Only this student can submit that.");
+      }
       const hw = await sql`select id from homework where id = ${action.homeworkId} and school_id = ${schoolId}`;
       if (!hw[0]) throw new Error("Homework not found");
       await sql`
@@ -1016,7 +1044,7 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
     }
     case "fee.create": {
       assertCan(role, desk);
-      const learner = await learnerRow(sql, action.learnerId);
+      const learner = await learnerRow(sql, action.learnerId, schoolId);
       assertLearnerSchool(learner, schoolId);
       await sql`
         insert into fee_invoices (id, school_id, owner_user_id, learner_id, title, amount_paise, status)
@@ -1031,7 +1059,7 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
     case "fee.pay": {
       const learnerIdRow = await sql<Row>`select learner_id from fee_invoices where id = ${action.invoiceId} and school_id = ${schoolId}`;
       if (!learnerIdRow[0]) throw new Error("Invoice not found");
-      const learner = await learnerRow(sql, String(learnerIdRow[0].learner_id));
+      const learner = await learnerRow(sql, String(learnerIdRow[0].learner_id), schoolId);
       const parentOk = role === "parent" && canActAsLearner(role, learner, userId);
       if (!parentOk) assertCan(role, desk);
       const receipt = `R-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
@@ -1061,7 +1089,7 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
       const exam = await sql<Row>`select max_marks from assessments where id = ${action.assessmentId} and school_id = ${schoolId}`;
       if (!exam[0]) throw new Error("Assessment not found");
       if (action.marks > asNum(exam[0].max_marks)) throw new Error("Marks cannot exceed the maximum");
-      const learner = await learnerRow(sql, action.learnerId);
+      const learner = await learnerRow(sql, action.learnerId, schoolId);
       assertLearnerSchool(learner, schoolId);
       await sql`
         insert into assessment_scores (id, assessment_id, learner_id, school_id, owner_user_id, marks)
@@ -1076,10 +1104,10 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
     }
     case "progress.toggle": {
       assertCan(role, ["owner", "school", "student"]);
-      const learner = await learnerRow(sql, action.learnerId);
+      const learner = await learnerRow(sql, action.learnerId, schoolId);
       assertLearnerSchool(learner, schoolId);
-      if (!canActAsLearner(role ?? "", learner, userId) && role !== "owner") {
-        throw new Error("This student record is not linked to you");
+      if (!submitsAsSelf(role ?? "", asNull(learner.linked_user_id), userId)) {
+        throw new Error("Only this student can submit that.");
       }
       const existing = await sql`
         select node_id from lesson_progress
@@ -1100,9 +1128,11 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
     }
     case "quiz.submit": {
       assertCan(role, study);
-      const learner = await learnerRow(sql, action.learnerId);
+      const learner = await learnerRow(sql, action.learnerId, schoolId);
       assertLearnerSchool(learner, schoolId);
-      if (!canActAsLearner(role ?? "", learner, userId)) throw new Error("This student record is not linked to you");
+      if (!submitsAsSelf(role ?? "", asNull(learner.linked_user_id), userId)) {
+        throw new Error("Only this student can submit that.");
+      }
       const keyed = await sql<Row>`
         select id, answer_index, explanation_en, explanation_hi
         from practice_questions where node_id = ${action.nodeId}
@@ -1124,9 +1154,11 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
     }
     case "planner.add": {
       assertCan(role, study);
-      const learner = await learnerRow(sql, action.learnerId);
+      const learner = await learnerRow(sql, action.learnerId, schoolId);
       assertLearnerSchool(learner, schoolId);
-      if (!canActAsLearner(role ?? "", learner, userId)) throw new Error("This student record is not linked to you");
+      if (!submitsAsSelf(role ?? "", asNull(learner.linked_user_id), userId)) {
+        throw new Error("Only this student can submit that.");
+      }
       await sql`
         insert into planner_tasks (id, user_id, learner_id, school_id, title, day_label, done)
         values (${crypto.randomUUID()}, ${userId}, ${action.learnerId}, ${schoolId}, ${action.title}, ${action.dayLabel}, ${false})
@@ -1140,9 +1172,11 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
         where id = ${action.taskId} and user_id = ${userId} and school_id = ${schoolId}
       `;
       if (!task[0]) throw new Error("Task not found");
-      const learner = await learnerRow(sql, String(task[0].learner_id));
+      const learner = await learnerRow(sql, String(task[0].learner_id), schoolId);
       assertLearnerSchool(learner, schoolId);
-      if (!canActAsLearner(role ?? "", learner, userId)) throw new Error("This student record is not linked to you");
+      if (!submitsAsSelf(role ?? "", asNull(learner.linked_user_id), userId)) {
+        throw new Error("Only this student can submit that.");
+      }
       await sql`
         update planner_tasks set done = not done
         where id = ${action.taskId} and user_id = ${userId} and school_id = ${schoolId}
@@ -1154,7 +1188,7 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
       if (role !== "owner" && role !== "school" && role !== "teacher" && role !== "parent" && role !== "student") {
         throw new Error("You cannot change another school's records.");
       }
-      const learner = await learnerRow(sql, action.learnerId);
+      const learner = await learnerRow(sql, action.learnerId, schoolId);
       assertLearnerSchool(learner, schoolId);
       if (!canActAsLearner(role, learner, userId)) throw new Error("This student record is not linked to you");
       const fromRole = messageRole(role);
@@ -1286,7 +1320,7 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
     }
     case "certificate.issue": {
       assertCan(role, desk);
-      const learner = await learnerRow(sql, action.learnerId);
+      const learner = await learnerRow(sql, action.learnerId, schoolId);
       assertLearnerSchool(learner, schoolId);
       const issued = new Date().toISOString().slice(0, 10);
       const kindLabel = action.kind === "tc" ? "Transfer certificate" : "Bonafide certificate";
@@ -1377,9 +1411,12 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
       const code = `${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/-/g, "").slice(0, 20).toUpperCase();
       let learnerId: string | null = null;
       if (action.learnerId && (action.role === "parent" || action.role === "student")) {
-        const learner = await learnerRow(sql, action.learnerId);
+        const learner = await learnerRow(sql, action.learnerId, schoolId);
         assertLearnerSchool(learner, schoolId);
         learnerId = action.learnerId;
+      }
+      if ((action.role === "parent" || action.role === "student") && !learnerId) {
+        throw new Error("Choose the child this invite is for");
       }
       await sql`
         insert into invites (code, school_id, owner_user_id, role, expires_at, learner_id)

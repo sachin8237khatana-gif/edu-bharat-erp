@@ -6,7 +6,9 @@ Web platform for students, parents, teachers, school offices and the platform te
 
 - A student or parent workspace does not receive salary slips, expenses, leave, stock, library, routes, hostel, or office documents. A parent or student membership also cannot see other families or other classes' homework.
 - A teacher workspace does not receive salary or the other office tables.
-- The campus owner still sees every child in their own school. Those office tables come back only on the school desk.
+- A parent workspace only receives the child whose `guardian_user_id` is that login. A student workspace only receives the child whose `linked_user_id` is that login. Homework, quizzes, and planner writes use that same student link. The school desk still sees every child.
+- A parent or student invite must name one child. Accepting it sets that one link and does not replace a child who is already linked to someone else. The code expires in 7 days and works once.
+- Production Postgres uses the Neon serverless driver on port 443 (pooled HTTPS for queries, websocket for sessions and migrations). Do not put `DATABASE_URL` in the repo. Set it in the host's environment, using the Neon pooled connection string.
 - Invite codes are 20 characters, expire after 7 days, work once, and are not written into the audit log.
 - Message sender is the server role. Quiz and planner writes require the same student link as homework.
 - On a hosted database the first signup is a normal school account, not a platform admin. The preview still gives the first account the sample campus.

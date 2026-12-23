@@ -18,6 +18,8 @@ import {
   teacherSeesClass,
   tierForRole,
   visibleLearners,
+  visibleLearnersForRole,
+  submitsAsSelf,
 } from "./domain.ts";
 import type { Learner, Plan } from "./types.ts";
 
@@ -87,6 +89,18 @@ test("a parent membership cannot see another family's child", () => {
   ];
   const seen = visibleLearners(learners, { ownerSchoolIds: [], rolesBySchool: { s: ["parent"] } }, "parent-1");
   assert.deepEqual(seen.map((row) => row.id), ["a"]);
+  const asParent = visibleLearnersForRole(
+    learners,
+    { ownerSchoolIds: ["s"], rolesBySchool: {} },
+    "parent-1",
+    "parent",
+  );
+  assert.deepEqual(asParent.map((row) => row.id), ["a"]);
+  assert.equal(submitsAsSelf("student", "student-1", "student-1"), true);
+  assert.equal(submitsAsSelf("student", "student-1", "other"), false);
+  assert.equal(submitsAsSelf("parent", "student-1", "parent-1"), false);
+  assert.equal(submitsAsSelf("teacher", null, "teacher-1"), false);
+  assert.equal(submitsAsSelf("school", null, "office"), true);
 });
 
 test("plans map to the published student bands", () => {
@@ -197,6 +211,30 @@ test("message role is taken from the server, not the form", () => {
   assert.equal(messageRole("teacher"), "teacher");
   assert.equal(messageRole("parent"), "parent");
   assert.equal(messageRole("student"), "student");
+  const sent = parseAction({
+    type: "message.send",
+    schoolId: "s",
+    fromRole: "school",
+    learnerId: "child",
+    body: "hello",
+  });
+  assert.equal(sent.type, "message.send");
+  assert.equal("fromRole" in sent, false);
+});
+
+test("a family invite must name one child", () => {
+  assert.throws(
+    () => parseAction({ type: "invite.create", schoolId: "s", role: "parent" }),
+    /child/i,
+  );
+  const created = parseAction({
+    type: "invite.create",
+    schoolId: "s",
+    role: "student",
+    learnerId: "child-1",
+  });
+  assert.equal(created.type, "invite.create");
+  if (created.type === "invite.create") assert.equal(created.learnerId, "child-1");
 });
 
 test("hosted databases do not crown the first signup", () => {

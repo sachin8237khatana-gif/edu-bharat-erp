@@ -1,0 +1,240 @@
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { toast } from "sonner";
+import { GROK_PROVIDERS, signIn } from "@/lib/auth/client";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { askTeacher, getWorkspace, perform } from "@/lib/edubharat/api";
+import { flushPaperQueue } from "@/lib/edubharat/paper-queue";
+import type { Action, Learner, PerformResult, School, Workspace } from "@/lib/edubharat/types";
+import { Mark } from "./bits";
+
+type Campus = {
+  ws: Workspace;
+  school: School | null;
+  learner: Learner | null;
+  busy: boolean;
+  sync: "synced" | "saved" | "queued";
+  queued: number;
+  save: (action: Action) => Promise<PerformResult | null>;
+  ask: (message: string, imageDataUrl?: string) => Promise<string | null>;
+  setSection: (section: string, extra?: { node?: string; module?: string }) => void;
+};
+
+const CampusContext = createContext<Campus | null>(null);
+const CACHE = "eb-ws-v1";
+const QUEUE = "eb-queue-v1";
+
+function readCache(): Workspace | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(CACHE);
+    return raw ? (JSON.parse(raw) as Workspace) : null;
+  } catch {
+    return null;
+  }
+}
+
+function readQueue(): Action[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(QUEUE);
+    return raw ? (JSON.parse(raw) as Action[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function useCampus() {
+  const value = useContext(CampusContext);
+  if (!value) throw new Error("Campus missing");
+  return value;
+}
+
+export function CampusGate({ children }: { children: ReactNode }) {
+  const { user, isPending } = useCurrentUserState();
+  if (isPending || !user) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-bg px-6 text-ink">
+        <div className="w-full max-w-sm">
+          <Mark />
+          <h1 className="mt-4 font-display text-4xl">Edu Bharat</h1>
+          <p className="mt-2 text-muted">
+            {isPending ? "Opening your campus…" : "Sign in to open your school workspace."}
+          </p>
+          {!isPending && !user ? (
+            <div className="mt-6 flex flex-col gap-2">
+              {GROK_PROVIDERS.map((provider) => (
+                <button
+                  key={provider.providerId}
+                  type="button"
+                  onClick={() => signIn(provider.providerId, { callbackURL: "/app" })}
+                  className="min-h-11 rounded-full border border-line bg-surface px-4 text-sm font-medium"
+                >
+                  Continue with {provider.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </main>
+    );
+  }
+  return <CampusProvider>{children}</CampusProvider>;
+}
+
+function CampusProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate({ from: "/app" });
+  const search = useSearch({ from: "/app" });
+  const [queued, setQueued] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [fallback, setFallback] = useState<Workspace | null>(null);
+  const query = useQuery({
+    queryKey: ["ws"],
+    queryFn: () => getWorkspace(),
+  });
+
+  useEffect(() => {
+    setQueued(readQueue().length);
+  }, []);
+
+  useEffect(() => {
+    if (!query.data) return;
+    localStorage.setItem(CACHE, JSON.stringify(query.data));
+    document.documentElement.classList.toggle("dark", query.data.profile.theme === "dark");
+  }, [query.data]);
+
+  useEffect(() => {
+    if (query.isError) setFallback(readCache());
+  }, [query.isError]);
+
+  const ws = query.data ?? fallback;
+
+  async function flush(current: Action[] = readQueue()) {
+    if (!current.length || !navigator.onLine) return;
+    const pending = [...current];
+    localStorage.setItem(QUEUE, "[]");
+    setQueued(0);
+    for (const action of pending) {
+      try {
+        await perform({ data: action });
+      } catch {
+        const again = readQueue();
+        again.push(action);
+        localStorage.setItem(QUEUE, JSON.stringify(again));
+        setQueued(again.length);
+        return;
+      }
+    }
+    await queryClient.invalidateQueries({ queryKey: ["ws"] });
+  }
+
+  useEffect(() => {
+    const retryPapers = () => {
+      void flushPaperQueue().then((sent) => {
+        if (sent > 0) {
+          toast(`Uploaded ${sent} paper${sent === 1 ? "" : "s"} that were waiting.`);
+          void queryClient.invalidateQueries({ queryKey: ["ws"] });
+        }
+      });
+    };
+    const onOnline = () => {
+      void flush();
+      retryPapers();
+    };
+    window.addEventListener("online", onOnline);
+    retryPapers();
+    return () => window.removeEventListener("online", onOnline);
+  }, []);
+
+  async function save(action: Action): Promise<PerformResult | null> {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      const next = [...readQueue(), action];
+      localStorage.setItem(QUEUE, JSON.stringify(next));
+      setQueued(next.length);
+      toast("Saved on this device. It will send when you are back online.");
+      return null;
+    }
+    setBusy(true);
+    try {
+      const result = await perform({ data: action });
+      await queryClient.invalidateQueries({ queryKey: ["ws"] });
+      return result;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not save";
+      if (/failed to fetch|network/i.test(message)) {
+        const next = [...readQueue(), action];
+        localStorage.setItem(QUEUE, JSON.stringify(next));
+        setQueued(next.length);
+        toast("Could not reach Edu Bharat. The change is waiting to retry.");
+        return null;
+      }
+      toast.error(message);
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function ask(message: string, imageDataUrl?: string) {
+    if (!ws) return null;
+    setBusy(true);
+    try {
+      const result = await askTeacher({
+        data: {
+          learnerId: ws.profile.activeLearnerId ?? "",
+          message,
+          imageDataUrl,
+          lang: ws.profile.language,
+        },
+      });
+      await queryClient.invalidateQueries({ queryKey: ["ws"] });
+      if (!result.ok) {
+        toast.error(result.error);
+        return null;
+      }
+      return result.text;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "AI teacher is unavailable");
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function setSection(section: string, extra?: { node?: string; module?: string }) {
+    void navigate({
+      search: {
+        section,
+        node: extra?.node,
+        module: extra?.module,
+      },
+    });
+  }
+
+  const school = ws?.schools.find((item) => item.id === ws.profile.activeSchoolId) ?? ws?.schools[0] ?? null;
+  const learner = ws?.learners.find((item) => item.id === ws.profile.activeLearnerId) ?? ws?.learners[0] ?? null;
+  const sync: "synced" | "saved" | "queued" = queued > 0 ? "queued" : query.isError && fallback ? "saved" : "synced";
+
+  const value = useMemo(
+    () => (ws ? { ws, school, learner, busy, sync, queued, save, ask, setSection } : null),
+    [ws, school, learner, busy, sync, queued, search.section],
+  );
+
+  if (!ws) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-bg px-6 text-ink">
+        <div>
+          <Mark />
+          <h1 className="mt-4 font-display text-4xl">Edu Bharat</h1>
+          <p className="mt-2 text-muted">
+            {query.isError ? "The campus could not be opened. Try again in a moment." : "Preparing your campus…"}
+          </p>
+        </div>
+      </main>
+    );
+  }
+
+  return <CampusContext.Provider value={value}>{children}</CampusContext.Provider>;
+}

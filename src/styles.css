@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f3efe6;
+  --surface: #fffdf8;
+  --ink: #14241c;
+  --muted: #5e6d64;
+  --line: #e3d9c8;
+  --green: #0e6b4f;
+  --green-ink: #f4fff9;
+  --marigold: #b86a12;
+  --radius-card: 1.25rem;
+  color-scheme: light;
+}
+
+:root.dark {
+  --bg: #0e1512;
+  --surface: #17211c;
+  --ink: #f4efe6;
+  --muted: #a8b5ad;
+  --line: #2c3b34;
+  --green: #3dcc97;
+  --green-ink: #06281c;
+  --marigold: #e2b15a;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-green: var(--green);
+  --color-green-ink: var(--green-ink);
+  --color-marigold: var(--marigold);
+  --radius-card: var(--radius-card);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  header, nav, aside, .no-print {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+}

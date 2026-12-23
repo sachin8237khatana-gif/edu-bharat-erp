@@ -1,0 +1,633 @@
+import { useMemo, useState } from "react";
+import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, Btn, Card, Field, Monogram, PageTitle, rupees } from "./bits";
+import { LearnerSwitch, SampleBanner } from "./student";
+import { useCampus } from "./provider";
+import { AiSettings, AttendanceExtra, DataDesk, FeeTools, PaperVault, PhoneAlerts, PrintCenter, RegisterScan, SchoolPapers } from "./tools";
+
+export function ParentDesk({ section }: { section: string }) {
+  const { ws, learner, school, save } = useCampus();
+  const [body, setBody] = useState("");
+  const [method, setMethod] = useState("cash");
+  const [refNo, setRefNo] = useState("");
+  if (!school) return null;
+  const child = learner;
+  const attendance = ws.attendance.filter((row) => row.learnerId === child?.id);
+  const invoices = ws.invoices.filter((row) => row.learnerId === child?.id);
+  const scores = ws.scores.filter((row) => row.learnerId === child?.id);
+  const notices = ws.notices.filter((row) => row.schoolId === school.id && (row.audience === "all" || row.audience === "parents"));
+  const messages = ws.messages.filter((row) => row.schoolId === school.id && row.learnerId === child?.id);
+  if (section === "fees") {
+    return (
+      <div>
+        <PageTitle title="Fees" />
+        <p className="mb-3 max-w-xl text-sm text-muted">
+          Recording a receipt does not charge a card. Edu Bharat is not collecting a payment-gateway fee. A future bank partner would have to show their own charges before any online payment.
+        </p>
+        {invoices.map((invoice) => (
+          <Card key={invoice.id} className="mb-3">
+            <div className="flex justify-between">
+              <h2 className="font-display text-2xl">{invoice.title}</h2>
+              <p className="tabular-nums">{rupees(invoice.amountPaise)}</p>
+            </div>
+            <p className="text-sm text-muted">{invoice.status}{invoice.receiptNo ? ` · ${invoice.receiptNo}` : ""}</p>
+            {invoice.status !== "paid" ? (
+              <div className="mt-3 grid gap-2 md:grid-cols-3">
+                <Field label="Method" value={method} onChange={(event) => setMethod(event.target.value)} />
+                <Field label="Reference" value={refNo} onChange={(event) => setRefNo(event.target.value)} />
+                <Btn className="self-end" onClick={() => void save({ type: "fee.pay", schoolId: school.id, invoiceId: invoice.id, method, referenceNo: refNo })}>
+                  Record receipt
+                </Btn>
+              </div>
+            ) : null}
+          </Card>
+        ))}
+      </div>
+    );
+  }
+  if (section === "messages") {
+    return (
+      <div>
+        <PageTitle title="Teacher note" />
+        {messages.map((message) => (
+          <p key={message.id} className="mb-2 text-sm">{message.fromRole}: {message.body}</p>
+        ))}
+        <Area label="Message" value={body} onChange={(event) => setBody(event.target.value)} />
+        <Btn
+          className="mt-2"
+          onClick={() => {
+            if (!child || !body.trim()) return;
+            void save({ type: "message.send", schoolId: school.id, fromRole: "parent", learnerId: child.id, body });
+            setBody("");
+          }}
+        >
+          Send
+        </Btn>
+      </div>
+    );
+  }
+  if (section === "notices") {
+    return (
+      <div>
+        <PageTitle title="Notices" />
+        {notices.map((notice) => (
+          <Card key={notice.id} className="mb-3">
+            <h2 className="font-display text-2xl">{notice.title}</h2>
+            <p className="text-sm">{notice.body}</p>
+          </Card>
+        ))}
+        <h2 className="mt-4 font-display text-2xl">Calendar</h2>
+        {ws.events.filter((event) => event.schoolId === school.id).map((event) => (
+          <p key={event.id} className="text-sm">{event.day} · {event.title} · {event.place}</p>
+        ))}
+      </div>
+    );
+  }
+  if (section === "profile") {
+    return (
+      <div>
+        <PageTitle title="Child" />
+        <LearnerSwitch />
+        {child ? (
+          <Card className="mt-3">
+            <p>{child.name}</p>
+            <p className="text-sm text-muted">Guardian {child.guardianName}</p>
+            <p className="text-sm">Consent on {child.consentOn}</p>
+          </Card>
+        ) : <p className="text-sm">No linked child on this account. Ask the school to make a parent invite that names this child.</p>}
+      </div>
+    );
+  }
+  if (section === "papers") {
+    if (!child) return <p className="text-sm">No linked child yet. The school invite has to name this child before papers open.</p>;
+    return <PaperVault learnerId={child.id} />;
+  }
+  return (
+    <div>
+      <PageTitle eyebrow={school.name} title={child ? child.name : "Family"} />
+      <LearnerSwitch />
+      <div className="mt-3 grid gap-3 md:grid-cols-2">
+        <Card>
+          <h2 className="font-display text-2xl">Attendance</h2>
+          {attendance.map((row) => (
+            <p key={row.id} className="text-sm tabular-nums">{row.day} · {row.status}</p>
+          ))}
+        </Card>
+        <Card>
+          <h2 className="font-display text-2xl">Results</h2>
+          {scores.map((score) => {
+            const exam = ws.assessments.find((item) => item.id === score.assessmentId);
+            return <p key={score.id} className="text-sm">{exam?.title}: {score.marks}/{exam?.maxMarks}</p>;
+          })}
+          {!scores.length ? <p className="text-sm text-muted">No marks yet.</p> : null}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+export function TeacherDesk({ section }: { section: string }) {
+  const { ws, school, save } = useCampus();
+  const [classLabel, setClassLabel] = useState("10");
+  const [title, setTitle] = useState("");
+  const [subject, setSubject] = useState("Mathematics");
+  const [due, setDue] = useState(ws.today);
+  const [instructions, setInstructions] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [material, setMaterial] = useState("");
+  if (!school) return null;
+  const learners = ws.learners.filter((learner) => learner.schoolId === school.id && learner.classLabel === classLabel);
+  const todayRows = ws.attendance.filter((row) => row.day === ws.today);
+  if (section === "class") {
+    return (
+      <div>
+        <PageTitle title="Attendance" />
+        <ClassPick value={classLabel} onChange={setClassLabel} />
+        {learners.map((learner) => {
+          const mark = todayRows.find((row) => row.learnerId === learner.id);
+          return (
+            <div key={learner.id} className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="min-w-40 text-sm">{learner.name}</span>
+              {(["present", "absent", "late"] as const).map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => void save({ type: "attendance", schoolId: school.id, learnerId: learner.id, day: ws.today, status })}
+                  className={`min-h-11 rounded-full px-3 text-sm ${mark?.status === status ? "bg-green text-green-ink" : "border border-line"}`}
+                >
+                  {status}
+                </button>
+              ))}
+            </div>
+          );
+        })}
+        <AttendanceExtra learnerIds={learners.map((learner) => learner.id)} />
+        <PhoneAlerts lines={learners.filter((learner) => todayRows.find((row) => row.learnerId === learner.id)?.status === "absent").map((learner) => ({
+          id: learner.id,
+          label: learner.name,
+          phone: learner.guardianPhone,
+          text: `${school.name}: ${learner.name} was marked absent on ${ws.today}.`,
+        }))} />
+      </div>
+    );
+  }
+  if (section === "homework") {
+    const subs = ws.submissions.filter((row) => row.schoolId === school.id);
+    return (
+      <div>
+        <PageTitle title="Homework" />
+        <Card>
+          <div className="grid gap-2 md:grid-cols-2">
+            <Field label="Title" value={title} onChange={(event) => setTitle(event.target.value)} />
+            <Field label="Subject" value={subject} onChange={(event) => setSubject(event.target.value)} />
+            <Field label="Class" value={classLabel} onChange={(event) => setClassLabel(event.target.value)} />
+            <Field label="Due" type="date" value={due} onChange={(event) => setDue(event.target.value)} />
+          </div>
+          <Area label="Instructions" value={instructions} onChange={(event) => setInstructions(event.target.value)} />
+          <Btn className="mt-2" onClick={() => void save({ type: "homework.create", schoolId: school.id, title, subject, classLabel, dueOn: due, instructions })}>Create</Btn>
+        </Card>
+        {subs.map((sub) => {
+          const learner = ws.learners.find((item) => item.id === sub.learnerId);
+          return (
+            <Card key={sub.id} className="mt-3">
+              <p className="text-sm">{learner?.name}: {sub.note}</p>
+              {sub.attachmentData ? <img src={sub.attachmentData} alt="Homework photo" className="mt-2 max-h-48 rounded-2xl" /> : null}
+              <Field label="Feedback" value={feedback} onChange={(event) => setFeedback(event.target.value)} />
+              <Btn className="mt-2" kind="line" onClick={() => void save({ type: "homework.review", schoolId: school.id, submissionId: sub.id, feedback, status: "accepted" })}>
+                Accept
+              </Btn>
+            </Card>
+          );
+        })}
+      </div>
+    );
+  }
+  if (section === "marks") return <Marks classLabel={classLabel} setClassLabel={setClassLabel} />;
+  const present = todayRows.filter((row) => row.status === "present" && ws.learners.some((learner) => learner.id === row.learnerId && learner.schoolId === school.id)).length;
+  return (
+    <div>
+      <PageTitle eyebrow={ws.today} title="Today" />
+      <div className="grid gap-3 md:grid-cols-3">
+        <Card><p className="text-sm text-muted">Present</p><p className="font-display text-4xl tabular-nums">{present}</p></Card>
+        <Card><p className="text-sm text-muted">Homework items</p><p className="font-display text-4xl tabular-nums">{ws.homework.filter((item) => item.schoolId === school.id).length}</p></Card>
+        <Card><p className="text-sm text-muted">Open submissions</p><p className="font-display text-4xl tabular-nums">{ws.submissions.filter((item) => item.status === "submitted").length}</p></Card>
+      </div>
+      <Card className="mt-3">
+        <h2 className="font-display text-2xl">Share a note</h2>
+        <Area label="For the class" value={material} onChange={(event) => setMaterial(event.target.value)} />
+        <Btn className="mt-2" onClick={() => void save({ type: "material.add", schoolId: school.id, classLabel, subject, title: subject, body: material })}>Upload note</Btn>
+        {ws.materials.filter((item) => item.schoolId === school.id).map((item) => (
+          <p key={item.id} className="mt-2 text-sm">{item.classLabel} {item.subject}: {item.title}</p>
+        ))}
+      </Card>
+    </div>
+  );
+}
+
+function Marks({ classLabel, setClassLabel }: { classLabel: string; setClassLabel: (value: string) => void }) {
+  const { ws, school, save } = useCampus();
+  const [title, setTitle] = useState("Chapter test");
+  const [maxMarks, setMaxMarks] = useState("20");
+  const [marks, setMarks] = useState<Record<string, string>>({});
+  if (!school) return null;
+  const exams = ws.assessments.filter((item) => item.schoolId === school.id && item.classLabel === classLabel);
+  const learners = ws.learners.filter((learner) => learner.schoolId === school.id && learner.classLabel === classLabel);
+  return (
+    <div>
+      <PageTitle title="Marks" />
+      <ClassPick value={classLabel} onChange={setClassLabel} />
+      <Card className="mt-3">
+        <div className="grid gap-2 md:grid-cols-3">
+          <Field label="Title" value={title} onChange={(event) => setTitle(event.target.value)} />
+          <Field label="Out of" value={maxMarks} onChange={(event) => setMaxMarks(event.target.value)} />
+          <Btn className="self-end" onClick={() => void save({ type: "assessment.create", schoolId: school.id, title, subject: "General", classLabel, kind: "chapter", maxMarks: Number(maxMarks) || 20 })}>Add test</Btn>
+        </div>
+      </Card>
+      {exams.map((exam) => (
+        <Card key={exam.id} className="mt-3">
+          <h2 className="font-display text-2xl">{exam.title}</h2>
+          {learners.map((learner) => {
+            const score = ws.scores.find((item) => item.assessmentId === exam.id && item.learnerId === learner.id);
+            return (
+              <div key={learner.id} className="mt-2 flex items-center gap-2">
+                <span className="w-40 text-sm">{learner.name}</span>
+                <input
+                  className="min-h-11 w-20 rounded-2xl border border-line bg-bg px-2"
+                  value={marks[`${exam.id}:${learner.id}`] ?? (score ? String(score.marks) : "")}
+                  onChange={(event) => setMarks((prev) => ({ ...prev, [`${exam.id}:${learner.id}`]: event.target.value }))}
+                />
+                <Btn kind="line" onClick={() => void save({ type: "score.save", schoolId: school.id, assessmentId: exam.id, learnerId: learner.id, marks: Number(marks[`${exam.id}:${learner.id}`] ?? score?.marks ?? 0) })}>Save</Btn>
+              </div>
+            );
+          })}
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function ClassPick({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const { ws, school } = useCampus();
+  const labels = [...new Set(ws.learners.filter((learner) => learner.schoolId === school?.id).map((learner) => learner.classLabel))];
+  return (
+    <select className="min-h-11 rounded-full border border-line bg-surface px-3" value={value} onChange={(event) => onChange(event.target.value)}>
+      {labels.map((label) => <option key={label}>{label}</option>)}
+    </select>
+  );
+}
+
+export function SchoolDesk({ section }: { section: string }) {
+  const { ws, school } = useCampus();
+  const [klass, setKlass] = useState("all");
+  const chart = useMemo(() => {
+    if (!school) return [];
+    const labels = [...new Set(ws.learners.filter((learner) => learner.schoolId === school.id).map((learner) => learner.classLabel))];
+    return labels.map((label) => ({
+      name: label,
+      present: ws.attendance.filter((row) => row.day === ws.today && row.status === "present" && ws.learners.some((learner) => learner.id === row.learnerId && learner.classLabel === label)).length,
+    }));
+  }, [school, ws.attendance, ws.learners, ws.today]);
+  if (!school) return null;
+  const learners = ws.learners.filter((learner) => learner.schoolId === school.id && (klass === "all" || learner.classLabel === klass));
+  const invoices = ws.invoices.filter((row) => row.schoolId === school.id);
+  const collected = invoices.filter((row) => row.status === "paid").reduce((sum, row) => sum + row.amountPaise, 0);
+  const pending = invoices.filter((row) => row.status !== "paid").reduce((sum, row) => sum + row.amountPaise, 0);
+  const present = ws.attendance.filter((row) => row.day === ws.today && row.status === "present" && learners.some((learner) => learner.id === row.learnerId)).length;
+  if (section === "people") return <People />;
+  if (section === "academics") return <TeacherDesk section="class" />;
+  if (section === "fees") return <Fees collected={collected} pending={pending} />;
+  if (section === "ops") return <Ops />;
+  if (section === "records") return <Records />;
+  if (section === "data") return <DataDesk />;
+  if (section === "papers") return <SchoolPapers />;
+  if (section === "print") return <PrintCenter />;
+  return (
+    <div>
+      <PageTitle eyebrow={school.academicYear} title={school.name}>
+        <select className="min-h-11 rounded-full border border-line bg-surface px-3" value={klass} onChange={(event) => setKlass(event.target.value)}>
+          <option value="all">All classes</option>
+          {[...new Set(ws.learners.filter((learner) => learner.schoolId === school.id).map((learner) => learner.classLabel))].map((label) => (
+            <option key={label}>{label}</option>
+          ))}
+        </select>
+      </PageTitle>
+      {school.sample && !school.sampleAck ? <SampleBanner /> : null}
+      <div className="grid gap-3 md:grid-cols-4">
+        <Card><p className="text-sm text-muted">Students</p><p className="font-display text-4xl tabular-nums">{learners.length}</p></Card>
+        <Card><p className="text-sm text-muted">Teachers</p><p className="font-display text-4xl tabular-nums">{ws.staff.filter((person) => person.schoolId === school.id).length}</p></Card>
+        <Card><p className="text-sm text-muted">Present today</p><p className="font-display text-4xl tabular-nums">{present}</p></Card>
+        <Card><p className="text-sm text-muted">Pending fees</p><p className="font-display text-3xl tabular-nums">{rupees(pending)}</p></Card>
+      </div>
+      <Card className="mt-3 h-64">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={chart}>
+            <XAxis dataKey="name" stroke="var(--muted)" />
+            <YAxis allowDecimals={false} stroke="var(--muted)" />
+            <Tooltip />
+            <Bar dataKey="present" fill="var(--green)" radius={6} />
+          </BarChart>
+        </ResponsiveContainer>
+      </Card>
+      <p className="mt-3 text-sm text-muted">Collected {rupees(collected)} · {school.status} plan · cap {school.studentCap}</p>
+    </div>
+  );
+}
+
+function People() {
+  const { ws, school, save } = useCampus();
+  const [form, setForm] = useState({ name: "", classLabel: "5", section: "A", rollNo: "", guardianName: "", guardianPhone: "", stream: "", consent: false });
+  const [staffName, setStaffName] = useState("");
+  const [code, setCode] = useState("");
+  const [join, setJoin] = useState("");
+  const [inviteLearner, setInviteLearner] = useState("");
+  if (!school) return null;
+  return (
+    <div>
+      <PageTitle title="People" />
+      {ws.learners.filter((learner) => learner.schoolId === school.id).map((learner) => (
+        <div key={learner.id} className="mb-2 flex items-center gap-3">
+          <Monogram name={learner.name} />
+          <div className="text-sm">
+            <p>{learner.name}</p>
+            <p className="text-muted">{learner.classLabel}-{learner.section} · {learner.rollNo} · consent {learner.consentOn}</p>
+          </div>
+          <Btn kind="ghost" onClick={() => void save({ type: "learner.remove", schoolId: school.id, learnerId: learner.id })}>Remove</Btn>
+        </div>
+      ))}
+      <Card>
+        <h2 className="font-display text-2xl">Admit</h2>
+        <div className="mt-2 grid gap-2 md:grid-cols-2">
+          <Field label="Student" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+          <Field label="Class" value={form.classLabel} onChange={(event) => setForm({ ...form, classLabel: event.target.value })} />
+          <Field label="Section" value={form.section} onChange={(event) => setForm({ ...form, section: event.target.value })} />
+          <Field label="Roll" value={form.rollNo} onChange={(event) => setForm({ ...form, rollNo: event.target.value })} />
+          <Field label="Guardian" value={form.guardianName} onChange={(event) => setForm({ ...form, guardianName: event.target.value })} />
+          <Field label="Phone" value={form.guardianPhone} onChange={(event) => setForm({ ...form, guardianPhone: event.target.value })} />
+        </div>
+        <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" checked={form.consent} onChange={(event) => setForm({ ...form, consent: event.target.checked })} />
+          Guardian has been told what the school stores and has agreed.
+        </label>
+        <Btn className="mt-2" onClick={() => void save({ type: "learner.admit", schoolId: school.id, ...form })}>Save student</Btn>
+      </Card>
+      <RegisterScan />
+      <Card className="mt-3">
+        <h2 className="font-display text-2xl">Staff</h2>
+        {ws.staff.filter((person) => person.schoolId === school.id).map((person) => (
+          <p key={person.id} className="text-sm">{person.name} · {person.roleTitle} · {person.subjects}</p>
+        ))}
+        <Field label="Name" value={staffName} onChange={(event) => setStaffName(event.target.value)} />
+        <Btn className="mt-2" kind="line" onClick={() => void save({ type: "staff.add", schoolId: school.id, name: staffName, roleTitle: "Teacher", subjects: "General", assignedClasses: "*" })}>Add staff</Btn>
+      </Card>
+      <Card className="mt-3">
+        <h2 className="font-display text-2xl">Invite</h2>
+        <p className="mt-1 text-sm text-muted">A parent or student code should name the child. Without that, they can join the campus but cannot open that child's papers.</p>
+        <select className="mt-2 min-h-11 w-full rounded-2xl border border-line bg-bg px-3" value={inviteLearner} onChange={(event) => setInviteLearner(event.target.value)}>
+          <option value="">Child for this code</option>
+          {ws.learners.filter((learner) => learner.schoolId === school.id).map((learner) => <option key={learner.id} value={learner.id}>{learner.name}</option>)}
+        </select>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {(["teacher", "parent", "student"] as const).map((role) => (
+            <Btn key={role} kind="line" onClick={() => void save({ type: "invite.create", schoolId: school.id, role, learnerId: role === "teacher" ? undefined : inviteLearner || undefined }).then((result) => setCode(result?.inviteCode ?? ""))}>{role}</Btn>
+          ))}
+        </div>
+        {code ? (
+          <p className="mt-2 text-sm">
+            Code {code}. It works once, for one person, and expires in 7 days. They sign in and enter it below.
+          </p>
+        ) : null}
+        <Field label="Join with a code" value={join} onChange={(event) => setJoin(event.target.value)} />
+        <Btn className="mt-2" kind="ghost" onClick={() => void save({ type: "invite.accept", code: join })}>Accept invite</Btn>
+      </Card>
+    </div>
+  );
+}
+
+function Fees({ collected, pending }: { collected: number; pending: number }) {
+  const { ws, school, save } = useCampus();
+  const [title, setTitle] = useState("January fee");
+  const [amount, setAmount] = useState("500");
+  const [learnerId, setLearnerId] = useState(ws.learners[0]?.id ?? "");
+  if (!school) return null;
+  return (
+    <div>
+      <PageTitle title="Fees" />
+      <p className="mb-3 text-sm">Collected {rupees(collected)} · Pending {rupees(pending)}. Receipts are school records, not a card charge.</p>
+      <ParentDesk section="fees" />
+      <Card className="mt-3">
+        <div className="grid gap-2 md:grid-cols-3">
+          <Field label="Title" value={title} onChange={(event) => setTitle(event.target.value)} />
+          <Field label="Rupees" value={amount} onChange={(event) => setAmount(event.target.value)} />
+          <select className="min-h-11 self-end rounded-2xl border border-line bg-bg px-3" value={learnerId} onChange={(event) => setLearnerId(event.target.value)}>
+            {ws.learners.filter((learner) => learner.schoolId === school.id).map((learner) => <option key={learner.id} value={learner.id}>{learner.name}</option>)}
+          </select>
+        </div>
+        <Btn className="mt-2" onClick={() => void save({ type: "fee.create", schoolId: school.id, learnerId, title, amountRupees: Number(amount) || 1 })}>Create invoice</Btn>
+      </Card>
+      <FeeTools />
+    </div>
+  );
+}
+
+function Ops() {
+  const { ws, school, save } = useCampus();
+  const [title, setTitle] = useState("");
+  const [note, setNote] = useState("");
+  if (!school) return null;
+  const staff = ws.staff.filter((person) => person.schoolId === school.id);
+  return (
+    <div className="space-y-3">
+      <PageTitle title="Operations" />
+      <Card>
+        <h2 className="font-display text-2xl">Library</h2>
+        {ws.books.filter((book) => book.schoolId === school.id).map((book) => (
+          <div key={book.id} className="mt-2 flex items-center justify-between text-sm">
+            <span>{book.title}{book.issuedTo ? " · issued" : ""}</span>
+            <Btn kind="line" onClick={() => void save({ type: "library.toggle", schoolId: school.id, bookId: book.id, learnerId: ws.learners[0]?.id })}>{book.issuedTo ? "Return" : "Issue"}</Btn>
+          </div>
+        ))}
+        <Field label="New title" value={title} onChange={(event) => setTitle(event.target.value)} />
+        <Btn className="mt-2" kind="ghost" onClick={() => void save({ type: "library.toggle", schoolId: school.id, title })}>Add book</Btn>
+      </Card>
+      <Card>
+        <h2 className="font-display text-2xl">Transport</h2>
+        {ws.routes.filter((route) => route.schoolId === school.id).map((route) => (
+          <p key={route.id} className="text-sm">{route.name}: {route.stops} ({route.vehicle})</p>
+        ))}
+        <Btn kind="line" onClick={() => void save({ type: "route.add", schoolId: school.id, name: "Village route", stops: "Add stops", vehicle: "Bus 3" })}>Add route</Btn>
+      </Card>
+      <Card>
+        <h2 className="font-display text-2xl">Hostel</h2>
+        {ws.rooms.filter((room) => room.schoolId === school.id).map((room) => (
+          <p key={room.id} className="text-sm">Room {room.roomNo} · {room.occupied}/{room.capacity}</p>
+        ))}
+        <Btn kind="line" onClick={() => void save({ type: "hostel.add", schoolId: school.id, roomNo: "A1", capacity: 4 })}>Add room</Btn>
+      </Card>
+      <Card>
+        <h2 className="font-display text-2xl">Inventory and expenses</h2>
+        {ws.items.filter((item) => item.schoolId === school.id).map((item) => (
+          <p key={item.id} className={`text-sm ${item.qty <= item.reorderAt ? "text-marigold" : ""}`}>{item.name}: {item.qty} {item.unit}{item.qty <= item.reorderAt ? " · reorder" : ""}</p>
+        ))}
+        {ws.expenses.filter((item) => item.schoolId === school.id).map((item) => (
+          <p key={item.id} className="text-sm tabular-nums">{item.spentOn} {item.category} {rupees(item.amountPaise)}</p>
+        ))}
+        <Btn kind="line" onClick={() => void save({ type: "expense.add", schoolId: school.id, category: "Supplies", amountRupees: 500, note: "Cash book", spentOn: ws.today })}>Add expense</Btn>
+      </Card>
+      <Card>
+        <h2 className="font-display text-2xl">Leave and salary</h2>
+        {ws.leaves.filter((item) => item.schoolId === school.id).map((item) => (
+          <div key={item.id} className="mt-2 text-sm">
+            <p>{item.reason} · {item.status}</p>
+            {item.status === "pending" ? (
+              <Btn kind="line" onClick={() => void save({ type: "leave.decide", schoolId: school.id, leaveId: item.id, status: "approved" })}>Approve</Btn>
+            ) : null}
+          </div>
+        ))}
+        {ws.salaries.filter((item) => item.schoolId === school.id).map((item) => (
+          <div key={item.id} className="mt-2 flex items-center justify-between text-sm">
+            <span>{item.monthLabel} · {rupees(item.amountPaise)} · {item.status}</span>
+            {item.status !== "paid" ? <Btn kind="line" onClick={() => void save({ type: "salary.pay", schoolId: school.id, slipId: item.id })}>Mark paid</Btn> : null}
+          </div>
+        ))}
+        {staff[0] ? <Btn className="mt-2" kind="ghost" onClick={() => void save({ type: "leave.request", schoolId: school.id, staffId: staff[0]!.id, fromDay: ws.today, toDay: ws.today, reason: note || "Personal" })}>Request leave</Btn> : null}
+        <Field label="Leave reason" value={note} onChange={(event) => setNote(event.target.value)} />
+      </Card>
+    </div>
+  );
+}
+
+function Records() {
+  const { ws, school, save } = useCampus();
+  const [learnerId, setLearnerId] = useState("");
+  const [notice, setNotice] = useState("");
+  const [sheet, setSheet] = useState("");
+  if (!school) return null;
+  const learners = ws.learners.filter((learner) => learner.schoolId === school.id);
+  return (
+    <div>
+      <PageTitle title="Records" />
+      <Card>
+        <h2 className="font-display text-2xl">Certificate</h2>
+        <select className="mt-2 min-h-11 w-full rounded-2xl border border-line bg-bg px-3" value={learnerId} onChange={(event) => setLearnerId(event.target.value)}>
+          <option value="">Student</option>
+          {learners.map((learner) => <option key={learner.id} value={learner.id}>{learner.name}</option>)}
+        </select>
+        <div className="mt-2 flex gap-2">
+          <Btn kind="line" onClick={() => void issue("bonafide")}>Bonafide</Btn>
+          <Btn kind="line" onClick={() => void issue("tc")}>Transfer certificate</Btn>
+        </div>
+        {sheet ? <pre id="print-sheet" className="mt-3 whitespace-pre-wrap text-sm">{sheet}</pre> : null}
+        <Btn className="mt-2" kind="ghost" onClick={() => window.print()}>Print</Btn>
+      </Card>
+      <Card className="mt-3">
+        <h2 className="font-display text-2xl">Notice</h2>
+        <Area label="Text" value={notice} onChange={(event) => setNotice(event.target.value)} />
+        <Btn onClick={() => void save({ type: "notice.create", schoolId: school.id, title: "Campus notice", body: notice, audience: "all", urgent: false })}>Publish</Btn>
+        {ws.notices.filter((item) => item.schoolId === school.id).map((item) => <p key={item.id} className="mt-2 text-sm">{item.title}: {item.body}</p>)}
+        {notice.trim() ? (
+          <PhoneAlerts lines={learners.map((learner) => ({
+            id: learner.id,
+            label: learner.name,
+            phone: learner.guardianPhone,
+            text: `${school.name}: ${notice}`,
+          }))} />
+        ) : null}
+      </Card>
+      <Card className="mt-3">
+        <h2 className="font-display text-2xl">Export</h2>
+        <Btn kind="line" onClick={() => downloadCsv(learners)}>Download student CSV</Btn>
+        <p className="mt-2 text-xs text-muted">A phone-push, SMS or email provider is not connected. Notices land in the in-app inbox.</p>
+      </Card>
+    </div>
+  );
+
+  async function issue(kind: "bonafide" | "tc") {
+    if (!learnerId || !school) return;
+    const result = await save({ type: "certificate.issue", schoolId: school.id, learnerId, kind });
+    if (result?.certificate) setSheet(result.certificate);
+  }
+}
+
+function downloadCsv(learners: { name: string; classLabel: string; section: string; rollNo: string; guardianName: string }[]) {
+  const cell = (value: string) => `"${value.replaceAll('"', '""')}"`;
+  const lines = ["name,class,section,roll,guardian", ...learners.map((learner) => [learner.name, learner.classLabel, learner.section, learner.rollNo, learner.guardianName].map(cell).join(","))];
+  const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "edu-bharat-students.csv";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export function PlatformDesk({ section }: { section: string }) {
+  const { ws, save } = useCampus();
+  const [prices, setPrices] = useState<Record<string, string>>({});
+  const counts = ws.platformCounts;
+  if (!ws.profile.isPlatformAdmin) {
+    return <p>This account is not a platform administrator.</p>;
+  }
+  if (section === "plans") {
+    return (
+      <div>
+        <PageTitle title="Plans" />
+        <p className="mb-3 text-sm text-muted">Student learning stays free. These prices are what a school pays. Third-party SMS or payment fees are not included.</p>
+        {ws.plans.map((plan) => (
+          <div key={plan.id} className="mb-2 flex flex-wrap items-end gap-2">
+            <div>
+              <p className="font-medium">{plan.name}</p>
+              <p className="text-xs text-muted">{plan.blurb}</p>
+            </div>
+            <Field label="₹ / month" value={prices[plan.id] ?? String(plan.priceInr)} onChange={(event) => setPrices((prev) => ({ ...prev, [plan.id]: event.target.value }))} />
+            <Btn kind="line" onClick={() => void save({ type: "plan.update", planId: plan.id, priceInr: Number(prices[plan.id] ?? plan.priceInr) })}>Save</Btn>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (section === "schools") {
+    return (
+      <div>
+        <PageTitle title="Schools" />
+        <p className="mb-3 text-sm">Founding seats left: {ws.foundingSlotsLeft}. Names below are campuses, not student lists.</p>
+        {(ws.directory ?? []).map((row) => (
+          <Card key={row.id} className="mb-2">
+            <h2 className="font-display text-2xl">{row.name}</h2>
+            <p className="text-sm text-muted">{row.district}, {row.stateName} · {row.status} · {row.students} students · {row.planId}</p>
+          </Card>
+        ))}
+      </div>
+    );
+  }
+  if (section === "ai") return <AiSettings />;
+  if (section === "safety") {
+    return (
+      <div>
+        <PageTitle title="Safety and health" />
+        <Card>
+          <p className="text-sm">Database: {ws.dbSource === "neon" ? "hosted Postgres" : "local preview database"}.</p>
+          <p className="mt-2 text-sm">Automated offsite backup is not configured in this build. Use School → Records to download a student CSV.</p>
+          <p className="mt-2 text-sm">AI questions recorded across campuses: {counts?.aiCalls ?? 0}. Each account is capped at {ws.aiDailyCap} a day.</p>
+          <p className="mt-2 text-sm">Edu Bharat does not sell student data and does not run ads to children. This screen is not a legal certification under the DPDP Act.</p>
+        </Card>
+        <Card className="mt-3">
+          <h2 className="font-display text-2xl">Audit</h2>
+          {ws.audits.map((row) => (
+            <p key={row.id} className="text-sm">{row.action}: {row.detail}</p>
+          ))}
+        </Card>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <PageTitle eyebrow="Dausa first" title="Platform" />
+      <div className="grid gap-3 md:grid-cols-4">
+        <Card><p className="text-sm text-muted">Schools</p><p className="font-display text-4xl tabular-nums">{counts?.schools ?? 0}</p></Card>
+        <Card><p className="text-sm text-muted">Students</p><p className="font-display text-4xl tabular-nums">{counts?.learners ?? 0}</p></Card>
+        <Card><p className="text-sm text-muted">Staff</p><p className="font-display text-4xl tabular-nums">{counts?.staff ?? 0}</p></Card>
+        <Card><p className="text-sm text-muted">Founding</p><p className="font-display text-4xl tabular-nums">{counts?.founding ?? 0}/10</p></Card>
+      </div>
+    </div>
+  );
+}

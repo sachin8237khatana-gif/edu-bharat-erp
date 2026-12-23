@@ -1,0 +1,46 @@
+# Edu Bharat — development status
+
+Web platform for students, parents, teachers, school offices and the platform team. Launch framing: Dausa district, Rajasthan, then other states.
+
+## Phase 0 (security)
+
+- A student or parent membership no longer receives salary slips, expenses, leave, stock, library, routes, hostel, office documents, other families, or other classes' homework.
+- A teacher membership no longer receives salary or the other office tables.
+- The campus owner still receives the full office when they own the school.
+- Invite codes are 20 characters, expire after 7 days, work once, and are not written into the audit log.
+- Message sender is the server role. Quiz and planner writes require the same student link as homework.
+- On a hosted database the first signup is a normal school account, not a platform admin. The preview still gives the first account the sample campus.
+
+## School office tools in this build
+
+- Register scanner: a staff photo of an admission form or register page is sent to the server vision model. Names stay in an editable table until the school desk confirms them. The scan is logged. If the model cannot read a row, nothing is invented.
+- CSV import for students, staff, fees, and marks, with column matching and a skipped-row report. Excel files should be saved as CSV first. There is no separate `.xlsx` reader.
+- CSV export for students, fee defaulters, attendance, and marks. Print or save PDF uses the browser print dialog. That is not a generated Hindi PDF file.
+- Backup JSON of students, attendance, and fee rows. Restore adds rows and does not delete what is already there. Paper files are not inside the backup.
+- Printouts: report card lines, fee note, and a QR student card. The UPI QR is the school's own `upi://` link. Edu Bharat does not collect the money.
+- Fast attendance: mark a whole class present, or scan a card QR. The code is signed for that school.
+- WhatsApp and SMS are one-parent links (`wa.me` and the phone's message app). There is no SMS gateway.
+- Student papers: checklist, camera or file upload, JPG/PNG/PDF up to 1.2 MB, photos reduced on the phone, private database storage (not a public file link), verify or reject, masked Aadhaar-like numbers, download folder as a zip, access log. A file saved while offline is uploaded when the network returns.
+- A parent or student invite can name one child. Accepting that code links the account to that child. Papers and the family desk only open a linked child. The campus owner can still open every child.
+- Platform desk, AI setup: providers, model aliases, prompts, usage counts, and suspend or reopen a campus. API keys are encrypted only when the host sets `EDU_BHARAT_KEY_SECRET`. They are never sent back to the browser. School AI calls go through the server gateway, with a daily cap, and try the next provider on a busy or failed response. If no provider is saved, the built-in teacher uses the platform key.
+
+## Working from earlier builds
+
+- Public site, sign-in, and role workspaces.
+- Sample campus for the first preview account (Kalyan Vidya Mandir). It is not a government enrolment.
+- Lessons, homework, planner, scholarships, and the AI teacher with a safety stop.
+- Fees as school records, not card charges.
+- Library, routes, hostel, inventory, expenses, leave, salary, certificates, and notices.
+
+## Not in this build
+
+- Separate Android or iOS store apps. Use the phone browser. An installable wrapper is later work.
+- A live payment, SMS, or email provider.
+- A real Hindi PDF generator. Use the browser's print or save PDF.
+- Cloud object storage. Papers stay in the private database.
+- A rupee cost for AI tokens. The usage screen shows the provider's token count only.
+- A legal opinion or a DPDP certification.
+
+## How to try it
+
+Open the campus, switch the workspace to School, then use People (scanner and child invites), Data, Papers, Print, Fees, and Records. A parent or student sees Papers only after an invite that names their child. The platform administrator uses AI setup.

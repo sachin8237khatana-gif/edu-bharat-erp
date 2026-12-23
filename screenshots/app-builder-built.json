@@ -1,0 +1,40 @@
+{
+  "url": "http://127.0.0.1:8081/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "Edu Bharat",
+      "hasCanvas": false,
+      "bodyTextLen": 1514,
+      "bodyTextHash": "2ead4147633d199089fd0a0ddcd08c24de221781d3ad96a8a03f733883548647",
+      "bodyTextPrefix": "Edu Bharat Pricing Schools Open the platform Dausa first · then ",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-built.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "Edu Bharat",
+      "hasCanvas": false,
+      "bodyTextLen": 1498,
+      "bodyTextHash": "e167501c15add9a6fe6814181e135a4872719fddd9b16bdaabb4b175bd579026",
+      "bodyTextPrefix": "Edu Bharat Open the platform Dausa first · then every district O",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-built-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/app-builder-built.json",
+  "divergesFromBaseline": true,
+  "baselineReasons": [
+    "desktop: body text changed (1304 -> 1514 chars, hash mismatch)"
+  ]
+}

@@ -1,0 +1,1512 @@
+import { createServerFn } from "@tanstack/react-start";
+import { dbSource, getSql, type Sql } from "@/lib/db";
+import { authMiddleware } from "@/lib/auth/middleware";
+import {
+  AI_DAILY_CAP,
+  availableRoles,
+  canFound,
+  FOUNDING_LIMIT,
+  parseAction,
+  planForCount,
+  publicQuestion,
+  safetyReply,
+  scoreQuiz,
+  seesClassRow,
+  seesOfficeData,
+  visibleLearners,
+  dataTier,
+  familyMaySeeNotice,
+  mayBootstrapAdmin,
+  messageRole,
+  INVITE_FAIL_CAP,
+  INVITE_HOUR_CAP,
+  type Access,
+  type ScoreQuestion,
+} from "./domain";
+import { seedSampleCampus } from "./seed";
+import { completeChat } from "./gateway";
+import type {
+  Action,
+  AiTurn,
+  Assessment,
+  Attendance,
+  Audit,
+  Board,
+  Book,
+  CareerNote,
+  Certificate,
+  DirectoryRow,
+  Doc,
+  Expense,
+  Homework,
+  Invoice,
+  Item,
+  Lang,
+  Learner,
+  Leave,
+  Material,
+  Message,
+  Node,
+  Note,
+  Notice,
+  PerformResult,
+  Plan,
+  PlannerTask,
+  Profile,
+  Progress,
+  QuestionPublic,
+  QuizReview,
+  QuizScore,
+  Role,
+  Room,
+  RouteStop,
+  Salary,
+  Scholarship,
+  School,
+  SchoolEvent,
+  Score,
+  Slot,
+  Staff,
+  Submission,
+  Workspace,
+} from "./types";
+
+type Row = Record<string, unknown>;
+
+function asString(value: unknown): string {
+  if (value instanceof Date) return value.toISOString();
+  return value == null ? "" : String(value);
+}
+
+function asDate(value: unknown): string {
+  const text = asString(value);
+  return text.length >= 10 ? text.slice(0, 10) : text;
+}
+
+function asBool(value: unknown): boolean {
+  return value === true || value === "t" || value === "true" || value === 1;
+}
+
+function asNum(value: unknown): number {
+  return Number(value ?? 0);
+}
+
+function asNull(value: unknown): string | null {
+  if (value == null || value === "") return null;
+  return String(value);
+}
+
+async function rowsFor(sql: Sql, schoolIds: string[], table: string, extra = ""): Promise<Row[]> {
+  const all: Row[] = [];
+  for (const schoolId of schoolIds) {
+    const part = await sql.query<Row>(`select * from ${table} where school_id = $1 ${extra}`, [schoolId]);
+    all.push(...part);
+  }
+  return all;
+}
+
+async function audit(sql: Sql, userId: string, schoolId: string | null, action: string, detail: string) {
+  await sql`
+    insert into audit_logs (id, user_id, school_id, action, detail)
+    values (${crypto.randomUUID()}, ${userId}, ${schoolId}, ${action}, ${detail.slice(0, 240)})
+  `;
+}
+
+async function campusRole(sql: Sql, userId: string, schoolId: string) {
+  const owned = await sql<{ id: string }>`
+    select id from schools where id = ${schoolId} and owner_user_id = ${userId}
+  `;
+  if (owned[0]) return "owner" as const;
+  const mem = await sql<{ role: string }>`
+    select role from memberships where school_id = ${schoolId} and user_id = ${userId}
+  `;
+  const order = ["school", "teacher", "parent", "student"] as const;
+  for (const role of order) {
+    if (mem.some((row) => row.role === role)) return role;
+  }
+  return null;
+}
+
+function assertCan(role: string | null, allowed: string[]) {
+  if (!role || !allowed.includes(role)) {
+    throw new Error("You cannot change another school's records.");
+  }
+}
+
+async function learnerRow(sql: Sql, learnerId: string) {
+  const found = await sql<Row>`select * from learners where id = ${learnerId}`;
+  if (!found[0]) throw new Error("Student not found");
+  return found[0];
+}
+
+function assertLearnerSchool(learner: Row, schoolId: string) {
+  if (String(learner.school_id) !== schoolId) throw new Error("Student is not in this school");
+}
+
+function canActAsLearner(role: string, learner: Row, userId: string) {
+  if (role === "owner" || role === "school" || role === "teacher") return true;
+  if (role === "parent" && learner.guardian_user_id === userId) return true;
+  if (role === "student" && learner.linked_user_id === userId) return true;
+  return false;
+}
+
+async function isPlatformAdmin(sql: Sql, userId: string) {
+  const rows = await sql<{ is_platform_admin: boolean }>`
+    select is_platform_admin from profiles where user_id = ${userId}
+  `;
+  return asBool(rows[0]?.is_platform_admin);
+}
+
+function mapSchool(row: Row): School {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    branchName: String(row.branch_name),
+    district: String(row.district),
+    stateName: String(row.state_name),
+    boardId: String(row.board_id),
+    medium: String(row.medium),
+    academicYear: String(row.academic_year),
+    planId: String(row.plan_id),
+    status: String(row.status),
+    studentCap: asNum(row.student_cap),
+    founding: asBool(row.founding),
+    sample: asBool(row.sample),
+    sampleAck: asBool(row.sample_ack),
+    phone: String(row.phone ?? ""),
+    hostelEnabled: asBool(row.hostel_enabled),
+    trialEndsOn: row.trial_ends_on ? asDate(row.trial_ends_on) : null,
+    ownerUserId: String(row.owner_user_id),
+    upiId: String(row.upi_id ?? ""),
+    upiName: String(row.upi_name ?? ""),
+  };
+}
+
+function mapLearner(row: Row): Learner {
+  return {
+    id: String(row.id),
+    schoolId: String(row.school_id),
+    name: String(row.name),
+    classLabel: String(row.class_label),
+    section: String(row.section),
+    rollNo: String(row.roll_no),
+    guardianName: String(row.guardian_name),
+    guardianPhone: String(row.guardian_phone),
+    guardianUserId: asNull(row.guardian_user_id),
+    linkedUserId: asNull(row.linked_user_id),
+    boardId: String(row.board_id),
+    stream: asNull(row.stream),
+    consentOn: asDate(row.consent_on),
+    sample: asBool(row.sample),
+    dob: String(row.dob ?? ""),
+    gender: String(row.gender ?? ""),
+    address: String(row.address ?? ""),
+    motherName: String(row.mother_name ?? ""),
+    previousSchool: String(row.previous_school ?? ""),
+  };
+}
+
+async function ensureProfile(sql: Sql, userId: string) {
+  const existing = await sql<Row>`select user_id from profiles where user_id = ${userId}`;
+  if (existing[0]) return;
+  const user = await sql<{ name: string; email: string }>`
+    select name, email from "user" where id = ${userId}
+  `;
+  const admins = await sql<{ n: number }>`
+    select count(*)::int as n from profiles where is_platform_admin = true
+  `;
+  const makeAdmin = mayBootstrapAdmin(dbSource, asNum(admins[0]?.n), process.env.EDU_BHARAT_BOOTSTRAP);
+  let schoolId: string | null = null;
+  let learnerId: string | null = null;
+  if (makeAdmin) {
+    const seeded = await seedSampleCampus(sql, userId);
+    schoolId = seeded.schoolId;
+    learnerId = seeded.learnerId;
+  }
+  await sql`
+    insert into profiles (
+      user_id, display_name, email, language, theme, active_role, active_school_id,
+      active_learner_id, is_platform_admin
+    ) values (
+      ${userId},
+      ${user[0]?.name || "Educator"},
+      ${user[0]?.email || ""},
+      ${"en"},
+      ${"light"},
+      ${makeAdmin ? "student" : "school"},
+      ${schoolId},
+      ${learnerId},
+      ${makeAdmin}
+    )
+  `;
+}
+
+async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
+  await ensureProfile(sql, userId);
+  const profileRow = (await sql<Row>`select * from profiles where user_id = ${userId}`)[0];
+  if (!profileRow) throw new Error("Profile missing");
+
+  const owned = await sql<Row>`select * from schools where owner_user_id = ${userId} order by created_at`;
+  const membership = await sql<{ school_id: string; role: string }>`
+    select school_id, role from memberships where user_id = ${userId}
+  `;
+  const extraIds = membership
+    .map((row) => row.school_id)
+    .filter((id) => !owned.some((school) => String(school.id) === id));
+  const extraSchools: Row[] = [];
+  for (const schoolId of extraIds) {
+    const found = await sql<Row>`select * from schools where id = ${schoolId}`;
+    if (found[0]) extraSchools.push(found[0]);
+  }
+  const schoolRows = [...owned, ...extraSchools];
+  const schools = schoolRows.map(mapSchool);
+  const schoolIds = schools.map((school) => school.id);
+  const access: Access = {
+    ownerSchoolIds: owned.map((school) => String(school.id)),
+    rolesBySchool: {},
+  };
+  for (const row of membership) {
+    const list = access.rolesBySchool[row.school_id] ?? [];
+    list.push(row.role as Role);
+    access.rolesBySchool[row.school_id] = list;
+  }
+
+  const learnerRows = await rowsFor(sql, schoolIds, "learners", "order by class_label, roll_no");
+  const learners = visibleLearners(learnerRows.map(mapLearner), access, userId);
+  const learnerIds = new Set(learners.map((learner) => learner.id));
+
+  const staff = (await rowsFor(sql, schoolIds, "staff")).map(
+    (row): Staff => ({
+      id: String(row.id),
+      schoolId: String(row.school_id),
+      name: String(row.name),
+      roleTitle: String(row.role_title),
+      subjects: String(row.subjects),
+      assignedClasses: String(row.assigned_classes),
+    }),
+  );
+  const attendance = (await rowsFor(sql, schoolIds, "attendance_marks", "and day >= current_date - interval '21 days'"))
+    .map(
+      (row): Attendance => ({
+        id: String(row.id),
+        schoolId: String(row.school_id),
+        learnerId: String(row.learner_id),
+        day: asDate(row.day),
+        status: String(row.status) as Attendance["status"],
+      }),
+    )
+    .filter((row) => learnerIds.has(row.learnerId));
+  const homework = (await rowsFor(sql, schoolIds, "homework", "order by due_on")).map(
+    (row): Homework => ({
+      id: String(row.id),
+      schoolId: String(row.school_id),
+      title: String(row.title),
+      subject: String(row.subject),
+      classLabel: String(row.class_label),
+      dueOn: asDate(row.due_on),
+      instructions: String(row.instructions),
+    }),
+  );
+  const submissions = (await rowsFor(sql, schoolIds, "homework_submissions"))
+    .map(
+      (row): Submission => ({
+        id: String(row.id),
+        homeworkId: String(row.homework_id),
+        learnerId: String(row.learner_id),
+        schoolId: String(row.school_id),
+        note: String(row.note ?? ""),
+        attachmentName: asNull(row.attachment_name),
+        attachmentData: asNull(row.attachment_data),
+        status: String(row.status),
+        feedback: asNull(row.feedback),
+      }),
+    )
+    .filter((row) => learnerIds.has(row.learnerId));
+  const invoices = (await rowsFor(sql, schoolIds, "fee_invoices"))
+    .map(
+      (row): Invoice => ({
+        id: String(row.id),
+        schoolId: String(row.school_id),
+        learnerId: String(row.learner_id),
+        title: String(row.title),
+        amountPaise: asNum(row.amount_paise),
+        status: String(row.status),
+        method: asNull(row.method),
+        referenceNo: asNull(row.reference_no),
+        receiptNo: asNull(row.receipt_no),
+        paidOn: row.paid_on ? asDate(row.paid_on) : null,
+      }),
+    )
+    .filter((row) => learnerIds.has(row.learnerId));
+  const notices = (await rowsFor(sql, schoolIds, "notices", "order by created_at desc limit 40")).map(
+    (row): Notice => ({
+      id: String(row.id),
+      schoolId: String(row.school_id),
+      title: String(row.title),
+      body: String(row.body),
+      audience: String(row.audience),
+      urgent: asBool(row.urgent),
+      createdAt: asString(row.created_at),
+    }),
+  );
+  const assessments = (await rowsFor(sql, schoolIds, "assessments")).map(
+    (row): Assessment => ({
+      id: String(row.id),
+      schoolId: String(row.school_id),
+      title: String(row.title),
+      subject: String(row.subject),
+      classLabel: String(row.class_label),
+      kind: String(row.kind),
+      maxMarks: asNum(row.max_marks),
+    }),
+  );
+  const scores = (await rowsFor(sql, schoolIds, "assessment_scores"))
+    .map(
+      (row): Score => ({
+        id: String(row.id),
+        assessmentId: String(row.assessment_id),
+        learnerId: String(row.learner_id),
+        schoolId: String(row.school_id),
+        marks: asNum(row.marks),
+      }),
+    )
+    .filter((row) => learnerIds.has(row.learnerId));
+
+  const nodeRows = await sql<Row>`select * from curriculum_nodes order by class_label, chapter_no, subject`;
+  const nodes: Node[] = nodeRows.map((row) => ({
+    id: String(row.id),
+    boardId: String(row.board_id),
+    stage: String(row.stage),
+    classLabel: String(row.class_label),
+    stream: asNull(row.stream),
+    subject: String(row.subject),
+    chapterNo: asNum(row.chapter_no),
+    chapterTitle: String(row.chapter_title),
+    summaryEn: String(row.summary_en),
+    summaryHi: String(row.summary_hi),
+    bodyEn: String(row.body_en),
+    bodyHi: String(row.body_hi),
+  }));
+  const questionRows = await sql<Row>`
+    select id, node_id, prompt_en, prompt_hi, options_json, hint_en, hint_hi
+    from practice_questions
+  `;
+  const questions: QuestionPublic[] = questionRows.map((row) =>
+    publicQuestion({
+      id: String(row.id),
+      node_id: String(row.node_id),
+      prompt_en: String(row.prompt_en),
+      prompt_hi: String(row.prompt_hi),
+      options_json: String(row.options_json),
+      hint_en: String(row.hint_en),
+      hint_hi: String(row.hint_hi),
+    }),
+  );
+  const plans = (await sql<Row>`select * from plans order by min_students`).map(
+    (row): Plan => ({
+      id: String(row.id),
+      name: String(row.name),
+      priceInr: asNum(row.price_inr),
+      minStudents: asNum(row.min_students),
+      maxStudents: row.max_students == null ? null : asNum(row.max_students),
+      blurb: String(row.blurb),
+    }),
+  );
+  const boards = (await sql<Row>`select * from boards order by name`).map(
+    (row): Board => ({ id: String(row.id), name: String(row.name), stateName: String(row.state_name) }),
+  );
+  const scholarships = (await sql<Row>`select * from scholarships`).map(
+    (row): Scholarship => ({
+      id: String(row.id),
+      title: String(row.title),
+      forClasses: String(row.for_classes),
+      eligibility: String(row.eligibility),
+      timingNote: String(row.timing_note),
+      officialUrl: String(row.official_url),
+    }),
+  );
+  const careers = (await sql<Row>`select * from career_notes`).map(
+    (row): CareerNote => ({
+      id: String(row.id),
+      stage: String(row.stage),
+      titleEn: String(row.title_en),
+      titleHi: String(row.title_hi),
+      bodyEn: String(row.body_en),
+      bodyHi: String(row.body_hi),
+    }),
+  );
+
+  const mapSimple = {
+    slots: (await rowsFor(sql, schoolIds, "timetable_slots", "order by period_no")).map(
+      (row): Slot => ({
+        id: String(row.id),
+        schoolId: String(row.school_id),
+        classLabel: String(row.class_label),
+        periodNo: asNum(row.period_no),
+        subject: String(row.subject),
+        teacherName: String(row.teacher_name),
+      }),
+    ),
+    books: (await rowsFor(sql, schoolIds, "library_books")).map(
+      (row): Book => ({
+        id: String(row.id),
+        schoolId: String(row.school_id),
+        title: String(row.title),
+        copies: asNum(row.copies),
+        issuedTo: asNull(row.issued_to),
+      }),
+    ),
+    routes: (await rowsFor(sql, schoolIds, "bus_routes")).map(
+      (row): RouteStop => ({
+        id: String(row.id),
+        schoolId: String(row.school_id),
+        name: String(row.name),
+        stops: String(row.stops),
+        vehicle: String(row.vehicle),
+      }),
+    ),
+    rooms: (await rowsFor(sql, schoolIds, "hostel_rooms")).map(
+      (row): Room => ({
+        id: String(row.id),
+        schoolId: String(row.school_id),
+        roomNo: String(row.room_no),
+        capacity: asNum(row.capacity),
+        occupied: asNum(row.occupied),
+      }),
+    ),
+    items: (await rowsFor(sql, schoolIds, "inventory_items")).map(
+      (row): Item => ({
+        id: String(row.id),
+        schoolId: String(row.school_id),
+        name: String(row.name),
+        qty: asNum(row.qty),
+        unit: String(row.unit),
+        reorderAt: asNum(row.reorder_at),
+      }),
+    ),
+    expenses: (await rowsFor(sql, schoolIds, "expenses", "order by spent_on desc")).map(
+      (row): Expense => ({
+        id: String(row.id),
+        schoolId: String(row.school_id),
+        category: String(row.category),
+        amountPaise: asNum(row.amount_paise),
+        note: String(row.note),
+        spentOn: asDate(row.spent_on),
+      }),
+    ),
+    leaves: (await rowsFor(sql, schoolIds, "leave_requests")).map(
+      (row): Leave => ({
+        id: String(row.id),
+        schoolId: String(row.school_id),
+        staffId: String(row.staff_id),
+        fromDay: asDate(row.from_day),
+        toDay: asDate(row.to_day),
+        reason: String(row.reason),
+        status: String(row.status),
+      }),
+    ),
+    salaries: (await rowsFor(sql, schoolIds, "salary_slips")).map(
+      (row): Salary => ({
+        id: String(row.id),
+        schoolId: String(row.school_id),
+        staffId: String(row.staff_id),
+        monthLabel: String(row.month_label),
+        amountPaise: asNum(row.amount_paise),
+        status: String(row.status),
+      }),
+    ),
+    certificates: (await rowsFor(sql, schoolIds, "certificates"))
+      .map(
+        (row): Certificate => ({
+          id: String(row.id),
+          schoolId: String(row.school_id),
+          learnerId: String(row.learner_id),
+          kind: String(row.kind),
+          body: String(row.body),
+          issuedOn: asDate(row.issued_on),
+        }),
+      )
+      .filter((row) => learnerIds.has(row.learnerId)),
+    events: (await rowsFor(sql, schoolIds, "school_events", "order by day")).map(
+      (row): SchoolEvent => ({
+        id: String(row.id),
+        schoolId: String(row.school_id),
+        title: String(row.title),
+        day: asDate(row.day),
+        place: String(row.place),
+      }),
+    ),
+    documents: (await rowsFor(sql, schoolIds, "documents")).map(
+      (row): Doc => ({
+        id: String(row.id),
+        schoolId: String(row.school_id),
+        title: String(row.title),
+        note: String(row.note),
+      }),
+    ),
+    materials: (await rowsFor(sql, schoolIds, "teacher_materials", "order by created_at desc")).map(
+      (row): Material => ({
+        id: String(row.id),
+        schoolId: String(row.school_id),
+        classLabel: String(row.class_label),
+        subject: String(row.subject),
+        title: String(row.title),
+        body: String(row.body),
+      }),
+    ),
+    messages: (await rowsFor(sql, schoolIds, "messages", "order by created_at desc limit 50"))
+      .map(
+        (row): Message => ({
+          id: String(row.id),
+          schoolId: String(row.school_id),
+          fromRole: String(row.from_role),
+          learnerId: asNull(row.learner_id),
+          body: String(row.body),
+          createdAt: asString(row.created_at),
+        }),
+      )
+      .filter((row) => !row.learnerId || learnerIds.has(row.learnerId)),
+  };
+
+  const notifications = (
+    await sql<Row>`select * from notifications where user_id = ${userId} order by created_at desc limit 30`
+  ).map(
+    (row): Note => ({
+      id: String(row.id),
+      title: String(row.title),
+      body: String(row.body),
+      readAt: row.read_at ? asString(row.read_at) : null,
+      createdAt: asString(row.created_at),
+    }),
+  );
+  const admin = asBool(profileRow.is_platform_admin);
+  const audits = (
+    admin
+      ? await sql<Row>`select * from audit_logs order by created_at desc limit 40`
+      : await sql<Row>`select * from audit_logs where user_id = ${userId} order by created_at desc limit 40`
+  ).map(
+    (row): Audit => ({
+      id: String(row.id),
+      schoolId: asNull(row.school_id),
+      action: String(row.action),
+      detail: String(row.detail),
+      createdAt: asString(row.created_at),
+    }),
+  );
+  const aiTurns = (
+    await sql<Row>`select * from ai_messages where user_id = ${userId} order by created_at desc limit 40`
+  )
+    .map(
+      (row): AiTurn => ({
+        id: String(row.id),
+        learnerId: asNull(row.learner_id),
+        role: String(row.role),
+        content: String(row.content),
+      }),
+    )
+    .reverse();
+  const progress = (
+    await sql<Row>`select learner_id, node_id from lesson_progress where user_id = ${userId}`
+  )
+    .map((row): Progress => ({ learnerId: String(row.learner_id), nodeId: String(row.node_id) }))
+    .filter((row) => learnerIds.has(row.learnerId));
+  const quizzes = (
+    await sql<Row>`select learner_id, node_id, score, total from quiz_attempts where user_id = ${userId} order by created_at desc`
+  )
+    .map(
+      (row): QuizScore => ({
+        learnerId: String(row.learner_id),
+        nodeId: String(row.node_id),
+        score: asNum(row.score),
+        total: asNum(row.total),
+      }),
+    )
+    .filter((row) => learnerIds.has(row.learnerId));
+  const planner = (
+    await sql<Row>`select * from planner_tasks where user_id = ${userId}`
+  )
+    .map(
+      (row): PlannerTask => ({
+        id: String(row.id),
+        learnerId: String(row.learner_id),
+        title: String(row.title),
+        dayLabel: String(row.day_label),
+        done: asBool(row.done),
+      }),
+    )
+    .filter((row) => learnerIds.has(row.learnerId));
+  const used = await sql<{ n: number }>`
+    select count(*)::int as n from ai_logs where user_id = ${userId} and created_at::date = current_date
+  `;
+  const founding = await sql<{ n: number }>`select count(*)::int as n from schools where founding = true`;
+  const todayRow = await sql<{ today: string }>`select current_date as today`;
+  const roles = availableRoles(
+    admin,
+    owned.length > 0,
+    membership.map((row) => row.role as Role),
+  );
+
+  const tierOf = (schoolId: string) =>
+    dataTier(access.ownerSchoolIds.includes(schoolId), access.rolesBySchool[schoolId] ?? []);
+  const classesOf = (schoolId: string) =>
+    new Set(learners.filter((learner) => learner.schoolId === schoolId).map((learner) => learner.classLabel));
+  const classVisible = (schoolId: string, classLabel: string) =>
+    seesClassRow(tierOf(schoolId), classLabel, classesOf(schoolId));
+
+  const staffVisible = staff.filter((row) => tierOf(row.schoolId) !== "family");
+  const homeworkVisible = homework.filter((row) => classVisible(row.schoolId, row.classLabel));
+  const noticesVisible = notices.filter((row) => {
+    const tier = tierOf(row.schoolId);
+    if (tier !== "family") return true;
+    return familyMaySeeNotice(row.audience, access.rolesBySchool[row.schoolId] ?? []);
+  });
+  const assessmentsVisible = assessments.filter((row) => classVisible(row.schoolId, row.classLabel));
+  const slotsVisible = mapSimple.slots.filter((row) => classVisible(row.schoolId, row.classLabel));
+  const materialsVisible = mapSimple.materials.filter((row) => classVisible(row.schoolId, row.classLabel));
+  const messagesVisible = mapSimple.messages.filter((row) => {
+    const tier = tierOf(row.schoolId);
+    if (tier === "desk" || tier === "teacher") return true;
+    return row.learnerId != null && learnerIds.has(row.learnerId);
+  });
+  const certificatesVisible = mapSimple.certificates.filter((row) => tierOf(row.schoolId) !== "teacher");
+  const office = <T extends { schoolId: string }>(rows: T[]) => rows.filter((row) => seesOfficeData(tierOf(row.schoolId)));
+  let activeRole = String(profileRow.active_role) as Role;
+  if (!roles.includes(activeRole)) activeRole = roles[0] ?? "school";
+  let activeSchoolId = asNull(profileRow.active_school_id);
+  if (activeSchoolId && !schoolIds.includes(activeSchoolId)) activeSchoolId = schoolIds[0] ?? null;
+  if (!activeSchoolId) activeSchoolId = schoolIds[0] ?? null;
+  let activeLearnerId = asNull(profileRow.active_learner_id);
+  if (activeLearnerId && !learnerIds.has(activeLearnerId)) activeLearnerId = learners[0]?.id ?? null;
+  if (!activeLearnerId) activeLearnerId = learners[0]?.id ?? null;
+
+  const profile: Profile = {
+    displayName: String(profileRow.display_name),
+    email: String(profileRow.email ?? ""),
+    language: profileRow.language === "hi" ? "hi" : "en",
+    theme: profileRow.theme === "dark" ? "dark" : "light",
+    activeRole,
+    activeSchoolId,
+    activeLearnerId,
+    isPlatformAdmin: admin,
+    notifyHomework: asBool(profileRow.notify_homework),
+    notifyAttendance: asBool(profileRow.notify_attendance),
+    notifyFees: asBool(profileRow.notify_fees),
+    notifyExams: asBool(profileRow.notify_exams),
+    lowData: asBool(profileRow.low_data),
+  };
+
+  let directory: DirectoryRow[] | null = null;
+  let platformCounts: Workspace["platformCounts"] = null;
+  if (admin) {
+    const directoryRows = await sql<Row>`
+      select s.id, s.name, s.district, s.state_name, s.plan_id, s.status, s.founding,
+        (select count(*)::int from learners l where l.school_id = s.id) as students
+      from schools s order by s.created_at desc
+    `;
+    directory = directoryRows.map((row) => ({
+      id: String(row.id),
+      name: String(row.name),
+      district: String(row.district),
+      stateName: String(row.state_name),
+      planId: String(row.plan_id),
+      status: String(row.status),
+      founding: asBool(row.founding),
+      students: asNum(row.students),
+    }));
+    const counts = await sql<Row>`
+      select
+        (select count(*)::int from schools) as schools,
+        (select count(*)::int from learners) as learners,
+        (select count(*)::int from staff) as staff,
+        (select count(*)::int from schools where founding = true) as founding,
+        (select count(*)::int from ai_logs) as ai_calls
+    `;
+    platformCounts = {
+      schools: asNum(counts[0]?.schools),
+      learners: asNum(counts[0]?.learners),
+      staff: asNum(counts[0]?.staff),
+      founding: asNum(counts[0]?.founding),
+      aiCalls: asNum(counts[0]?.ai_calls),
+    };
+  }
+
+  return {
+    profile,
+    roles,
+    schools,
+    learners,
+    staff: staffVisible,
+    attendance,
+    homework: homeworkVisible,
+    submissions,
+    invoices,
+    notices: noticesVisible,
+    assessments: assessmentsVisible,
+    scores,
+    nodes,
+    questions,
+    scholarships,
+    careers,
+    plans,
+    boards,
+    ...mapSimple,
+    slots: slotsVisible,
+    books: office(mapSimple.books),
+    routes: office(mapSimple.routes),
+    rooms: office(mapSimple.rooms),
+    items: office(mapSimple.items),
+    expenses: office(mapSimple.expenses),
+    leaves: office(mapSimple.leaves),
+    salaries: office(mapSimple.salaries),
+    certificates: certificatesVisible,
+    documents: office(mapSimple.documents),
+    materials: materialsVisible,
+    messages: messagesVisible,
+    notifications,
+    audits,
+    aiTurns,
+    planner,
+    progress,
+    quizzes,
+    aiUsedToday: asNum(used[0]?.n),
+    aiDailyCap: AI_DAILY_CAP,
+    foundingSlotsLeft: Math.max(0, FOUNDING_LIMIT - asNum(founding[0]?.n)),
+    dbSource,
+    today: asDate(todayRow[0]?.today),
+    directory,
+    platformCounts,
+  };
+}
+
+async function runAction(sql: Sql, userId: string, action: Action): Promise<PerformResult> {
+  if (action.type === "profile") {
+    const current = (await sql<Row>`select * from profiles where user_id = ${userId}`)[0];
+    if (!current) throw new Error("Profile missing");
+    const owned = await sql<{ id: string }>`select id from schools where owner_user_id = ${userId}`;
+    const membership = await sql<{ role: string }>`select role from memberships where user_id = ${userId}`;
+    const roles = availableRoles(
+      asBool(current.is_platform_admin),
+      owned.length > 0,
+      membership.map((row) => row.role as Role),
+    );
+    if (action.activeRole && !roles.includes(action.activeRole)) {
+      throw new Error("That workspace is not open for this account");
+    }
+    await sql`
+      update profiles set
+        display_name = ${action.displayName ?? String(current.display_name)},
+        language = ${action.language ?? String(current.language)},
+        theme = ${action.theme ?? String(current.theme)},
+        active_role = ${action.activeRole ?? String(current.active_role)},
+        active_school_id = ${action.activeSchoolId ?? current.active_school_id},
+        active_learner_id = ${action.activeLearnerId ?? current.active_learner_id},
+        notify_homework = ${action.notifyHomework ?? asBool(current.notify_homework)},
+        notify_attendance = ${action.notifyAttendance ?? asBool(current.notify_attendance)},
+        notify_fees = ${action.notifyFees ?? asBool(current.notify_fees)},
+        notify_exams = ${action.notifyExams ?? asBool(current.notify_exams)},
+        low_data = ${action.lowData ?? asBool(current.low_data)}
+      where user_id = ${userId}
+    `;
+    if (action.sampleAck && action.schoolId) {
+      const role = await campusRole(sql, userId, action.schoolId);
+      assertCan(role, ["owner", "school"]);
+      await sql`update schools set sample_ack = true where id = ${action.schoolId}`;
+    }
+    return { ok: true };
+  }
+
+  if (action.type === "plan.update") {
+    if (!(await isPlatformAdmin(sql, userId))) throw new Error("Only a platform admin can edit prices");
+    const updated = await sql`update plans set price_inr = ${action.priceInr} where id = ${action.planId} returning id`;
+    if (!updated[0]) throw new Error("Plan not found");
+    await audit(sql, userId, null, "plan.update", `${action.planId} set to ₹${action.priceInr}`);
+    return { ok: true };
+  }
+
+  if (action.type === "school.register") {
+    const board = await sql`select id from boards where id = ${action.boardId}`;
+    if (!board[0]) throw new Error("Choose RBSE or CBSE");
+    const slots = await sql<{ n: number }>`select count(*)::int as n from schools where founding = true`;
+    const slotsLeft = Math.max(0, FOUNDING_LIMIT - asNum(slots[0]?.n));
+    const founding = canFound(action.district, slotsLeft, action.foundingOptIn);
+    const planRows = await sql<Row>`select * from plans`;
+    const plans: Plan[] = planRows.map((row) => ({
+      id: String(row.id),
+      name: String(row.name),
+      priceInr: asNum(row.price_inr),
+      minStudents: asNum(row.min_students),
+      maxStudents: row.max_students == null ? null : asNum(row.max_students),
+      blurb: String(row.blurb),
+    }));
+    const plan = planForCount(1, plans);
+    const schoolId = crypto.randomUUID();
+    const trial = new Date();
+    trial.setDate(trial.getDate() + (founding ? 365 : 14));
+    await sql`
+      insert into schools (
+        id, owner_user_id, name, branch_name, district, state_name, board_id, medium,
+        academic_year, plan_id, status, student_cap, founding, sample, phone, trial_ends_on
+      ) values (
+        ${schoolId}, ${userId}, ${action.name}, ${action.branchName}, ${action.district}, ${action.stateName},
+        ${action.boardId}, ${action.medium}, ${"2026-27"}, ${plan?.id ?? "starter"},
+        ${founding ? "founding" : "trial"}, ${plan?.maxStudents ?? 200}, ${founding}, ${false},
+        ${action.phone}, ${trial.toISOString().slice(0, 10)}
+      )
+    `;
+    await sql`
+      update profiles set active_school_id = ${schoolId}, active_role = ${"school"} where user_id = ${userId}
+    `;
+    await audit(sql, userId, schoolId, "school.register", action.name);
+    return { ok: true };
+  }
+
+  if (action.type === "invite.accept") {
+    const fails = await sql<{ n: number }>`
+      select count(*)::int as n from audit_logs
+      where user_id = ${userId}
+        and action = ${"invite.fail"}
+        and created_at > now() - interval '15 minutes'
+    `;
+    if (asNum(fails[0]?.n) >= INVITE_FAIL_CAP) {
+      throw new Error("Too many attempts. Wait 15 minutes and try again.");
+    }
+    const invite = await sql<Row>`
+      update invites
+      set used_at = now(), used_by = ${userId}
+      where code = ${action.code}
+        and used_at is null
+        and expires_at > now()
+      returning school_id, role, learner_id
+    `;
+    if (!invite[0]) {
+      await audit(sql, userId, null, "invite.fail", "rejected");
+      throw new Error("Invite code is invalid, expired, or already used.");
+    }
+    const schoolId = String(invite[0].school_id);
+    const role = String(invite[0].role);
+    const linkedId = invite[0].learner_id ? String(invite[0].learner_id) : null;
+    await sql`
+      insert into memberships (id, user_id, school_id, role)
+      values (${crypto.randomUUID()}, ${userId}, ${schoolId}, ${role})
+      on conflict (user_id, school_id, role) do nothing
+    `;
+    if (linkedId && role === "parent") {
+      await sql`update learners set guardian_user_id = ${userId} where id = ${linkedId} and school_id = ${schoolId}`;
+    }
+    if (linkedId && role === "student") {
+      await sql`update learners set linked_user_id = ${userId} where id = ${linkedId} and school_id = ${schoolId}`;
+    }
+    if (linkedId) {
+      await sql`
+        update profiles set active_school_id = ${schoolId}, active_role = ${role}, active_learner_id = ${linkedId}
+        where user_id = ${userId}
+      `;
+    } else {
+      await sql`
+        update profiles set active_school_id = ${schoolId}, active_role = ${role} where user_id = ${userId}
+      `;
+    }
+    await audit(sql, userId, schoolId, "invite.accept", role);
+    return { ok: true };
+  }
+
+  if (action.type === "notification.read") {
+    await sql`
+      update notifications set read_at = now()
+      where id = ${action.notificationId} and user_id = ${userId}
+    `;
+    return { ok: true };
+  }
+
+  if (!("schoolId" in action) || !action.schoolId) throw new Error("School is required");
+  const schoolId = action.schoolId;
+  const role = await campusRole(sql, userId, schoolId);
+  const school = (await sql<Row>`select * from schools where id = ${schoolId}`)[0];
+  if (!school) throw new Error("School not found");
+  if (String(school.status) === "suspended") throw new Error("This campus is suspended.");
+
+  const desk = ["owner", "school"];
+  const teach = ["owner", "school", "teacher"];
+  const study = ["owner", "school", "teacher", "student"];
+
+  switch (action.type) {
+    case "attendance": {
+      assertCan(role, teach);
+      const learner = await learnerRow(sql, action.learnerId);
+      assertLearnerSchool(learner, schoolId);
+      await sql`
+        insert into attendance_marks (id, school_id, owner_user_id, learner_id, day, status)
+        values (${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.learnerId}, ${action.day}, ${action.status})
+        on conflict (learner_id, day) do update set status = ${action.status}
+      `;
+      await audit(sql, userId, schoolId, "attendance", `${action.day} ${action.status}`);
+      return { ok: true };
+    }
+    case "homework.create": {
+      assertCan(role, teach);
+      await sql`
+        insert into homework (id, school_id, owner_user_id, title, subject, class_label, due_on, instructions)
+        values (
+          ${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.title},
+          ${action.subject}, ${action.classLabel}, ${action.dueOn}, ${action.instructions}
+        )
+      `;
+      await sql`
+        insert into notifications (id, user_id, school_id, title, body)
+        values (${crypto.randomUUID()}, ${userId}, ${schoolId}, ${"Homework"}, ${action.title})
+      `;
+      await audit(sql, userId, schoolId, "homework.create", action.title);
+      return { ok: true };
+    }
+    case "homework.submit": {
+      assertCan(role, study);
+      const learner = await learnerRow(sql, action.learnerId);
+      assertLearnerSchool(learner, schoolId);
+      if (!canActAsLearner(role ?? "", learner, userId)) throw new Error("This student record is not linked to you");
+      const hw = await sql`select id from homework where id = ${action.homeworkId} and school_id = ${schoolId}`;
+      if (!hw[0]) throw new Error("Homework not found");
+      await sql`
+        insert into homework_submissions (
+          id, homework_id, learner_id, school_id, owner_user_id, note, attachment_name, attachment_data, status
+        ) values (
+          ${crypto.randomUUID()}, ${action.homeworkId}, ${action.learnerId}, ${schoolId},
+          ${String(school.owner_user_id)}, ${action.note}, ${action.attachmentName || null},
+          ${action.attachmentData || null}, ${"submitted"}
+        )
+        on conflict (homework_id, learner_id) do update set
+          note = ${action.note},
+          attachment_name = ${action.attachmentName || null},
+          attachment_data = ${action.attachmentData || null},
+          status = ${"submitted"},
+          submitted_at = now()
+      `;
+      await audit(sql, userId, schoolId, "homework.submit", action.homeworkId);
+      return { ok: true };
+    }
+    case "homework.review": {
+      assertCan(role, teach);
+      const sub = await sql<Row>`select * from homework_submissions where id = ${action.submissionId} and school_id = ${schoolId}`;
+      if (!sub[0]) throw new Error("Submission not found");
+      await sql`
+        update homework_submissions set feedback = ${action.feedback}, status = ${action.status}
+        where id = ${action.submissionId} and school_id = ${schoolId}
+      `;
+      await audit(sql, userId, schoolId, "homework.review", action.status);
+      return { ok: true };
+    }
+    case "notice.create": {
+      assertCan(role, teach);
+      await sql`
+        insert into notices (id, school_id, owner_user_id, title, body, audience, urgent)
+        values (
+          ${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.title},
+          ${action.body}, ${action.audience}, ${action.urgent}
+        )
+      `;
+      await sql`
+        insert into notifications (id, user_id, school_id, title, body)
+        values (${crypto.randomUUID()}, ${userId}, ${schoolId}, ${action.title}, ${action.body.slice(0, 180)})
+      `;
+      await audit(sql, userId, schoolId, "notice.create", action.title);
+      return { ok: true };
+    }
+    case "fee.create": {
+      assertCan(role, desk);
+      const learner = await learnerRow(sql, action.learnerId);
+      assertLearnerSchool(learner, schoolId);
+      await sql`
+        insert into fee_invoices (id, school_id, owner_user_id, learner_id, title, amount_paise, status)
+        values (
+          ${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.learnerId},
+          ${action.title}, ${action.amountRupees * 100}, ${"pending"}
+        )
+      `;
+      await audit(sql, userId, schoolId, "fee.create", action.title);
+      return { ok: true };
+    }
+    case "fee.pay": {
+      const learnerIdRow = await sql<Row>`select learner_id from fee_invoices where id = ${action.invoiceId} and school_id = ${schoolId}`;
+      if (!learnerIdRow[0]) throw new Error("Invoice not found");
+      const learner = await learnerRow(sql, String(learnerIdRow[0].learner_id));
+      const parentOk = role === "parent" && canActAsLearner(role, learner, userId);
+      if (!parentOk) assertCan(role, desk);
+      const receipt = `R-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      await sql`
+        update fee_invoices set
+          status = ${"paid"}, method = ${action.method}, reference_no = ${action.referenceNo || null},
+          receipt_no = ${receipt}, paid_on = current_date
+        where id = ${action.invoiceId} and school_id = ${schoolId}
+      `;
+      await audit(sql, userId, schoolId, "fee.pay", receipt);
+      return { ok: true };
+    }
+    case "assessment.create": {
+      assertCan(role, teach);
+      await sql`
+        insert into assessments (id, school_id, owner_user_id, title, subject, class_label, kind, max_marks)
+        values (
+          ${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.title},
+          ${action.subject}, ${action.classLabel}, ${action.kind}, ${action.maxMarks}
+        )
+      `;
+      await audit(sql, userId, schoolId, "assessment.create", action.title);
+      return { ok: true };
+    }
+    case "score.save": {
+      assertCan(role, teach);
+      const exam = await sql<Row>`select max_marks from assessments where id = ${action.assessmentId} and school_id = ${schoolId}`;
+      if (!exam[0]) throw new Error("Assessment not found");
+      if (action.marks > asNum(exam[0].max_marks)) throw new Error("Marks cannot exceed the maximum");
+      const learner = await learnerRow(sql, action.learnerId);
+      assertLearnerSchool(learner, schoolId);
+      await sql`
+        insert into assessment_scores (id, assessment_id, learner_id, school_id, owner_user_id, marks)
+        values (
+          ${crypto.randomUUID()}, ${action.assessmentId}, ${action.learnerId}, ${schoolId},
+          ${String(school.owner_user_id)}, ${action.marks}
+        )
+        on conflict (assessment_id, learner_id) do update set marks = ${action.marks}
+      `;
+      await audit(sql, userId, schoolId, "score.save", String(action.marks));
+      return { ok: true };
+    }
+    case "progress.toggle": {
+      assertCan(role, ["owner", "school", "student"]);
+      const learner = await learnerRow(sql, action.learnerId);
+      assertLearnerSchool(learner, schoolId);
+      if (!canActAsLearner(role ?? "", learner, userId) && role !== "owner") {
+        throw new Error("This student record is not linked to you");
+      }
+      const existing = await sql`
+        select node_id from lesson_progress
+        where user_id = ${userId} and learner_id = ${action.learnerId} and node_id = ${action.nodeId}
+      `;
+      if (existing[0]) {
+        await sql`
+          delete from lesson_progress
+          where user_id = ${userId} and learner_id = ${action.learnerId} and node_id = ${action.nodeId}
+        `;
+      } else {
+        await sql`
+          insert into lesson_progress (user_id, learner_id, node_id)
+          values (${userId}, ${action.learnerId}, ${action.nodeId})
+        `;
+      }
+      return { ok: true };
+    }
+    case "quiz.submit": {
+      assertCan(role, study);
+      const learner = await learnerRow(sql, action.learnerId);
+      assertLearnerSchool(learner, schoolId);
+      if (!canActAsLearner(role ?? "", learner, userId)) throw new Error("This student record is not linked to you");
+      const keyed = await sql<Row>`
+        select id, answer_index, explanation_en, explanation_hi
+        from practice_questions where node_id = ${action.nodeId}
+      `;
+      const questions: ScoreQuestion[] = keyed.map((row) => ({
+        id: String(row.id),
+        answerIndex: asNum(row.answer_index),
+        explanationEn: String(row.explanation_en),
+        explanationHi: String(row.explanation_hi),
+      }));
+      if (!questions.length) throw new Error("This lesson has no practice set yet");
+      const scored = scoreQuiz(questions, action.answers);
+      await sql`
+        insert into quiz_attempts (id, user_id, learner_id, node_id, score, total)
+        values (${crypto.randomUUID()}, ${userId}, ${action.learnerId}, ${action.nodeId}, ${scored.score}, ${scored.total})
+      `;
+      const review: QuizReview[] = scored.review;
+      return { ok: true, review, score: scored.score, total: scored.total };
+    }
+    case "planner.add": {
+      assertCan(role, study);
+      const learner = await learnerRow(sql, action.learnerId);
+      assertLearnerSchool(learner, schoolId);
+      if (!canActAsLearner(role ?? "", learner, userId)) throw new Error("This student record is not linked to you");
+      await sql`
+        insert into planner_tasks (id, user_id, learner_id, school_id, title, day_label, done)
+        values (${crypto.randomUUID()}, ${userId}, ${action.learnerId}, ${schoolId}, ${action.title}, ${action.dayLabel}, ${false})
+      `;
+      return { ok: true };
+    }
+    case "planner.toggle": {
+      assertCan(role, study);
+      const task = await sql<Row>`
+        select learner_id from planner_tasks
+        where id = ${action.taskId} and user_id = ${userId} and school_id = ${schoolId}
+      `;
+      if (!task[0]) throw new Error("Task not found");
+      const learner = await learnerRow(sql, String(task[0].learner_id));
+      assertLearnerSchool(learner, schoolId);
+      if (!canActAsLearner(role ?? "", learner, userId)) throw new Error("This student record is not linked to you");
+      await sql`
+        update planner_tasks set done = not done
+        where id = ${action.taskId} and user_id = ${userId} and school_id = ${schoolId}
+      `;
+      return { ok: true };
+    }
+    case "message.send": {
+      assertCan(role, ["owner", "school", "teacher", "parent", "student"]);
+      if (role !== "owner" && role !== "school" && role !== "teacher" && role !== "parent" && role !== "student") {
+        throw new Error("You cannot change another school's records.");
+      }
+      const learner = await learnerRow(sql, action.learnerId);
+      assertLearnerSchool(learner, schoolId);
+      if (!canActAsLearner(role, learner, userId)) throw new Error("This student record is not linked to you");
+      const fromRole = messageRole(role);
+      await sql`
+        insert into messages (id, school_id, owner_user_id, from_role, learner_id, body)
+        values (
+          ${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${fromRole},
+          ${action.learnerId}, ${action.body}
+        )
+      `;
+      return { ok: true };
+    }
+    case "learner.admit": {
+      assertCan(role, desk);
+      const count = await sql<{ n: number }>`select count(*)::int as n from learners where school_id = ${schoolId}`;
+      if (asNum(count[0]?.n) >= asNum(school.student_cap)) {
+        throw new Error("This plan's student limit is full");
+      }
+      await sql`
+        insert into learners (
+          id, school_id, owner_user_id, name, class_label, section, roll_no, guardian_name,
+          guardian_phone, board_id, stream, consent_on, sample
+        ) values (
+          ${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.name},
+          ${action.classLabel}, ${action.section}, ${action.rollNo}, ${action.guardianName},
+          ${action.guardianPhone}, ${String(school.board_id)}, ${action.stream || null}, current_date, ${false}
+        )
+      `;
+      await audit(sql, userId, schoolId, "learner.admit", action.name);
+      return { ok: true };
+    }
+    case "learner.remove": {
+      assertCan(role, desk);
+      await sql`delete from learners where id = ${action.learnerId} and school_id = ${schoolId}`;
+      await audit(sql, userId, schoolId, "learner.remove", action.learnerId);
+      return { ok: true };
+    }
+    case "sample.clear": {
+      assertCan(role, desk);
+      await sql`delete from learners where school_id = ${schoolId} and sample = true`;
+      await sql`update schools set sample = false, sample_ack = true where id = ${schoolId}`;
+      await audit(sql, userId, schoolId, "sample.clear", "Sample students removed");
+      return { ok: true };
+    }
+    case "staff.add": {
+      assertCan(role, desk);
+      await sql`
+        insert into staff (id, school_id, owner_user_id, name, role_title, subjects, assigned_classes)
+        values (
+          ${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.name},
+          ${action.roleTitle}, ${action.subjects}, ${action.assignedClasses}
+        )
+      `;
+      return { ok: true };
+    }
+    case "library.toggle": {
+      assertCan(role, desk);
+      if (action.bookId) {
+        const book = await sql<Row>`select issued_to from library_books where id = ${action.bookId} and school_id = ${schoolId}`;
+        if (!book[0]) throw new Error("Book not found");
+        const next = book[0].issued_to ? null : action.learnerId || null;
+        await sql`update library_books set issued_to = ${next} where id = ${action.bookId}`;
+      } else if (action.title) {
+        await sql`
+          insert into library_books (id, school_id, owner_user_id, title, copies)
+          values (${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.title}, ${1})
+        `;
+      } else throw new Error("Add a title or choose a book");
+      return { ok: true };
+    }
+    case "expense.add": {
+      assertCan(role, desk);
+      await sql`
+        insert into expenses (id, school_id, owner_user_id, category, amount_paise, note, spent_on)
+        values (
+          ${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.category},
+          ${action.amountRupees * 100}, ${action.note}, ${action.spentOn}
+        )
+      `;
+      return { ok: true };
+    }
+    case "inventory.adjust": {
+      assertCan(role, desk);
+      if (action.itemId) {
+        await sql`update inventory_items set qty = ${action.qty} where id = ${action.itemId} and school_id = ${schoolId}`;
+      } else if (action.name) {
+        await sql`
+          insert into inventory_items (id, school_id, owner_user_id, name, qty, unit, reorder_at)
+          values (${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.name}, ${action.qty}, ${action.unit || "nos"}, ${2})
+        `;
+      }
+      return { ok: true };
+    }
+    case "leave.request": {
+      assertCan(role, teach);
+      await sql`
+        insert into leave_requests (id, school_id, owner_user_id, staff_id, from_day, to_day, reason, status)
+        values (
+          ${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.staffId},
+          ${action.fromDay}, ${action.toDay}, ${action.reason}, ${"pending"}
+        )
+      `;
+      return { ok: true };
+    }
+    case "leave.decide": {
+      assertCan(role, desk);
+      await sql`
+        update leave_requests set status = ${action.status}
+        where id = ${action.leaveId} and school_id = ${schoolId}
+      `;
+      return { ok: true };
+    }
+    case "route.add": {
+      assertCan(role, desk);
+      await sql`
+        insert into bus_routes (id, school_id, owner_user_id, name, stops, vehicle)
+        values (${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.name}, ${action.stops}, ${action.vehicle})
+      `;
+      return { ok: true };
+    }
+    case "hostel.add": {
+      assertCan(role, desk);
+      await sql`update schools set hostel_enabled = true where id = ${schoolId}`;
+      await sql`
+        insert into hostel_rooms (id, school_id, owner_user_id, room_no, capacity, occupied)
+        values (${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.roomNo}, ${action.capacity}, ${0})
+      `;
+      return { ok: true };
+    }
+    case "certificate.issue": {
+      assertCan(role, desk);
+      const learner = await learnerRow(sql, action.learnerId);
+      assertLearnerSchool(learner, schoolId);
+      const issued = new Date().toISOString().slice(0, 10);
+      const kindLabel = action.kind === "tc" ? "Transfer certificate" : "Bonafide certificate";
+      const body = [
+        kindLabel,
+        `${String(school.name)}, ${String(school.branch_name)}, ${String(school.district)}, ${String(school.state_name)}`,
+        `Academic year ${String(school.academic_year)}`,
+        `This is to certify that ${String(learner.name)}, roll ${String(learner.roll_no)}, class ${String(learner.class_label)}-${String(learner.section)}, is on the school register.`,
+        action.kind === "tc"
+          ? "The campus is issuing this transfer certificate on request. It becomes a signed school document only after the principal signs and stamps the printed copy."
+          : "This bonafide note is for a purpose the guardian names. It is not a government attestation.",
+        `Issued on ${issued}.`,
+      ].join("\n\n");
+      await sql`
+        insert into certificates (id, school_id, owner_user_id, learner_id, kind, body, issued_on)
+        values (
+          ${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.learnerId},
+          ${action.kind}, ${body}, ${issued}
+        )
+      `;
+      await audit(sql, userId, schoolId, "certificate.issue", action.kind);
+      return { ok: true, certificate: body };
+    }
+    case "event.add": {
+      assertCan(role, desk);
+      await sql`
+        insert into school_events (id, school_id, owner_user_id, title, day, place)
+        values (${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.title}, ${action.day}, ${action.place})
+      `;
+      return { ok: true };
+    }
+    case "salary.add": {
+      assertCan(role, desk);
+      await sql`
+        insert into salary_slips (id, school_id, owner_user_id, staff_id, month_label, amount_paise, status)
+        values (
+          ${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.staffId},
+          ${action.monthLabel}, ${action.amountRupees * 100}, ${"draft"}
+        )
+      `;
+      return { ok: true };
+    }
+    case "salary.pay": {
+      assertCan(role, desk);
+      await sql`update salary_slips set status = ${"paid"} where id = ${action.slipId} and school_id = ${schoolId}`;
+      await audit(sql, userId, schoolId, "salary.pay", action.slipId);
+      return { ok: true };
+    }
+    case "document.add": {
+      assertCan(role, desk);
+      await sql`
+        insert into documents (id, school_id, owner_user_id, title, note)
+        values (${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.title}, ${action.note})
+      `;
+      return { ok: true };
+    }
+    case "material.add": {
+      assertCan(role, teach);
+      await sql`
+        insert into teacher_materials (id, school_id, owner_user_id, class_label, subject, title, body)
+        values (
+          ${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.classLabel},
+          ${action.subject}, ${action.title}, ${action.body}
+        )
+      `;
+      return { ok: true };
+    }
+    case "timetable.add": {
+      assertCan(role, teach);
+      await sql`
+        insert into timetable_slots (id, school_id, owner_user_id, class_label, period_no, subject, teacher_name)
+        values (
+          ${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.classLabel},
+          ${action.periodNo}, ${action.subject}, ${action.teacherName}
+        )
+      `;
+      return { ok: true };
+    }
+    case "invite.create": {
+      assertCan(role, desk);
+      const recent = await sql<{ n: number }>`
+        select count(*)::int as n from invites
+        where owner_user_id = ${userId} and created_at > now() - interval '1 hour'
+      `;
+      if (asNum(recent[0]?.n) >= INVITE_HOUR_CAP) {
+        throw new Error("Too many invite codes. Try again in an hour.");
+      }
+      const code = `${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/-/g, "").slice(0, 20).toUpperCase();
+      let learnerId: string | null = null;
+      if (action.learnerId && (action.role === "parent" || action.role === "student")) {
+        const learner = await learnerRow(sql, action.learnerId);
+        assertLearnerSchool(learner, schoolId);
+        learnerId = action.learnerId;
+      }
+      await sql`
+        insert into invites (code, school_id, owner_user_id, role, expires_at, learner_id)
+        values (${code}, ${schoolId}, ${userId}, ${action.role}, now() + interval '7 days', ${learnerId})
+      `;
+      await audit(sql, userId, schoolId, "invite.create", action.role);
+      return { ok: true, inviteCode: code };
+    }
+    default:
+      return { ok: true };
+  }
+}
+
+export const getWorkspace = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<Workspace> => {
+    const sql = await getSql();
+    return buildWorkspace(sql, context.userId);
+  });
+
+export const perform = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => parseAction(input))
+  .handler(async ({ context, data }): Promise<PerformResult> => {
+    const sql = await getSql();
+    await ensureProfile(sql, context.userId);
+    return runAction(sql, context.userId, data);
+  });
+
+export const getPublicCatalog = createServerFn({ method: "GET" }).handler(async () => {
+  const sql = await getSql();
+  const plans = await sql<Row>`select id, name, price_inr, min_students, max_students, blurb from plans order by min_students`;
+  const boards = await sql<Row>`select id, name, state_name from boards order by name`;
+  const founding = await sql<{ n: number }>`select count(*)::int as n from schools where founding = true`;
+  return {
+    plans: plans.map((row) => ({
+      id: String(row.id),
+      name: String(row.name),
+      priceInr: asNum(row.price_inr),
+      minStudents: asNum(row.min_students),
+      maxStudents: row.max_students == null ? null : asNum(row.max_students),
+      blurb: String(row.blurb),
+    })),
+    boards: boards.map((row) => ({ id: String(row.id), name: String(row.name), stateName: String(row.state_name) })),
+    foundingSlotsLeft: Math.max(0, FOUNDING_LIMIT - asNum(founding[0]?.n)),
+    foundingLimit: FOUNDING_LIMIT,
+  };
+});
+
+export const askTeacher = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    if (!input || typeof input !== "object") throw new Error("Invalid question");
+    const body = input as Record<string, unknown>;
+    const message = typeof body.message === "string" ? body.message.trim().slice(0, 2000) : "";
+    const image = typeof body.imageDataUrl === "string" ? body.imageDataUrl : "";
+    if (!message && !image) throw new Error("Ask a question first");
+    if (image && (!image.startsWith("data:image/") || image.length > 1_500_000)) {
+      throw new Error("Use a smaller photo");
+    }
+    const lang: Lang = body.lang === "hi" ? "hi" : "en";
+    return {
+      learnerId: typeof body.learnerId === "string" ? body.learnerId.slice(0, 80) : "",
+      message,
+      image,
+      lang,
+    };
+  })
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    const userId = context.userId;
+    const learner = data.learnerId ? (await sql<Row>`select * from learners where id = ${data.learnerId}`)[0] : undefined;
+    if (data.learnerId && !learner) throw new Error("Student not found");
+    if (learner) {
+      const role = await campusRole(sql, userId, String(learner.school_id));
+      if (!role || !canActAsLearner(role, learner, userId)) {
+        throw new Error("You cannot use AI for this student");
+      }
+    }
+    const blocked = safetyReply(data.message, data.lang);
+    const storedUser = data.message || "Photo question";
+    await sql`
+      insert into ai_messages (id, user_id, learner_id, role, content)
+      values (${crypto.randomUUID()}, ${userId}, ${data.learnerId || null}, ${"user"}, ${storedUser})
+    `;
+    if (blocked) {
+      await sql`
+        insert into ai_messages (id, user_id, learner_id, role, content)
+        values (${crypto.randomUUID()}, ${userId}, ${data.learnerId || null}, ${"assistant"}, ${blocked})
+      `;
+      return { ok: true as const, text: blocked, used: 0, cap: AI_DAILY_CAP };
+    }
+    const usedRow = await sql<{ n: number }>`
+      select count(*)::int as n from ai_logs where user_id = ${userId} and created_at::date = current_date
+    `;
+    const used = asNum(usedRow[0]?.n);
+    if (used >= AI_DAILY_CAP) {
+      return { ok: false as const, error: "Daily AI limit reached. It resets tomorrow.", used, cap: AI_DAILY_CAP };
+    }
+    const history = await sql<Row>`
+      select role, content from ai_messages
+      where user_id = ${userId} and learner_id = ${data.learnerId || null}
+      order by created_at desc limit 8
+    `;
+    const classLabel = learner ? String(learner.class_label) : "school";
+    const prior = history.reverse().slice(0, -1).map((row) => ({
+      role: (String(row.role) === "assistant" ? "assistant" : "user") as "assistant" | "user",
+      content: String(row.content),
+    }));
+    const userContent = data.image
+      ? [
+          { type: "text" as const, text: data.message || "Please explain the question in this photo." },
+          { type: "image_url" as const, image_url: { url: data.image } },
+        ]
+      : data.message;
+    const result = await completeChat(sql, {
+      userId,
+      schoolId: learner ? String(learner.school_id) : null,
+      alias: "smart_teacher",
+      purpose: "teacher",
+      vars: {
+        classLabel,
+        stream: learner?.stream ? String(learner.stream) : "not chosen",
+        lang: data.lang === "hi" ? "simple Hindi" : "simple English",
+      },
+      messages: [...prior, { role: "user", content: userContent }],
+    });
+    if (!result.ok) return { ok: false as const, error: result.error, used, cap: AI_DAILY_CAP };
+    await sql`
+      insert into ai_messages (id, user_id, learner_id, role, content)
+      values (${crypto.randomUUID()}, ${userId}, ${data.learnerId || null}, ${"assistant"}, ${result.text})
+    `;
+    return { ok: true as const, text: result.text, used: used + 1, cap: AI_DAILY_CAP };
+  });

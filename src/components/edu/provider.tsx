@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { GROK_PROVIDERS, signIn } from "@/lib/auth/client";
+import { EmailAuth } from "./email-auth";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { askTeacher, getWorkspace, perform } from "@/lib/edubharat/api";
 import { flushPaperQueue } from "@/lib/edubharat/paper-queue";
@@ -62,20 +62,7 @@ export function CampusGate({ children }: { children: ReactNode }) {
           <p className="mt-2 text-muted">
             {isPending ? "Opening your campus…" : "Sign in to open your school workspace."}
           </p>
-          {!isPending && !user ? (
-            <div className="mt-6 flex flex-col gap-2">
-              {GROK_PROVIDERS.map((provider) => (
-                <button
-                  key={provider.providerId}
-                  type="button"
-                  onClick={() => signIn(provider.providerId, { callbackURL: "/app" })}
-                  className="min-h-11 rounded-full border border-line bg-surface px-4 text-sm font-medium"
-                >
-                  Continue with {provider.label}
-                </button>
-              ))}
-            </div>
-          ) : null}
+          {!isPending && !user ? <EmailAuth next="/app" /> : null}
         </div>
       </main>
     );

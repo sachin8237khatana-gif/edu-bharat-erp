@@ -1,6 +1,6 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
-import { GROK_PROVIDERS, signIn } from "@/lib/auth/client";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { EmailAuth } from "@/components/edu/email-auth";
 import { Mark } from "@/components/edu/bits";
 
 export const Route = createFileRoute("/login")({
@@ -22,19 +22,8 @@ function Login() {
       <div className="w-full max-w-sm">
         <Mark />
         <h1 className="mt-4 font-display text-4xl">Sign in</h1>
-        <p className="mt-2 text-sm text-muted">Use the account that will own the campus.</p>
-        <div className="mt-6 flex flex-col gap-2">
-          {GROK_PROVIDERS.map((provider) => (
-            <button
-              key={provider.providerId}
-              type="button"
-              onClick={() => signIn(provider.providerId, { callbackURL: "/app" })}
-              className="min-h-11 rounded-full border border-line bg-surface px-4 text-sm"
-            >
-              Continue with {provider.label}
-            </button>
-          ))}
-        </div>
+        <p className="mt-2 text-sm text-muted">Create an account with email, or sign in if you already have one.</p>
+        <EmailAuth next="/app" />
       </div>
     </main>
   );

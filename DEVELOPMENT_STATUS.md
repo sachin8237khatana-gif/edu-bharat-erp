@@ -12,6 +12,7 @@ Web platform for students, parents, teachers, school offices and the platform te
 - Invite codes are 20 characters, expire after 7 days, work once, and are not written into the audit log.
 - Message sender is the server role. Quiz and planner writes require the same student link as homework.
 - On a hosted database the first signup is a normal school account, not a platform admin. The preview still gives the first account the sample campus.
+- The published site signs in with email and password. Google and X still need the auth broker, so those buttons stay on the sandbox only. There is no verification email.
 - A trial campus can add records through `trial_ends_on`, then new writes pause. Founding and active campuses stay open. The header shows the trial date.
 - Homework, absence, late marks, new fees, and saved marks notify the linked parent and student when that person's notify switch is on. A notice goes to the audience it names.
 

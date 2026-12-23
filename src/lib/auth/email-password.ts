@@ -1,10 +1,10 @@
 /**
  * Local email/password sign-in (this app's Better Auth DB — not the broker).
  *
- * Off by default. To enable: set `emailAndPasswordEnabled` to `true` below,
- * then build sign-up / sign-in forms with `authClient.signUp.email` /
- * `authClient.signIn.email` from `@/lib/auth/client` (see the auth skill).
+ * On for the published site. Sign-up and sign-in use `authClient.signUp.email`
+ * and `authClient.signIn.email` from `@/lib/auth/client`. No verification email
+ * is sent; there is no mail provider.
  *
  * Do NOT edit `server.ts` for this — that file is frozen pre-wired config.
  */
-export const emailAndPasswordEnabled = false;
+export const emailAndPasswordEnabled = true;

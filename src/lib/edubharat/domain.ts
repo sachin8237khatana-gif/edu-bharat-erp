@@ -159,6 +159,13 @@ export function seesOfficeData(tier: DataTier): boolean {
   return tier === "desk";
 }
 
+/** The open workspace, not the highest membership, decides what this response may include. */
+export function tierForRole(activeRole: Role, membershipTier: DataTier): DataTier {
+  if (activeRole === "student" || activeRole === "parent") return "family";
+  if (activeRole === "teacher") return membershipTier === "family" ? "family" : "teacher";
+  return membershipTier;
+}
+
 export function seesClassRow(tier: DataTier, classLabel: string, allowedClasses: ReadonlySet<string>): boolean {
   if (tier === "desk" || tier === "teacher") return true;
   return allowedClasses.has(classLabel);

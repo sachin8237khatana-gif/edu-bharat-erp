@@ -16,6 +16,7 @@ import {
   scoreQuiz,
   stageOf,
   teacherSeesClass,
+  tierForRole,
   visibleLearners,
 } from "./domain.ts";
 import type { Learner, Plan } from "./types.ts";
@@ -172,6 +173,10 @@ test("office rows stay off the family and teacher payloads", () => {
   assert.equal(dataTier(false, ["school"]), "desk");
   assert.equal(dataTier(false, ["teacher", "parent"]), "teacher");
   assert.equal(dataTier(false, ["parent"]), "family");
+  assert.equal(tierForRole("student", "desk"), "family");
+  assert.equal(tierForRole("parent", "desk"), "family");
+  assert.equal(tierForRole("teacher", "desk"), "teacher");
+  assert.equal(tierForRole("school", "desk"), "desk");
   const classes = new Set(["5"]);
   assert.equal(seesClassRow("family", "5", classes), true);
   assert.equal(seesClassRow("family", "10", classes), false);

@@ -4,9 +4,9 @@ Web platform for students, parents, teachers, school offices and the platform te
 
 ## Phase 0 (security)
 
-- A student or parent membership no longer receives salary slips, expenses, leave, stock, library, routes, hostel, office documents, other families, or other classes' homework.
-- A teacher membership no longer receives salary or the other office tables.
-- The campus owner still receives the full office when they own the school.
+- A student or parent workspace does not receive salary slips, expenses, leave, stock, library, routes, hostel, or office documents. A parent or student membership also cannot see other families or other classes' homework.
+- A teacher workspace does not receive salary or the other office tables.
+- The campus owner still sees every child in their own school. Those office tables come back only on the school desk.
 - Invite codes are 20 characters, expire after 7 days, work once, and are not written into the audit log.
 - Message sender is the server role. Quiz and planner writes require the same student link as homework.
 - On a hosted database the first signup is a normal school account, not a platform admin. The preview still gives the first account the sample campus.

@@ -16,6 +16,7 @@ import {
   visibleLearners,
   dataTier,
   familyMaySeeNotice,
+  tierForRole,
   mayBootstrapAdmin,
   messageRole,
   INVITE_FAIL_CAP,
@@ -645,9 +646,14 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
     owned.length > 0,
     membership.map((row) => row.role as Role),
   );
+  let activeRole = String(profileRow.active_role) as Role;
+  if (!roles.includes(activeRole)) activeRole = roles[0] ?? "school";
 
   const tierOf = (schoolId: string) =>
-    dataTier(access.ownerSchoolIds.includes(schoolId), access.rolesBySchool[schoolId] ?? []);
+    tierForRole(
+      activeRole,
+      dataTier(access.ownerSchoolIds.includes(schoolId), access.rolesBySchool[schoolId] ?? []),
+    );
   const classesOf = (schoolId: string) =>
     new Set(learners.filter((learner) => learner.schoolId === schoolId).map((learner) => learner.classLabel));
   const classVisible = (schoolId: string, classLabel: string) =>
@@ -670,8 +676,6 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
   });
   const certificatesVisible = mapSimple.certificates.filter((row) => tierOf(row.schoolId) !== "teacher");
   const office = <T extends { schoolId: string }>(rows: T[]) => rows.filter((row) => seesOfficeData(tierOf(row.schoolId)));
-  let activeRole = String(profileRow.active_role) as Role;
-  if (!roles.includes(activeRole)) activeRole = roles[0] ?? "school";
   let activeSchoolId = asNull(profileRow.active_school_id);
   if (activeSchoolId && !schoolIds.includes(activeSchoolId)) activeSchoolId = schoolIds[0] ?? null;
   if (!activeSchoolId) activeSchoolId = schoolIds[0] ?? null;

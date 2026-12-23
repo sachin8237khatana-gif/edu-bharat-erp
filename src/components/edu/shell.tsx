@@ -110,7 +110,9 @@ export function Shell({ section }: { section: string }) {
           <Mark className="h-9 w-9" />
           <div className="min-w-0">
             <p className="font-display text-lg leading-none">Edu Bharat</p>
-            <p className="truncate text-xs text-muted">{school?.name ?? "No campus yet"}</p>
+            <p className="truncate text-xs text-muted">
+              {school ? `${school.appDisplayName || school.name}${school.orgCode ? ` · ${school.orgCode}` : ""}` : "No campus yet"}
+            </p>
           </div>
           <div className="ml-auto flex items-center gap-2">
             <select

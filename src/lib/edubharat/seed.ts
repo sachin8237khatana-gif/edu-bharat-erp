@@ -1,4 +1,5 @@
 import type { Sql } from "@/lib/db";
+import { assignOrg } from "./identity-api";
 
 function plusDays(days: number): string {
   const date = new Date();
@@ -19,6 +20,7 @@ export async function seedSampleCampus(sql: Sql, userId: string) {
       ${""}, ${false}, ${plusDays(365)}
     )
   `;
+  await assignOrg(sql, schoolId, "Kalyan Vidya Mandir");
 
   const kids: [string, string, string, string, string, string, string | null][] = [
     ["Mira Choudhary", "UKG", "A", "12", "Smt. Anita Choudhary", "9000000012", null],

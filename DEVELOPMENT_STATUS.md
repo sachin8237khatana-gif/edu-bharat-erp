@@ -15,7 +15,9 @@ Web platform for students, parents, teachers, school offices and the platform te
 - The published site signs in with email and password. Google and X still need the auth broker, so those buttons stay on the sandbox only. There is no verification email.
 - A trial campus can add records through `trial_ends_on`, then new writes pause. Founding and active campuses stay open. The header shows the trial date.
 - The public page uses the warm editorial layout: shared context, three loops, a day on campus, and lanes that say Live or Coming soon. It does not list private students.
-- After sign-in, the campus header shows today's pulse, the Operate / Teach / Reach switch, and a short timeline. A parent or student only sees lines for their own child. Office lines stay on the school desk.
+- Each campus has a 6-digit organization ID, shown in the header after sign-in. The server checks that ID against the account. A blank ID is allowed only for a platform admin, a person on one campus, or a new school registration.
+- WhatsApp OTP is on the sign-in screen but does not send a message until a provider is connected. Families still use the one-time invite code.
+- A campus can share install links at `/s/{slug}/download`. Adding to the home screen is a website shortcut, not a Play Store app. There is no driver desk.
 
 ## School office tools in this build
 

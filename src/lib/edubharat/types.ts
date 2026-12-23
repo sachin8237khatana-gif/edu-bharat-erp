@@ -34,6 +34,10 @@ export type School = {
   ownerUserId: string;
   upiId: string;
   upiName: string;
+  orgCode: string;
+  slug: string;
+  appDisplayName: string;
+  primaryColor: string;
 };
 
 export type Learner = {
@@ -65,6 +69,7 @@ export type Staff = {
   roleTitle: string;
   subjects: string;
   assignedClasses: string;
+  loginId: string;
 };
 
 export type Attendance = {

@@ -14,6 +14,9 @@ import { Route as AppRouteImport } from './routes/app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as SSlugDeskRouteImport } from './routes/s/$slug/$desk'
+import { Route as SSlugDownloadRouteImport } from './routes/s/$slug/download'
+import { Route as SSlugDeskManifestDotwebmanifestRouteImport } from './routes/s/$slug/$desk/manifest[.]webmanifest'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +43,22 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SSlugDeskRoute = SSlugDeskRouteImport.update({
+  id: '/s/$slug/$desk',
+  path: '/s/$slug/$desk',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SSlugDownloadRoute = SSlugDownloadRouteImport.update({
+  id: '/s/$slug/download',
+  path: '/s/$slug/download',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SSlugDeskManifestDotwebmanifestRoute =
+  SSlugDeskManifestDotwebmanifestRouteImport.update({
+    id: '/manifest.webmanifest',
+    path: '/manifest.webmanifest',
+    getParentRoute: () => SSlugDeskRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -47,6 +66,9 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
+  '/s/$slug/download': typeof SSlugDownloadRoute
+  '/s/$slug/$desk/manifest.webmanifest': typeof SSlugDeskManifestDotwebmanifestRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +76,9 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
+  '/s/$slug/download': typeof SSlugDownloadRoute
+  '/s/$slug/$desk/manifest.webmanifest': typeof SSlugDeskManifestDotwebmanifestRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,13 +87,41 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
+  '/s/$slug/download': typeof SSlugDownloadRoute
+  '/s/$slug/$desk/manifest.webmanifest': typeof SSlugDeskManifestDotwebmanifestRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/app' | '/login' | '/register' | '/api/auth/$'
+  fullPaths:
+    | '/'
+    | '/app'
+    | '/login'
+    | '/register'
+    | '/api/auth/$'
+    | '/s/$slug/$desk'
+    | '/s/$slug/download'
+    | '/s/$slug/$desk/manifest.webmanifest'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/app' | '/login' | '/register' | '/api/auth/$'
-  id: '__root__' | '/' | '/app' | '/login' | '/register' | '/api/auth/$'
+  to:
+    | '/'
+    | '/app'
+    | '/login'
+    | '/register'
+    | '/api/auth/$'
+    | '/s/$slug/$desk'
+    | '/s/$slug/download'
+    | '/s/$slug/$desk/manifest.webmanifest'
+  id:
+    | '__root__'
+    | '/'
+    | '/app'
+    | '/login'
+    | '/register'
+    | '/api/auth/$'
+    | '/s/$slug/$desk'
+    | '/s/$slug/download'
+    | '/s/$slug/$desk/manifest.webmanifest'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -77,6 +130,8 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   RegisterRoute: typeof RegisterRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  SSlugDeskRoute: typeof SSlugDeskRouteWithChildren
+  SSlugDownloadRoute: typeof SSlugDownloadRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -116,8 +171,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/s/$slug/$desk': {
+      id: '/s/$slug/$desk'
+      path: '/s/$slug/$desk'
+      fullPath: '/s/$slug/$desk'
+      preLoaderRoute: typeof SSlugDeskRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/s/$slug/download': {
+      id: '/s/$slug/download'
+      path: '/s/$slug/download'
+      fullPath: '/s/$slug/download'
+      preLoaderRoute: typeof SSlugDownloadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/s/$slug/$desk/manifest.webmanifest': {
+      id: '/s/$slug/$desk/manifest.webmanifest'
+      path: '/manifest.webmanifest'
+      fullPath: '/s/$slug/$desk/manifest.webmanifest'
+      preLoaderRoute: typeof SSlugDeskManifestDotwebmanifestRouteImport
+      parentRoute: typeof SSlugDeskRoute
+    }
   }
 }
+
+interface SSlugDeskRouteChildren {
+  SSlugDeskManifestDotwebmanifestRoute: typeof SSlugDeskManifestDotwebmanifestRoute
+}
+
+const SSlugDeskRouteChildren: SSlugDeskRouteChildren = {
+  SSlugDeskManifestDotwebmanifestRoute: SSlugDeskManifestDotwebmanifestRoute,
+}
+
+const SSlugDeskRouteWithChildren = SSlugDeskRoute._addFileChildren(
+  SSlugDeskRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -125,6 +213,8 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  SSlugDeskRoute: SSlugDeskRouteWithChildren,
+  SSlugDownloadRoute: SSlugDownloadRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

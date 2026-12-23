@@ -375,7 +375,7 @@ function People() {
       <Card className="mt-3">
         <h2 className="font-display text-2xl">Staff</h2>
         {ws.staff.filter((person) => person.schoolId === school.id).map((person) => (
-          <p key={person.id} className="text-sm">{person.name} · {person.roleTitle} · {person.subjects}</p>
+          <p key={person.id} className="text-sm">{person.name} · {person.roleTitle}{person.loginId ? ` · ${person.loginId}` : ""} · {person.subjects}</p>
         ))}
         <Field label="Name" value={staffName} onChange={(event) => setStaffName(event.target.value)} />
         <Btn className="mt-2" kind="line" onClick={() => void save({ type: "staff.add", schoolId: school.id, name: staffName, roleTitle: "Teacher", subjects: "General", assignedClasses: "*" })}>Add staff</Btn>

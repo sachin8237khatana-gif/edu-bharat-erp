@@ -30,6 +30,8 @@ import {
 import { seedSampleCampus } from "./seed";
 import { completeChat } from "./gateway";
 import { noteEvent } from "./events";
+import { assignOrg } from "./identity-api";
+import { teacherLoginId } from "./org";
 import type {
   Action,
   AiTurn,
@@ -223,6 +225,10 @@ function mapSchool(row: Row): School {
     ownerUserId: String(row.owner_user_id),
     upiId: String(row.upi_id ?? ""),
     upiName: String(row.upi_name ?? ""),
+    orgCode: String(row.org_code ?? ""),
+    slug: String(row.slug ?? ""),
+    appDisplayName: String(row.app_display_name || row.name),
+    primaryColor: String(row.primary_color || "#145A41"),
   };
 }
 
@@ -336,6 +342,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
       roleTitle: String(row.role_title),
       subjects: String(row.subjects),
       assignedClasses: String(row.assigned_classes),
+      loginId: String(row.login_id ?? ""),
     }),
   );
   const attendance = (await rowsFor(sql, schoolIds, "attendance_marks", "and day >= current_date - interval '21 days'"))
@@ -935,6 +942,7 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
         ${action.phone}, ${trial.toISOString().slice(0, 10)}
       )
     `;
+    await assignOrg(sql, schoolId, action.name);
     await sql`
       update profiles set active_school_id = ${schoolId}, active_role = ${"school"} where user_id = ${userId}
     `;
@@ -1426,11 +1434,12 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
     }
     case "staff.add": {
       assertCan(role, desk);
+      const loginId = teacherLoginId();
       await sql`
-        insert into staff (id, school_id, owner_user_id, name, role_title, subjects, assigned_classes)
+        insert into staff (id, school_id, owner_user_id, name, role_title, subjects, assigned_classes, login_id)
         values (
           ${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.name},
-          ${action.roleTitle}, ${action.subjects}, ${action.assignedClasses}
+          ${action.roleTitle}, ${action.subjects}, ${action.assignedClasses}, ${loginId}
         )
       `;
       return { ok: true };

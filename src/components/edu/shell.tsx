@@ -142,6 +142,13 @@ export function Shell({ section }: { section: string }) {
           </div>
         </div>
       </header>
+      {school?.status === "trial" && school.trialEndsOn ? (
+        <p className="border-b border-line bg-surface px-4 py-2 text-center text-sm">
+          {school.trialEndsOn < ws.today
+            ? `Trial ended on ${school.trialEndsOn}. New records are paused.`
+            : `Trial open until ${school.trialEndsOn}.`}
+        </p>
+      ) : null}
       <div className="mx-auto flex max-w-7xl">
         <aside className="no-print hidden w-52 shrink-0 p-4 md:block">
           <Nav items={items} current={current} />

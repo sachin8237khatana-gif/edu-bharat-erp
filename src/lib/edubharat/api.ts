@@ -15,6 +15,7 @@ import {
   seesOfficeData,
   visibleLearnersForRole,
   submitsAsSelf,
+  writesAllowed,
   dataTier,
   familyMaySeeNotice,
   tierForRole,
@@ -143,6 +144,44 @@ async function learnerRow(sql: Sql, learnerId: string, schoolId: string) {
 
 function assertLearnerSchool(learner: Row, schoolId: string) {
   if (String(learner.school_id) !== schoolId) throw new Error("Student is not in this school");
+}
+
+async function notifyFamily(
+  sql: Sql,
+  schoolId: string,
+  kind: "homework" | "attendance" | "fees" | "exams",
+  title: string,
+  body: string,
+  filter: { learnerId?: string; classLabel?: string },
+) {
+  const flag = {
+    homework: "notify_homework",
+    attendance: "notify_attendance",
+    fees: "notify_fees",
+    exams: "notify_exams",
+  }[kind];
+  const params: unknown[] = [schoolId];
+  let extra = "";
+  if (filter.learnerId) {
+    params.push(filter.learnerId);
+    extra = "and l.id = $2";
+  } else if (filter.classLabel) {
+    params.push(filter.classLabel);
+    extra = "and l.class_label = $2";
+  }
+  const people = await sql.query<{ user_id: string }>(
+    `select distinct p.user_id
+     from learners l
+     join profiles p on p.user_id = l.guardian_user_id or p.user_id = l.linked_user_id
+     where l.school_id = $1 ${extra} and p.${flag} = true`,
+    params,
+  );
+  for (const person of people) {
+    await sql`
+      insert into notifications (id, user_id, school_id, title, body)
+      values (${crypto.randomUUID()}, ${person.user_id}, ${schoolId}, ${title}, ${body.slice(0, 180)})
+    `;
+  }
 }
 
 function canActAsLearner(role: string, learner: Row, userId: string) {
@@ -953,7 +992,16 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
   const role = await campusRole(sql, userId, schoolId);
   const school = (await sql<Row>`select * from schools where id = ${schoolId}`)[0];
   if (!school) throw new Error("School not found");
-  if (String(school.status) === "suspended") throw new Error("This campus is suspended.");
+  const todayRow = await sql<{ today: string }>`select current_date::text as today`;
+  const today = String(todayRow[0]?.today ?? "").slice(0, 10);
+  const trialEnds = school.trial_ends_on ? asDate(school.trial_ends_on) : null;
+  if (!writesAllowed(String(school.status), trialEnds, today)) {
+    throw new Error(
+      String(school.status) === "suspended"
+        ? "This campus is suspended."
+        : "This campus trial has ended. New records are paused until the plan is renewed.",
+    );
+  }
 
   const desk = ["owner", "school"];
   const teach = ["owner", "school", "teacher"];
@@ -970,6 +1018,11 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
         on conflict (learner_id, day) do update set status = ${action.status}
       `;
       await audit(sql, userId, schoolId, "attendance", `${action.day} ${action.status}`);
+      if (action.status === "absent" || action.status === "late") {
+        await notifyFamily(sql, schoolId, "attendance", "Attendance", `${action.day}: ${action.status}`, {
+          learnerId: action.learnerId,
+        });
+      }
       return { ok: true };
     }
     case "homework.create": {
@@ -981,10 +1034,7 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
           ${action.subject}, ${action.classLabel}, ${action.dueOn}, ${action.instructions}
         )
       `;
-      await sql`
-        insert into notifications (id, user_id, school_id, title, body)
-        values (${crypto.randomUUID()}, ${userId}, ${schoolId}, ${"Homework"}, ${action.title})
-      `;
+      await notifyFamily(sql, schoolId, "homework", "Homework", action.title, { classLabel: action.classLabel });
       await audit(sql, userId, schoolId, "homework.create", action.title);
       return { ok: true };
     }
@@ -1035,10 +1085,25 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
           ${action.body}, ${action.audience}, ${action.urgent}
         )
       `;
-      await sql`
-        insert into notifications (id, user_id, school_id, title, body)
-        values (${crypto.randomUUID()}, ${userId}, ${schoolId}, ${action.title}, ${action.body.slice(0, 180)})
-      `;
+      const audience = action.audience.trim().toLowerCase();
+      const parents = audience === "all" || audience === "everyone" || audience === "" || audience === "parents" || audience === "parent" || audience === "families";
+      const students = audience === "all" || audience === "everyone" || audience === "" || audience === "students" || audience === "student";
+      const people = await sql.query<{ user_id: string }>(
+        `select distinct user_id from (
+           select guardian_user_id as user_id from learners
+           where school_id = $1 and guardian_user_id is not null and $2 = true
+           union
+           select linked_user_id from learners
+           where school_id = $1 and linked_user_id is not null and $3 = true
+         ) ids where user_id is not null`,
+        [schoolId, parents, students],
+      );
+      for (const person of people) {
+        await sql`
+          insert into notifications (id, user_id, school_id, title, body)
+          values (${crypto.randomUUID()}, ${person.user_id}, ${schoolId}, ${action.title}, ${action.body.slice(0, 180)})
+        `;
+      }
       await audit(sql, userId, schoolId, "notice.create", action.title);
       return { ok: true };
     }
@@ -1054,6 +1119,7 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
         )
       `;
       await audit(sql, userId, schoolId, "fee.create", action.title);
+      await notifyFamily(sql, schoolId, "fees", "Fee", action.title, { learnerId: action.learnerId });
       return { ok: true };
     }
     case "fee.pay": {
@@ -1100,6 +1166,7 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
         on conflict (assessment_id, learner_id) do update set marks = ${action.marks}
       `;
       await audit(sql, userId, schoolId, "score.save", String(action.marks));
+      await notifyFamily(sql, schoolId, "exams", "Marks", `${action.marks} marks saved`, { learnerId: action.learnerId });
       return { ok: true };
     }
     case "progress.toggle": {

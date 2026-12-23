@@ -74,9 +74,19 @@ export function visibleLearnersForRole(
 }
 
 /** Homework, quizzes and the planner are submitted by that student, or by the school office. */
+/** Homework, quizzes and the planner are submitted by that student, or by the school office. */
 export function submitsAsSelf(role: string, linkedUserId: string | null, userId: string): boolean {
   if (role === "owner" || role === "school") return true;
   return role === "student" && linkedUserId === userId;
+}
+
+/** Founding and active campuses stay open. A trial closes after trial_ends_on. */
+export function writesAllowed(status: string, trialEndsOn: string | null, today: string): boolean {
+  if (status === "suspended") return false;
+  if (status === "founding" || status === "active") return true;
+  if (status !== "trial") return false;
+  if (!trialEndsOn) return true;
+  return trialEndsOn >= today;
 }
 
 export function planForCount(count: number, plans: Plan[]): Plan | null {

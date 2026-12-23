@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getSql, type Sql } from "@/lib/db";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { canStoreKeys, encryptSecret, keyHint } from "./crypto";
+import { writesAllowed } from "./domain";
 import { attendanceCode, completeChat, readAttendanceCode } from "./gateway";
 import {
   DOC_CATEGORIES,
@@ -40,7 +41,15 @@ function assertDesk(role: string | null) {
 async function schoolRow(sql: Sql, schoolId: string) {
   const rows = await sql<Row>`select * from schools where id = ${schoolId}`;
   if (!rows[0]) throw new Error("School not found");
-  if (String(rows[0].status) === "suspended") throw new Error("This campus is suspended.");
+  const today = await sql<{ today: string }>`select current_date::text as today`;
+  const end = rows[0].trial_ends_on ? String(rows[0].trial_ends_on).slice(0, 10) : null;
+  if (!writesAllowed(String(rows[0].status), end, String(today[0]?.today ?? "").slice(0, 10))) {
+    throw new Error(
+      String(rows[0].status) === "suspended"
+        ? "This campus is suspended."
+        : "This campus trial has ended. New records are paused until the plan is renewed.",
+    );
+  }
   return rows[0];
 }
 

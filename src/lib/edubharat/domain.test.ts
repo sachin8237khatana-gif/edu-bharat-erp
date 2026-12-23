@@ -20,6 +20,7 @@ import {
   visibleLearners,
   visibleLearnersForRole,
   submitsAsSelf,
+  writesAllowed,
 } from "./domain.ts";
 import type { Learner, Plan } from "./types.ts";
 
@@ -235,6 +236,15 @@ test("a family invite must name one child", () => {
   });
   assert.equal(created.type, "invite.create");
   if (created.type === "invite.create") assert.equal(created.learnerId, "child-1");
+});
+
+test("a trial campus stops writes after the end date", () => {
+  assert.equal(writesAllowed("trial", "2026-12-31", "2026-12-23"), true);
+  assert.equal(writesAllowed("trial", "2026-12-23", "2026-12-23"), true);
+  assert.equal(writesAllowed("trial", "2026-12-01", "2026-12-23"), false);
+  assert.equal(writesAllowed("founding", "2026-01-01", "2026-12-23"), true);
+  assert.equal(writesAllowed("active", null, "2026-12-23"), true);
+  assert.equal(writesAllowed("suspended", "2026-12-31", "2026-12-23"), false);
 });
 
 test("hosted databases do not crown the first signup", () => {

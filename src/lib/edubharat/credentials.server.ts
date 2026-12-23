@@ -1,3 +1,4 @@
+import "@tanstack/react-start/server-only";
 import { randomBytes } from "node:crypto";
 import type { Sql } from "@/lib/db";
 

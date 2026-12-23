@@ -29,7 +29,6 @@ import { seedSampleCampus } from "./seed";
 import { completeChat } from "./gateway";
 import { noteEvent } from "./events";
 import { assignOrg } from "./identity-api";
-import { provisionTeacher } from "./platform-api";
 import type {
   Action,
   AiTurn,
@@ -869,7 +868,15 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
   };
 }
 
-async function runAction(sql: Sql, userId: string, action: Action): Promise<PerformResult> {
+async function runAction(
+  sql: Sql,
+  userId: string,
+  action: Action,
+  provisionTeacher?: (
+    sql: Sql,
+    input: { schoolId: string; ownerUserId: string; name: string; roleTitle: string; subjects: string; assignedClasses: string; orgCode: string },
+  ) => Promise<{ teacherCode: string; tempPassword: string }>,
+): Promise<PerformResult> {
   if (action.type === "profile") {
     const current = (await sql<Row>`select * from profiles where user_id = ${userId}`)[0];
     if (!current) throw new Error("Profile missing");
@@ -1407,6 +1414,7 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
         const assigned = await assignOrg(sql, schoolId, String(school.name));
         orgCode = assigned.orgCode;
       }
+      if (!provisionTeacher) throw new Error("Teacher login could not be created.");
       const issued = await provisionTeacher(sql, {
         schoolId,
         ownerUserId: String(school.owner_user_id),
@@ -1635,7 +1643,8 @@ export const perform = createServerFn({ method: "POST" })
   .handler(async ({ context, data }): Promise<PerformResult> => {
     const sql = await getSql();
     await ensureProfile(sql, context.userId);
-    return runAction(sql, context.userId, data);
+    const provisionTeacher = data.type === "staff.add" ? (await import("./platform-api.server")).provisionTeacher : undefined;
+    return runAction(sql, context.userId, data, provisionTeacher);
   });
 
 export const getPublicCatalog = createServerFn({ method: "GET" }).handler(async () => {

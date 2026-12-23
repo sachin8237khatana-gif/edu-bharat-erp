@@ -278,7 +278,7 @@ function ClassPick({ value, onChange }: { value: string; onChange: (value: strin
 }
 
 export function SchoolDesk({ section }: { section: string }) {
-  const { ws, school } = useCampus();
+  const { ws, school, setSection } = useCampus();
   const [klass, setKlass] = useState("all");
   const chart = useMemo(() => {
     if (!school) return [];
@@ -313,6 +313,19 @@ export function SchoolDesk({ section }: { section: string }) {
         </select>
       </PageTitle>
       {school.sample && !school.sampleAck ? <SampleBanner /> : null}
+      <Card className="mb-3 bg-mint">
+        <p className="font-mono text-[11px] tracking-[0.16em] text-green uppercase">Your campus</p>
+        <p className="mt-1 font-display text-4xl tabular-nums">{school.orgCode || "—"}</p>
+        <p className="text-sm text-muted">Organization ID. Give this only to your own staff and families.</p>
+        <ol className="mt-3 space-y-1 text-sm">
+          <li>1. People: add the child, with the guardian’s consent.</li>
+          <li>2. People: create one parent or student invite for that child.</li>
+          <li>3. They sign in, paste the code, and see only that child.</li>
+        </ol>
+        <button type="button" className="mt-3 min-h-11 rounded-full bg-navy px-4 text-sm text-white" onClick={() => setSection("people")}>
+          Add a student
+        </button>
+      </Card>
       <div className="grid gap-3 md:grid-cols-4">
         <Card><p className="text-sm text-muted">Students</p><p className="font-display text-4xl tabular-nums">{learners.length}</p></Card>
         <Card><p className="text-sm text-muted">Teachers</p><p className="font-display text-4xl tabular-nums">{ws.staff.filter((person) => person.schoolId === school.id).length}</p></Card>

@@ -29,10 +29,10 @@ function Login() {
           <p className="font-display text-2xl leading-none">Edu Bharat</p>
         </div>
         <p className="mt-2 text-sm text-muted">Institute management</p>
-        <h1 className="mt-5 font-display text-4xl">Welcome back</h1>
-        <p className="mt-2 text-sm text-muted">Sign in with the credentials provided by your institute.</p>
+        <h1 className="mt-5 font-display text-4xl">Welcome</h1>
+        <p className="mt-2 text-sm text-muted">Create an account, or sign in. The school, the parent, and the teacher all start here.</p>
         <InstituteSignIn orgDefault={org} />
-        <p className="mt-5 text-xs text-muted">Access is invite-only for families. Your role is detected from the campus after sign-in. The organization ID is checked on the server.</p>
+        <p className="mt-5 text-xs text-muted">The server decides your role. A code from another school will not open this campus.</p>
       </div>
     </main>
   );

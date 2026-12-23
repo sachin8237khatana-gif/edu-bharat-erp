@@ -16,6 +16,7 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
+import { useState } from "react";
 import { UserButton } from "@/lib/auth/gates";
 import { t } from "@/lib/edubharat/i18n";
 import type { Role } from "@/lib/edubharat/types";
@@ -202,18 +203,38 @@ function NavButton({ item, current, wide = false }: { item: Item; current: strin
 }
 
 function Desk({ section }: { section: string }) {
-  const { ws } = useCampus();
+  const { ws, save } = useCampus();
+  const [code, setCode] = useState("");
   const role = ws.profile.activeRole;
   if (!ws.schools.length && role !== "platform") {
     return (
-      <div>
-        <h1 className="font-display text-4xl">Register the campus first</h1>
-        <p className="mt-2 max-w-lg text-muted">
-          This account does not have a school yet. Add the campus, then admit students only after a guardian has agreed.
-        </p>
-        <a href="/register" className="mt-5 inline-flex min-h-11 items-center rounded-full bg-green px-4 text-sm text-green-ink">
-          Register a school
-        </a>
+      <div className="mx-auto max-w-lg">
+        <p className="font-mono text-[11px] tracking-[0.18em] text-marigold uppercase">Start here</p>
+        <h1 className="mt-2 font-display text-4xl">Do one of these two things</h1>
+        <p className="mt-2 text-muted">Pehle yeh tay karo: aap school khol rahe ho, ya kisi school ka code lekar aa rahe ho.</p>
+        <div className="mt-5 grid gap-3">
+          <a href="/register" className="rounded-3xl border border-line bg-surface p-4">
+            <p className="font-display text-2xl">1. This is my school</p>
+            <p className="mt-1 text-sm text-muted">Register the campus. You will get a 6-digit organization ID.</p>
+          </a>
+          <form
+            className="rounded-3xl border border-line bg-mint p-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save({ type: "invite.accept", code: code.trim() });
+            }}
+          >
+            <p className="font-display text-2xl">2. My school sent a code</p>
+            <p className="mt-1 text-sm text-muted">Parent, student, or teacher. The code works once and opens only your child or your class job.</p>
+            <input
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              placeholder="Invite code"
+              className="mt-3 min-h-11 w-full rounded-2xl border border-line bg-bg px-3"
+            />
+            <button type="submit" className="mt-3 min-h-11 rounded-full bg-green px-4 text-sm text-green-ink">Open my campus</button>
+          </form>
+        </div>
       </div>
     );
   }

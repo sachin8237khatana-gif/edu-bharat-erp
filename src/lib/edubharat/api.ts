@@ -20,6 +20,7 @@ import {
   familyMaySeeNotice,
   tierForRole,
   mayBootstrapAdmin,
+  maySeeActivity,
   messageRole,
   INVITE_FAIL_CAP,
   INVITE_HOUR_CAP,
@@ -28,6 +29,7 @@ import {
 } from "./domain";
 import { seedSampleCampus } from "./seed";
 import { completeChat } from "./gateway";
+import { noteEvent } from "./events";
 import type {
   Action,
   AiTurn,
@@ -67,6 +69,7 @@ import type {
   Scholarship,
   School,
   SchoolEvent,
+  InstituteEvent,
   Score,
   Slot,
   Staff,
@@ -775,6 +778,38 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
     };
   }
 
+  const activity: InstituteEvent[] = [];
+  let openScans: number | null = null;
+  for (const schoolId of schoolIds) {
+    const tier = tierOf(schoolId);
+    const rows = await sql<Row>`
+      select * from institute_events where school_id = ${schoolId} order by created_at desc limit 40
+    `;
+    const ids = new Set(learners.filter((learner) => learner.schoolId === schoolId).map((learner) => learner.id));
+    for (const row of rows) {
+      const audience = row.audience === "office" || row.audience === "staff" ? row.audience : "family";
+      const event: InstituteEvent = {
+        id: String(row.id),
+        schoolId,
+        entityType: String(row.entity_type),
+        entityId: String(row.entity_id ?? ""),
+        learnerId: asNull(row.learner_id),
+        classLabel: asNull(row.class_label),
+        audience,
+        summary: String(row.summary),
+        createdAt: asString(row.created_at),
+      };
+      if (maySeeActivity(tier, event, ids, classesOf(schoolId))) activity.push(event);
+    }
+    if (tier === "desk") {
+      const scans = await sql<{ n: number }>`
+        select count(*)::int as n from scan_rows where school_id = ${schoolId} and status = ${"draft"}
+      `;
+      openScans = (openScans ?? 0) + asNum(scans[0]?.n);
+    }
+  }
+  activity.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+
   return {
     profile,
     roles,
@@ -820,6 +855,8 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
     today: asDate(todayRow[0]?.today),
     directory,
     platformCounts,
+    activity: activity.slice(0, 24),
+    openScans,
   };
 }
 
@@ -1018,6 +1055,15 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
         on conflict (learner_id, day) do update set status = ${action.status}
       `;
       await audit(sql, userId, schoolId, "attendance", `${action.day} ${action.status}`);
+      await noteEvent(sql, {
+        schoolId,
+        actorUserId: userId,
+        entityType: "attendance",
+        entityId: action.learnerId,
+        learnerId: action.learnerId,
+        audience: "family",
+        summary: `${action.day}: marked ${action.status}`,
+      });
       if (action.status === "absent" || action.status === "late") {
         await notifyFamily(sql, schoolId, "attendance", "Attendance", `${action.day}: ${action.status}`, {
           learnerId: action.learnerId,
@@ -1036,6 +1082,14 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
       `;
       await notifyFamily(sql, schoolId, "homework", "Homework", action.title, { classLabel: action.classLabel });
       await audit(sql, userId, schoolId, "homework.create", action.title);
+      await noteEvent(sql, {
+        schoolId,
+        actorUserId: userId,
+        entityType: "homework",
+        classLabel: action.classLabel,
+        audience: "family",
+        summary: `Homework for class ${action.classLabel}: ${action.title}`,
+      });
       return { ok: true };
     }
     case "homework.submit": {
@@ -1063,6 +1117,15 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
           submitted_at = now()
       `;
       await audit(sql, userId, schoolId, "homework.submit", action.homeworkId);
+      await noteEvent(sql, {
+        schoolId,
+        actorUserId: userId,
+        entityType: "homework",
+        entityId: action.homeworkId,
+        learnerId: action.learnerId,
+        audience: "staff",
+        summary: "Homework submitted",
+      });
       return { ok: true };
     }
     case "homework.review": {
@@ -1074,6 +1137,15 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
         where id = ${action.submissionId} and school_id = ${schoolId}
       `;
       await audit(sql, userId, schoolId, "homework.review", action.status);
+      await noteEvent(sql, {
+        schoolId,
+        actorUserId: userId,
+        entityType: "homework",
+        entityId: action.submissionId,
+        learnerId: String(sub[0].learner_id),
+        audience: "family",
+        summary: `Homework ${action.status}`,
+      });
       return { ok: true };
     }
     case "notice.create": {
@@ -1105,6 +1177,13 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
         `;
       }
       await audit(sql, userId, schoolId, "notice.create", action.title);
+      await noteEvent(sql, {
+        schoolId,
+        actorUserId: userId,
+        entityType: "notice",
+        audience: "family",
+        summary: `Notice: ${action.title}`,
+      });
       return { ok: true };
     }
     case "fee.create": {
@@ -1119,6 +1198,14 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
         )
       `;
       await audit(sql, userId, schoolId, "fee.create", action.title);
+      await noteEvent(sql, {
+        schoolId,
+        actorUserId: userId,
+        entityType: "fee",
+        learnerId: action.learnerId,
+        audience: "family",
+        summary: `Fee recorded: ${action.title}`,
+      });
       await notifyFamily(sql, schoolId, "fees", "Fee", action.title, { learnerId: action.learnerId });
       return { ok: true };
     }
@@ -1136,6 +1223,15 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
         where id = ${action.invoiceId} and school_id = ${schoolId}
       `;
       await audit(sql, userId, schoolId, "fee.pay", receipt);
+      await noteEvent(sql, {
+        schoolId,
+        actorUserId: userId,
+        entityType: "fee",
+        entityId: action.invoiceId,
+        learnerId: String(learnerIdRow[0].learner_id),
+        audience: "family",
+        summary: "Fee marked paid",
+      });
       return { ok: true };
     }
     case "assessment.create": {
@@ -1148,6 +1244,14 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
         )
       `;
       await audit(sql, userId, schoolId, "assessment.create", action.title);
+      await noteEvent(sql, {
+        schoolId,
+        actorUserId: userId,
+        entityType: "marks",
+        classLabel: action.classLabel,
+        audience: "family",
+        summary: `Exam for class ${action.classLabel}: ${action.title}`,
+      });
       return { ok: true };
     }
     case "score.save": {
@@ -1166,6 +1270,15 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
         on conflict (assessment_id, learner_id) do update set marks = ${action.marks}
       `;
       await audit(sql, userId, schoolId, "score.save", String(action.marks));
+      await noteEvent(sql, {
+        schoolId,
+        actorUserId: userId,
+        entityType: "marks",
+        entityId: action.assessmentId,
+        learnerId: action.learnerId,
+        audience: "family",
+        summary: "Marks saved",
+      });
       await notifyFamily(sql, schoolId, "exams", "Marks", `${action.marks} marks saved`, { learnerId: action.learnerId });
       return { ok: true };
     }
@@ -1274,17 +1387,28 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
       if (asNum(count[0]?.n) >= asNum(school.student_cap)) {
         throw new Error("This plan's student limit is full");
       }
+      const learnerId = crypto.randomUUID();
       await sql`
         insert into learners (
           id, school_id, owner_user_id, name, class_label, section, roll_no, guardian_name,
           guardian_phone, board_id, stream, consent_on, sample
         ) values (
-          ${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.name},
+          ${learnerId}, ${schoolId}, ${String(school.owner_user_id)}, ${action.name},
           ${action.classLabel}, ${action.section}, ${action.rollNo}, ${action.guardianName},
           ${action.guardianPhone}, ${String(school.board_id)}, ${action.stream || null}, current_date, ${false}
         )
       `;
       await audit(sql, userId, schoolId, "learner.admit", action.name);
+      await noteEvent(sql, {
+        schoolId,
+        actorUserId: userId,
+        entityType: "admission",
+        entityId: learnerId,
+        learnerId,
+        classLabel: action.classLabel,
+        audience: "office",
+        summary: `Student admitted in class ${action.classLabel}`,
+      });
       return { ok: true };
     }
     case "learner.remove": {
@@ -1370,10 +1494,19 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
     }
     case "route.add": {
       assertCan(role, desk);
+      const routeId = crypto.randomUUID();
       await sql`
         insert into bus_routes (id, school_id, owner_user_id, name, stops, vehicle)
-        values (${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.name}, ${action.stops}, ${action.vehicle})
+        values (${routeId}, ${schoolId}, ${String(school.owner_user_id)}, ${action.name}, ${action.stops}, ${action.vehicle})
       `;
+      await noteEvent(sql, {
+        schoolId,
+        actorUserId: userId,
+        entityType: "bus",
+        entityId: routeId,
+        audience: "office",
+        summary: `Bus route saved: ${action.name}`,
+      });
       return { ok: true };
     }
     case "hostel.add": {
@@ -1409,6 +1542,14 @@ async function runAction(sql: Sql, userId: string, action: Action): Promise<Perf
         )
       `;
       await audit(sql, userId, schoolId, "certificate.issue", action.kind);
+      await noteEvent(sql, {
+        schoolId,
+        actorUserId: userId,
+        entityType: "certificate",
+        learnerId: action.learnerId,
+        audience: "family",
+        summary: action.kind === "tc" ? "Transfer certificate issued" : "Bonafide certificate issued",
+      });
       return { ok: true, certificate: body };
     }
     case "event.add": {

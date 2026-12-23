@@ -3,6 +3,7 @@ import { getSql, type Sql } from "@/lib/db";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { canStoreKeys, encryptSecret, keyHint } from "./crypto";
 import { writesAllowed } from "./domain";
+import { noteEvent } from "./events";
 import { attendanceCode, completeChat, readAttendanceCode } from "./gateway";
 import {
   DOC_CATEGORIES,
@@ -183,6 +184,14 @@ export const confirmScan = createServerFn({ method: "POST" })
       ids.push(await insertLearner(sql, school, draft));
     }
     await sql`update scan_rows set status = ${"saved"} where batch_id = ${data.batchId}`;
+    await noteEvent(sql, {
+      schoolId: data.schoolId,
+      actorUserId: context.userId,
+      entityType: "scan",
+      entityId: data.batchId,
+      audience: "office",
+      summary: `Register scan confirmed, ${ids.length} students saved`,
+    });
     return { ok: true as const, saved: ids.length };
   });
 
@@ -375,6 +384,15 @@ export const markQr = createServerFn({ method: "POST" })
       values (${crypto.randomUUID()}, ${data.schoolId}, ${String(school.owner_user_id)}, ${parsed.learnerId}, current_date, ${"present"})
       on conflict (learner_id, day) do update set status = ${"present"}
     `;
+    await noteEvent(sql, {
+      schoolId: data.schoolId,
+      actorUserId: context.userId,
+      entityType: "attendance",
+      entityId: parsed.learnerId,
+      learnerId: parsed.learnerId,
+      audience: "family",
+      summary: "Marked present from the student card",
+    });
     return { ok: true as const, learnerId: parsed.learnerId };
   });
 
@@ -398,6 +416,26 @@ export const markBulk = createServerFn({ method: "POST" })
         values (${crypto.randomUUID()}, ${data.schoolId}, ${String(school.owner_user_id)}, ${learnerId}, current_date, ${data.status})
         on conflict (learner_id, day) do update set status = ${data.status}
       `;
+      if (data.status !== "present") {
+        await noteEvent(sql, {
+          schoolId: data.schoolId,
+          actorUserId: context.userId,
+          entityType: "attendance",
+          entityId: learnerId,
+          learnerId,
+          audience: "family",
+          summary: `Marked ${data.status}`,
+        });
+      }
+    }
+    if (data.status === "present" && data.learnerIds.length > 0) {
+      await noteEvent(sql, {
+        schoolId: data.schoolId,
+        actorUserId: context.userId,
+        entityType: "attendance",
+        audience: "staff",
+        summary: `${data.learnerIds.length} students marked present`,
+      });
     }
     return { ok: true as const, saved: data.learnerIds.length };
   });
@@ -470,6 +508,15 @@ export const uploadDocument = createServerFn({ method: "POST" })
       insert into document_access_logs (id, document_id, school_id, user_id, action)
       values (${crypto.randomUUID()}, ${id}, ${data.schoolId}, ${context.userId}, ${"upload"})
     `;
+    await noteEvent(sql, {
+      schoolId: data.schoolId,
+      actorUserId: context.userId,
+      entityType: "document",
+      entityId: id,
+      learnerId: data.learnerId,
+      audience: "family",
+      summary: `Paper uploaded: ${data.category}`,
+    });
     return { ok: true as const, id };
   });
 

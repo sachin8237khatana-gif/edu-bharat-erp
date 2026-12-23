@@ -1,33 +1,40 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #f3efe6;
+  --bg: #f7f4ec;
   --surface: #fffdf8;
-  --ink: #14241c;
-  --muted: #5e6d64;
-  --line: #e3d9c8;
-  --green: #0e6b4f;
-  --green-ink: #f4fff9;
-  --marigold: #b86a12;
+  --ink: #111c36;
+  --muted: #5c6578;
+  --line: #e4dccb;
+  --green: #145a41;
+  --green-ink: #f4fff8;
+  --marigold: #c57b37;
+  --navy: #14213d;
+  --berry: #8c2d3c;
+  --mint: #e8f1ec;
   --radius-card: 1.25rem;
   color-scheme: light;
 }
 
 :root.dark {
-  --bg: #0e1512;
-  --surface: #17211c;
-  --ink: #f4efe6;
-  --muted: #a8b5ad;
-  --line: #2c3b34;
+  --bg: #101624;
+  --surface: #182033;
+  --ink: #f7f4ec;
+  --muted: #b7c0c8;
+  --line: #2c3850;
   --green: #3dcc97;
   --green-ink: #06281c;
   --marigold: #e2b15a;
+  --navy: #0b1220;
+  --berry: #e7a3b0;
+  --mint: #1c2e28;
   color-scheme: dark;
 }
 
 @theme inline {
-  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-ink: var(--ink);
@@ -36,6 +43,9 @@
   --color-green: var(--green);
   --color-green-ink: var(--green-ink);
   --color-marigold: var(--marigold);
+  --color-navy: var(--navy);
+  --color-berry: var(--berry);
+  --color-mint: var(--mint);
   --radius-card: var(--radius-card);
 }
 
@@ -50,6 +60,8 @@
     color: var(--ink);
     font-family: var(--font-sans);
     line-height: 1.5;
+    background-image: radial-gradient(rgba(17, 28, 54, 0.045) 0.6px, transparent 0.6px);
+    background-size: 14px 14px;
   }
   h1, h2, h3 {
     text-wrap: balance;

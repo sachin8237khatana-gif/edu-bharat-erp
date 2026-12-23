@@ -14,7 +14,8 @@ Web platform for students, parents, teachers, school offices and the platform te
 - On a hosted database the first signup is a normal school account, not a platform admin. The preview still gives the first account the sample campus.
 - The published site signs in with email and password. Google and X still need the auth broker, so those buttons stay on the sandbox only. There is no verification email.
 - A trial campus can add records through `trial_ends_on`, then new writes pause. Founding and active campuses stay open. The header shows the trial date.
-- Homework, absence, late marks, new fees, and saved marks notify the linked parent and student when that person's notify switch is on. A notice goes to the audience it names.
+- The public page uses the warm editorial layout: shared context, three loops, a day on campus, and lanes that say Live or Coming soon. It does not list private students.
+- After sign-in, the campus header shows today's pulse, the Operate / Teach / Reach switch, and a short timeline. A parent or student only sees lines for their own child. Office lines stay on the school desk.
 
 ## School office tools in this build
 

@@ -268,6 +268,18 @@ export type SchoolEvent = {
   place: string;
 };
 
+export type InstituteEvent = {
+  id: string;
+  schoolId: string;
+  entityType: string;
+  entityId: string;
+  learnerId: string | null;
+  classLabel: string | null;
+  audience: "family" | "staff" | "office";
+  summary: string;
+  createdAt: string;
+};
+
 export type Doc = {
   id: string;
   schoolId: string;
@@ -383,6 +395,8 @@ export type Workspace = {
   salaries: Salary[];
   certificates: Certificate[];
   events: SchoolEvent[];
+  activity: InstituteEvent[];
+  openScans: number | null;
   documents: Doc[];
   materials: Material[];
   messages: Message[];

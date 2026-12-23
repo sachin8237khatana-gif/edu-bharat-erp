@@ -23,6 +23,7 @@ import { Mark } from "./bits";
 import { useCampus } from "./provider";
 import { StudentDesk } from "./student";
 import { ParentDesk, PlatformDesk, SchoolDesk, TeacherDesk } from "./desks";
+import { CommandCenter } from "./command-center";
 
 const icons = {
   house: House,
@@ -157,6 +158,7 @@ export function Shell({ section }: { section: string }) {
           </p>
         </aside>
         <main className="min-w-0 flex-1 px-4 pb-28 pt-5 md:pb-12">
+          <CommandCenter section={current} />
           <Desk section={current} />
         </main>
       </div>

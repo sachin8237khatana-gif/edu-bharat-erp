@@ -89,6 +89,22 @@ export function writesAllowed(status: string, trialEndsOn: string | null, today:
   return trialEndsOn >= today;
 }
 
+/** Command Center lines a role may see. Office lines never reach a family or a teacher. */
+export function maySeeActivity(
+  tier: "family" | "teacher" | "desk",
+  event: { audience: "family" | "staff" | "office"; learnerId: string | null; classLabel: string | null },
+  learnerIds: ReadonlySet<string>,
+  classLabels: ReadonlySet<string>,
+): boolean {
+  if (tier === "desk") return true;
+  if (event.audience === "office") return false;
+  if (tier === "teacher") return true;
+  if (event.audience !== "family") return false;
+  if (event.learnerId) return learnerIds.has(event.learnerId);
+  if (event.classLabel) return classLabels.has(event.classLabel);
+  return true;
+}
+
 export function planForCount(count: number, plans: Plan[]): Plan | null {
   const sorted = [...plans].sort((a, b) => a.minStudents - b.minStudents);
   return (

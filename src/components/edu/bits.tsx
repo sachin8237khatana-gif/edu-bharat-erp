@@ -82,9 +82,8 @@ export function Monogram({ name }: { name: string }) {
 export function Mark({ className = "h-9 w-9" }: { className?: string }) {
   return (
     <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
-      <rect width="48" height="48" rx="14" style={{ fill: "var(--green)" }} />
-      <path d="M14 16.5h20v3H24.8V34h-3.2V19.5H14v-3Z" style={{ fill: "var(--green-ink)" }} />
-      <path d="M16 33.5h16" style={{ stroke: "var(--marigold)" }} strokeWidth="2.4" strokeLinecap="round" />
+      <rect width="48" height="48" rx="10" fill="#111C36" />
+      <text x="24" y="33" textAnchor="middle" fontFamily="Fraunces, Georgia, serif" fontSize="28" fill="#F7F4EC">E</text>
     </svg>
   );
 }

@@ -21,6 +21,7 @@ import {
   visibleLearnersForRole,
   submitsAsSelf,
   writesAllowed,
+  maySeeActivity,
 } from "./domain.ts";
 import type { Learner, Plan } from "./types.ts";
 
@@ -245,6 +246,18 @@ test("a trial campus stops writes after the end date", () => {
   assert.equal(writesAllowed("founding", "2026-01-01", "2026-12-23"), true);
   assert.equal(writesAllowed("active", null, "2026-12-23"), true);
   assert.equal(writesAllowed("suspended", "2026-12-31", "2026-12-23"), false);
+});
+
+test("a family timeline cannot see another child or the office", () => {
+  const mine = new Set(["child-1"]);
+  const classes = new Set(["5"]);
+  assert.equal(maySeeActivity("family", { audience: "family", learnerId: "child-1", classLabel: null }, mine, classes), true);
+  assert.equal(maySeeActivity("family", { audience: "family", learnerId: "child-2", classLabel: null }, mine, classes), false);
+  assert.equal(maySeeActivity("family", { audience: "office", learnerId: null, classLabel: null }, mine, classes), false);
+  assert.equal(maySeeActivity("family", { audience: "family", learnerId: null, classLabel: "8" }, mine, classes), false);
+  assert.equal(maySeeActivity("teacher", { audience: "family", learnerId: "child-2", classLabel: null }, mine, classes), true);
+  assert.equal(maySeeActivity("teacher", { audience: "office", learnerId: null, classLabel: null }, mine, classes), false);
+  assert.equal(maySeeActivity("desk", { audience: "office", learnerId: null, classLabel: null }, mine, classes), true);
 });
 
 test("hosted databases do not crown the first signup", () => {

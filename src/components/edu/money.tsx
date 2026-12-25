@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { batchDesk, bulkFee, claimPayment, feeDesk, myClaims, myReceipt, receiptShare, refuseClaim, sendReceipt } from "@/lib/edubharat/power-api";
+import { concession, partPay } from "@/lib/edubharat/erp-api";
 import { classSort } from "@/lib/edubharat/power";
 import { upiUri, whatsAppLink } from "@/lib/edubharat/office";
 import { Badge, Btn, Card, Empty, Field, Fold, PageTitle, Pick, rupees, shortDay, Stat, Tabs, toneOf, Waiting } from "./bits";
@@ -18,6 +19,7 @@ export function FeesDesk({ collected, pending }: { collected: number; pending: n
   const schoolId = school?.id ?? "";
   const [tab, setTab] = useState("due");
   const [receiptId, setReceiptId] = useState("");
+  const qc = useQueryClient();
   const { data, error, reload } = useLoad(schoolId, () => feeDesk({ data: { schoolId } }));
   if (!school) return null;
   async function receive(invoiceId: string, method: string, referenceNo: string) {
@@ -38,7 +40,7 @@ export function FeesDesk({ collected, pending }: { collected: number; pending: n
       {error ? <Empty>{error}</Empty> : !data ? <Waiting label="Opening the fee book" /> : null}
       {data && tab === "due" ? (
         <>
-          {data.dues.map((row) => <DueRow key={row.learnerId} row={row} today={ws.today} onReceive={receive} />)}
+          {data.dues.map((row) => <DueRow key={row.learnerId} row={row} today={ws.today} onReceive={receive} onPart={(id) => { if (id) setReceiptId(id); else toast.success(t("Concession saved.", "छूट सहेजी।")); void reload(); void qc.invalidateQueries({ queryKey: ["ws"] }); }} />)}
           {!data.dues.length ? <Empty>{t("No fee is due.", "कोई फीस बाक़ी नहीं है।")}</Empty> : null}
         </>
       ) : null}
@@ -81,12 +83,14 @@ export function FeesDesk({ collected, pending }: { collected: number; pending: n
   );
 }
 
-function DueRow({ row, today, onReceive }: { row: Awaited<ReturnType<typeof feeDesk>>["dues"][number]; today: string; onReceive: (id: string, method: string, reference: string) => Promise<void> }) {
+function DueRow({ row, today, onReceive, onPart }: { onPart: (receiptId: string) => void; row: Awaited<ReturnType<typeof feeDesk>>["dues"][number]; today: string; onReceive: (id: string, method: string, reference: string) => Promise<void> }) {
   const { ws, school, busy } = useCampus();
   const { hi, t } = useT();
   const [method, setMethod] = useState("Cash");
   const [reference, setReference] = useState("");
   const late = Boolean(row.dueOn) && row.dueOn < today;
+  const [part, setPart] = useState<{ id: string; kind: "part" | "less"; rupees: string; reason: string } | null>(null);
+  const { busy: working, run } = useBusy();
   const open = ws.invoices.filter((item) => item.learnerId === row.learnerId && item.status !== "paid");
   const reminder = whatsAppLink(row.phone, hi ? `${school?.name}: ${row.name} (कक्षा ${row.classLabel}) की ${rupees(row.totalPaise)} फीस बाक़ी है।${row.dueOn ? ` आख़िरी तारीख़ ${row.dueOn}।` : ""}` : `${school?.name}: ${rupees(row.totalPaise)} fee is due for ${row.name}, class ${row.classLabel}.${row.dueOn ? ` Last date ${row.dueOn}.` : ""}`);
   return (
@@ -101,9 +105,27 @@ function DueRow({ row, today, onReceive }: { row: Awaited<ReturnType<typeof feeD
           <Field label={t("Reference, if any", "नंबर, अगर है")} value={reference} onChange={(event) => setReference(event.target.value)} />
         </div>
         {open.map((item) => (
-          <div key={item.id} className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-2">
-            <span>{item.title}<span className="block text-sm text-muted tabular-nums">{rupees(item.amountPaise)}</span></span>
-            <Btn disabled={busy} onClick={() => void onReceive(item.id, method, reference)}>{t("Got it, make receipt", "मिला, रसीद बनाएँ")}</Btn>
+          <div key={item.id} className="mt-2 border-t border-line pt-2">
+            <div className="flex items-center justify-between gap-3">
+              <span>{item.title}<span className="block text-sm text-muted tabular-nums">{rupees(item.amountPaise)}</span></span>
+              <Btn disabled={busy || working} onClick={() => void onReceive(item.id, method, reference)}>{t("Got it, make receipt", "मिला, रसीद बनाएँ")}</Btn>
+            </div>
+            <div className="flex gap-4">
+              {(["part", "less"] as const).map((kind) => <button key={kind} type="button" aria-expanded={part?.id === item.id && part.kind === kind} className="min-h-11 font-semibold text-blue" onClick={() => setPart(part?.id === item.id && part.kind === kind ? null : { id: item.id, kind, rupees: "", reason: "" })}>{kind === "part" ? t("Paid only a part", "थोड़ी जमा की") : t("Give a concession", "छूट दें")}</button>)}
+            </div>
+            {part?.id === item.id ? (
+              <div className="grid gap-2 rounded-xl bg-sunk p-3">
+                <Field label={part.kind === "part" ? t("Rupees received", "कितने रुपये मिले") : t("Rupees to take off", "कितने रुपये कम करने हैं")} inputMode="decimal" value={part.rupees} onChange={(event) => setPart({ ...part, rupees: event.target.value })} />
+                {part.kind === "less" ? <Field label={t("Reason", "कारण")} value={part.reason} onChange={(event) => setPart({ ...part, reason: event.target.value })} /> : null}
+                {Number(part.rupees) > 0 && Number(part.rupees) * 100 < item.amountPaise ? <p className="text-sm">{t("Still due after this:", "इसके बाद बाक़ी:")} <strong>{rupees(item.amountPaise - Math.round(Number(part.rupees) * 100))}</strong></p> : null}
+                <Btn disabled={busy || working || !Number(part.rupees) || (part.kind === "less" && part.reason.trim().length < 3)} onClick={() => void run(async () => {
+                  const schoolId = school!.id;
+                  if (part.kind === "part") onPart((await partPay({ data: { schoolId, invoiceId: item.id, rupees: Number(part.rupees), method, reference } })).invoiceId);
+                  else { await concession({ data: { schoolId, invoiceId: item.id, rupees: Number(part.rupees), reason: part.reason } }); onPart(""); }
+                  setPart(null);
+                })}>{part.kind === "part" ? t("Make receipt for this part", "इतने की रसीद बनाएँ") : t("Save concession", "छूट सहेजें")}</Btn>
+              </div>
+            ) : null}
           </div>
         ))}
         {reminder ? <a className="mt-2 inline-flex min-h-11 items-center font-semibold text-blue" href={reminder} target="_blank" rel="noreferrer">{t("Remind on WhatsApp", "व्हाट्सऐप पर याद दिलाएँ")}</a> : null}

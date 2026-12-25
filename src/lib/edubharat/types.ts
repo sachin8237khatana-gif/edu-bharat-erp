@@ -194,6 +194,10 @@ export type Slot = {
   periodNo: number;
   subject: string;
   teacherName: string;
+  /** 1 is Monday, 6 is Saturday, 0 is every day. */
+  weekday: number;
+  startsAt: string;
+  endsAt: string;
 };
 
 export type Book = {

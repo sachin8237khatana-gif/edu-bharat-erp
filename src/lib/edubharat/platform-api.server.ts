@@ -294,39 +294,16 @@ export async function resolveTeacher(orgCode: string, teacherId: string) {
   const staff = await sql<{ email: string }>`
     select u.email from staff s
     join "user" u on u.id = s.user_id
-    where s.school_id = ${String(school.id)} and upper(s.login_id) = ${teacherId}
+    where s.school_id = ${String(school.id)} and upper(s.login_id) = ${teacherId} and s.left_on is null
   `;
   if (!staff[0]) throw new Error("Teacher ID was not found at this school.");
   return { email: staff[0].email };
 }
 
-export async function resolveFamily(data: { orgCode: string; phone: string; code: string; role: "parent" | "student" }) {
-  if (data.phone.length < 10 || data.code.length < 8) throw new Error("Enter the registered mobile and the invite code.");
-  const sql = await getSql();
-  const school = await liveByOrg(sql, data.orgCode);
-  if (!school) throw new Error("No live school found for this Organization ID.");
-  const invites = await sql<Row>`
-    select i.role, l.guardian_phone
-    from invites i
-    join learners l on l.id = i.learner_id
-    where i.code = ${data.code}
-      and i.school_id = ${String(school.id)}
-      and i.role = ${data.role}
-      and i.used_at is null
-      and i.expires_at > now()
-  `;
-  const invite = invites[0];
-  const phone = String(invite?.guardian_phone ?? "").replace(/\D/g, "").slice(-10);
-  if (!invite || phone !== data.phone) throw new Error("That invite does not match this school and mobile.");
-  const org = formatOrgCode(String(school.org_code ?? ""));
-  const email = `${data.role}.${data.phone}.${org.replace("-", "").toLowerCase()}@edubharat.app`;
-  const existing = await sql`select id from "user" where lower(email) = ${email}`;
-  return { email, hasAccount: Boolean(existing[0]) };
-}
-
 export async function markPasswordChanged(userId: string) {
   const sql = await getSql();
   await sql`update staff set must_change_password = ${false} where user_id = ${userId}`;
+  await sql`update profiles set must_change_password = ${false} where user_id = ${userId}`;
   return { ok: true as const };
 }
 

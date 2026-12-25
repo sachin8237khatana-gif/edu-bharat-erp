@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { decideAdmission, officeAdmissions, saveAdmissionSettings } from "@/lib/edubharat/platform-api";
 import { platformBills, readVoiceSwitch, saveVoiceSwitch } from "@/lib/edubharat/voice-api";
 import { toast } from "sonner";
-import { CalendarX2, Images, NotebookText, Phone, Trophy, Video } from "lucide-react";
+import { CalendarX2, Clock, Images, MessagesSquare, NotebookText, Phone, Trophy, Video } from "lucide-react";
 import { Area, Badge, Btn, Card, Cover, Empty, Field, Fold, Monogram, PageTitle, rupees, shortDay, SectionTitle, Stat, Tabs, toneOf } from "./bits";
 import { RecentActivity } from "./command-center";
 import { AttendanceStrip, LearnerSwitch, SampleBanner } from "./student";
 import { useCampus } from "./provider";
-import { AiSettings, AllPresent, AttendanceExtra, DataDesk, FeeTools, PaperVault, PhoneAlerts, PrintCenter, RegisterScan, SchoolPapers } from "./tools";
+import { AiSettings, AllPresent, AttendanceExtra, DataDesk, PaperVault, PhoneAlerts, PrintCenter, RegisterScan, SchoolPapers } from "./tools";
 import { CampusAsk, DistrictPulse } from "./intelligence";
 import { AdminCatalog, ClassBooks } from "./catalog";
 import { AdvanceDesk } from "./advance";
@@ -21,6 +21,13 @@ import { CardsDesk, GovDesk } from "./gov";
 import { AiControl, SchoolControls, ServiceKeys } from "./control";
 import { FeesDesk, ParentFees } from "./money";
 import { PlayDesk } from "./kids";
+import { FamilyChat, InboxDesk } from "./inbox";
+import { LoginCodes } from "./codes";
+import { MarksDesk } from "./marks";
+import { ReportsDesk } from "./reports";
+import { StaffDesk } from "./staff";
+import { StoresDesk } from "./stores";
+import { MyWork, TimetableDesk, WeekDesk } from "./timetable";
 import { useCover } from "./use-cover";
 import { formatOrgCode } from "@/lib/edubharat/org-code";
 
@@ -35,53 +42,28 @@ function sharedDesk(section: string) {
   if (section === "batches") return <BatchDesk />;
   if (section === "photos") return <PhotosDesk />;
   if (section === "play") return <PlayDesk />;
+  if (section === "messages") return <InboxDesk />;
+  if (section === "reports") return <ReportsDesk />;
   return null;
 }
 
 export function ParentDesk({ section }: { section: string }) {
-  const { ws, learner, school, save, setSection } = useCampus();
+  const { ws, learner, school, setSection } = useCampus();
   const hi = ws.profile.language === "hi";
-  const [body, setBody] = useState("");
   const photo = useCover(school?.id);
   if (!school) return null;
   const child = learner;
   const invoices = ws.invoices.filter((row) => row.learnerId === child?.id);
   const scores = ws.scores.filter((row) => row.learnerId === child?.id);
   const notices = ws.notices.filter((row) => row.schoolId === school.id && (row.audience === "all" || row.audience === "parents"));
-  const messages = ws.messages.filter((row) => row.schoolId === school.id && row.learnerId === child?.id);
   if (section === "fees") return <ParentFees />;
   if (section === "leave") return <LeaveDesk />;
   if (section === "live") return <LiveDesk />;
   if (section === "exams") return <ExamsDesk />;
   if (section === "photos") return <PhotosDesk />;
   if (section === "play") return <PlayDesk />;
-  if (section === "messages") {
-    return (
-      <div>
-        <PageTitle title="Messages" eyebrow={child ? `With the school, about ${child.name}` : undefined} />
-        <div className="mb-4 space-y-2">
-          {messages.map((message) => (
-            <div key={message.id} className={message.fromRole === "parent" ? "ml-10 rounded-2xl rounded-br-md bg-green p-3 text-green-ink" : "mr-10 rounded-2xl rounded-bl-md bg-surface p-3 shadow-lift"}>
-              <p className="text-sm font-semibold opacity-80">{message.fromRole === "parent" ? "You" : message.fromRole}</p>
-              <p>{message.body}</p>
-            </div>
-          ))}
-          {!messages.length ? <Empty>No message yet. Write to the class teacher below.</Empty> : null}
-        </div>
-        <Area label="Message" value={body} onChange={(event) => setBody(event.target.value)} />
-        <Btn
-          className="mt-2"
-          onClick={() => {
-            if (!child || !body.trim()) return;
-            void save({ type: "message.send", schoolId: school.id, learnerId: child.id, body });
-            setBody("");
-          }}
-        >
-          Send
-        </Btn>
-      </div>
-    );
-  }
+  if (section === "messages") return <FamilyChat />;
+  if (section === "timetable") return <WeekDesk />;
   if (section === "notices") {
     return (
       <div>
@@ -366,7 +348,8 @@ export function TeacherDesk({ section }: { section: string }) {
       </div>
     );
   }
-  if (section === "marks") return <Marks classLabel={classLabel} setClassLabel={setClassLabel} />;
+  if (section === "marks") return <MarksDesk />;
+  if (section === "mywork") return <MyWork />;
   const present = todayRows.filter((row) => row.status === "present" && ws.learners.some((learner) => learner.id === row.learnerId && learner.schoolId === school.id)).length;
   const mine = ws.learners.filter((learner) => learner.schoolId === school.id);
   const marked = todayRows.filter((row) => mine.some((learner) => learner.id === row.learnerId)).length;
@@ -391,7 +374,9 @@ export function TeacherDesk({ section }: { section: string }) {
         { id: "live", label: hi ? "लाइव कक्षा" : "Live classes", icon: Video, tone: "blue" as const, feature: "live" },
         { id: "qpaper", label: hi ? "प्रश्न पत्र" : "Question paper", icon: NotebookText, tone: "yellow" as const, feature: "papers" },
         { id: "exams", label: hi ? "रिपोर्ट कार्ड" : "Report cards", icon: Trophy, tone: "green" as const, feature: "" },
-        { id: "leave", label: hi ? "छुट्टी के नोट" : "Leave notes", icon: CalendarX2, tone: "red" as const, feature: "" },
+        { id: "messages", label: hi ? "अभिभावकों के संदेश" : "Parents' messages", icon: MessagesSquare, tone: "red" as const, feature: "" },
+        { id: "mywork", label: hi ? "मेरा काम" : "My periods and leave", icon: Clock, tone: "blue" as const, feature: "" },
+        { id: "leave", label: hi ? "छुट्टी के नोट" : "Leave notes", icon: CalendarX2, tone: "yellow" as const, feature: "" },
       ].filter((item) => !(ws.offFeatures ?? []).includes(item.feature))} />
       <SectionTitle title={hi ? "कक्षा के लिए नोट" : "Notes for the class"} />
       <Card>
@@ -429,53 +414,6 @@ function classLabels(ws: { learners: { schoolId: string; classLabel: string }[] 
     .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
 }
 
-function Marks({ classLabel, setClassLabel }: { classLabel: string; setClassLabel: (value: string) => void }) {
-  const { ws, school, save } = useCampus();
-  const [title, setTitle] = useState("Chapter test");
-  const [maxMarks, setMaxMarks] = useState("20");
-  const [marks, setMarks] = useState<Record<string, string>>({});
-  if (!school) return null;
-  const exams = ws.assessments.filter((item) => item.schoolId === school.id && item.classLabel === classLabel);
-  const learners = ws.learners.filter((learner) => learner.schoolId === school.id && learner.classLabel === classLabel);
-  return (
-    <div>
-      <PageTitle title={ws.profile.language === "hi" ? "अंक" : "Marks"} />
-      <ClassPick value={classLabel} onChange={setClassLabel} />
-      <Card className="mt-3">
-        <div className="grid gap-2 md:grid-cols-3">
-          <Field label="Title" value={title} onChange={(event) => setTitle(event.target.value)} />
-          <Field label="Out of" value={maxMarks} onChange={(event) => setMaxMarks(event.target.value)} />
-          <Btn className="self-end" onClick={() => void save({ type: "assessment.create", schoolId: school.id, title, subject: "General", classLabel, kind: "chapter", maxMarks: Number(maxMarks) || 20 })}>Add test</Btn>
-        </div>
-      </Card>
-      {exams.map((exam) => (
-        <Card key={exam.id} className="mt-3">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-lg">{exam.title}</h2>
-            <span className="text-sm text-muted">Out of {exam.maxMarks}</span>
-          </div>
-          {learners.map((learner) => {
-            const score = ws.scores.find((item) => item.assessmentId === exam.id && item.learnerId === learner.id);
-            return (
-              <div key={learner.id} className="mt-2 flex items-center gap-2">
-                <span className="min-w-0 flex-1 leading-tight">{learner.name}</span>
-                <input
-                  inputMode="numeric"
-                  aria-label={`${learner.name}, marks in ${exam.title}`}
-                  className="min-h-11 w-16 rounded-xl border border-line px-2 text-center font-semibold tabular-nums"
-                  value={marks[`${exam.id}:${learner.id}`] ?? (score ? String(score.marks) : "")}
-                  onChange={(event) => setMarks((prev) => ({ ...prev, [`${exam.id}:${learner.id}`]: event.target.value }))}
-                />
-                <Btn kind="line" onClick={() => void save({ type: "score.save", schoolId: school.id, assessmentId: exam.id, learnerId: learner.id, marks: Number(marks[`${exam.id}:${learner.id}`] ?? score?.marks ?? 0) })}>Save</Btn>
-              </div>
-            );
-          })}
-        </Card>
-      ))}
-    </div>
-  );
-}
-
 function ClassPick({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const { ws, school } = useCampus();
   return <Tabs items={classLabels(ws, school?.id).map((label) => [label, `Class ${label}`] as const)} value={value} onChange={onChange} />;
@@ -495,6 +433,9 @@ export function SchoolDesk({ section }: { section: string }) {
   if (section === "ask") return <CampusAsk />;
   if (section === "gov") return <GovDesk />;
   if (section === "session") return <SessionDesk />;
+  if (section === "timetable") return <TimetableDesk />;
+  if (section === "marks") return <MarksDesk />;
+  if (section === "staff") return <StaffDesk />;
   const shared = sharedDesk(section);
   if (shared) return shared;
   if (section === "more") return <MoreDesk />;
@@ -530,7 +471,7 @@ export function SchoolDesk({ section }: { section: string }) {
           <h2 className="text-lg">Start your campus</h2>
           <ol className="mt-2 list-decimal space-y-1 pl-5">
             <li>In People, add the child with the guardian’s consent.</li>
-            <li>In People, create one parent or student invite for that child.</li>
+            <li>In People, open Login codes and make one for each family.</li>
             <li>They sign in with your Organization ID, enter the code, and see only that child.</li>
           </ol>
           <Btn className="mt-3" onClick={() => setSection("people")}>Add a student</Btn>
@@ -581,13 +522,9 @@ function WatchList() {
 function People() {
   const { ws, school, save } = useCampus();
   const [form, setForm] = useState({ name: "", classLabel: "5", section: "A", rollNo: "", guardianName: "", guardianPhone: "", stream: "", consent: false });
-  const [staffName, setStaffName] = useState("");
-  const [code, setCode] = useState("");
-  const [join, setJoin] = useState("");
   const [query, setQuery] = useState("");
   const [inviteLearner, setInviteLearner] = useState("");
-  const [issued, setIssued] = useState<{ teacherCode: string; tempPassword: string } | null>(null);
-  const [tab, setTab] = useState<"students" | "admit" | "staff" | "invite">("students");
+  const [tab, setTab] = useState<"students" | "admit" | "invite">("students");
   if (!school) return null;
   const people = ws.learners.filter((learner) => {
     if (learner.schoolId !== school.id) return false;
@@ -596,9 +533,9 @@ function People() {
   });
   return (
     <div>
-      <PageTitle title="People" />
-      <Tabs items={[["students", "Students"], ["admit", "Add student"], ["staff", "Staff"], ["invite", "Invites"]] as const} value={tab} onChange={setTab} />
-      {tab === "students" || tab === "invite" ? <Field label="Find a student" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, class, or roll" /> : null}
+      <div className="no-print"><PageTitle title="People" /></div>
+      <Tabs items={[["students", "Students"], ["admit", "Add student"], ["invite", "Login codes"]] as const} value={tab} onChange={setTab} />
+      {tab === "students" ? <Field label="Find a student" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, class, or roll" /> : null}
       {tab === "students" ? (
         <>
           <p className="my-2 text-sm text-muted">{people.length} found{people.length > 40 ? ". Showing the first 40, so search by name for the rest" : ""}.</p>
@@ -617,7 +554,7 @@ function People() {
                   <p className="text-muted">Consent recorded on {learner.consentOn}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {learner.guardianPhone ? <a href={`tel:${learner.guardianPhone}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-4 font-semibold"><Phone aria-hidden className="h-4 w-4" />Call</a> : null}
-                    <Btn kind="line" onClick={() => { setInviteLearner(learner.id); setTab("invite"); }}>Make invite</Btn>
+                    <Btn kind="line" onClick={() => { setInviteLearner(learner.id); setTab("invite"); }}>Login code</Btn>
                     <Btn kind="line" className="text-berry" onClick={() => {
                       if (!window.confirm(`Remove ${learner.name} from this school? Attendance, fees and marks of this child are removed too.`)) return;
                       void save({ type: "learner.remove", schoolId: school.id, learnerId: learner.id });
@@ -649,62 +586,7 @@ function People() {
       </Card>
       <RegisterScan />
       </> : null}
-      {tab === "staff" ? <Card>
-        <h2 className="text-lg">Staff</h2>
-        {ws.staff.filter((person) => person.schoolId === school.id).map((person) => (
-          <div key={person.id} className="flex items-center gap-3 border-b border-line py-2.5">
-            <Monogram name={person.name} />
-            <div className="min-w-0 flex-1">
-              <p className="leading-tight font-semibold">{person.name}</p>
-              <p className="text-sm text-muted">{person.roleTitle}, {person.subjects}</p>
-            </div>
-            {person.loginId ? <Badge>{person.loginId}</Badge> : null}
-          </div>
-        ))}
-        <h3 className="mt-4 text-base">Add a teacher</h3>
-        <Field label="Name" value={staffName} onChange={(event) => setStaffName(event.target.value)} />
-        <Btn className="mt-2" kind="line" onClick={() => void save({ type: "staff.add", schoolId: school.id, name: staffName, roleTitle: "Teacher", subjects: "General", assignedClasses: "*" }).then((result) => {
-          if (result?.tempPassword && result.teacherCode) setIssued({ teacherCode: result.teacherCode, tempPassword: result.tempPassword });
-        })}>Add teacher</Btn>
-        {issued ? (
-          <div className="mt-3 rounded-2xl bg-mint p-3 text-sm">
-            <p>Teacher ID {issued.teacherCode}</p>
-            <p>Temporary password {issued.tempPassword}</p>
-            <p className="mt-1 text-muted">Shown once. The teacher signs in with Organization ID {formatOrgCode(school.orgCode)}, then this ID. They must set a new password.</p>
-            <a className="mt-2 inline-flex min-h-11 items-center text-green" href={`https://wa.me/?text=${encodeURIComponent(`Edu Bharat\nOrganization ID: ${formatOrgCode(school.orgCode)}\nTeacher ID: ${issued.teacherCode}\nTemporary password: ${issued.tempPassword}`)}`}>Share on WhatsApp</a>
-          </div>
-        ) : null}
-      </Card> : null}
-      {tab === "invite" ? <Card className="mt-3">
-        <h2 className="text-lg">Invite</h2>
-        <p className="mt-1 text-sm text-muted">A parent or student code is for one child. Search, tap the child, then create the code. It works once and expires in 7 days.</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {people.slice(0, 8).map((learner) => (
-            <button key={learner.id} type="button" className={`min-h-11 rounded-xl border px-3 text-sm ${inviteLearner === learner.id ? "border-green bg-mint font-semibold" : "border-line"}`} onClick={() => setInviteLearner(learner.id)}>
-              {learner.name} {learner.classLabel}-{learner.section}
-            </button>
-          ))}
-        </div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {(["teacher", "parent", "student"] as const).map((role) => (
-            <Btn key={role} kind="line" onClick={() => {
-              if (role !== "teacher" && !inviteLearner) {
-                toast.error("Choose the child this invite is for");
-                return;
-              }
-              void save({ type: "invite.create", schoolId: school.id, role, learnerId: role === "teacher" ? undefined : inviteLearner }).then((result) => setCode(result?.inviteCode ?? ""));
-            }}>{role}</Btn>
-          ))}
-        </div>
-        {code ? (
-          <div className="mt-3 rounded-xl bg-mint p-3">
-            <p className="text-lg font-bold break-all select-all">{code}</p>
-            <p className="text-sm">Works once, for one person, and expires in 7 days.</p>
-          </div>
-        ) : null}
-        <Field label="Join with a code" value={join} onChange={(event) => setJoin(event.target.value)} />
-        <Btn className="mt-2" kind="ghost" onClick={() => void save({ type: "invite.accept", code: join })}>Accept invite</Btn>
-      </Card> : null}
+      {tab === "invite" ? <LoginCodes learnerId={inviteLearner} setLearnerId={setInviteLearner} /> : null}
     </div>
   );
 }
@@ -779,55 +661,7 @@ function Admissions() {
 }
 
 function Ops() {
-  const { ws, school, save } = useCampus();
-  const [note, setNote] = useState("");
-  if (!school) return null;
-  const staff = ws.staff.filter((person) => person.schoolId === school.id);
-  return (
-    <div>
-      <PageTitle title="Operations" />
-      <Fold title="Library">
-        <LibraryForm />
-      </Fold>
-      <Fold title="Transport">
-        <BusCard />
-        <RouteForm />
-      </Fold>
-      <Fold title="Hostel">
-        {ws.rooms.filter((room) => room.schoolId === school.id).map((room) => (
-          <p key={room.id} className="text-sm">Room {room.roomNo} · {room.occupied}/{room.capacity}</p>
-        ))}
-        <Btn kind="line" onClick={() => void save({ type: "hostel.add", schoolId: school.id, roomNo: "A1", capacity: 4 })}>Add room</Btn>
-      </Fold>
-      <Fold title="Inventory and expenses">
-        {ws.items.filter((item) => item.schoolId === school.id).map((item) => (
-          <p key={item.id} className={`text-sm ${item.qty <= item.reorderAt ? "text-marigold" : ""}`}>{item.name}: {item.qty} {item.unit}{item.qty <= item.reorderAt ? " · reorder" : ""}</p>
-        ))}
-        {ws.expenses.filter((item) => item.schoolId === school.id).map((item) => (
-          <p key={item.id} className="text-sm tabular-nums">{item.spentOn} {item.category} {rupees(item.amountPaise)}</p>
-        ))}
-        <Btn kind="line" onClick={() => void save({ type: "expense.add", schoolId: school.id, category: "Supplies", amountRupees: 500, note: "Cash book", spentOn: ws.today })}>Add expense</Btn>
-      </Fold>
-      <Fold title="Leave and salary">
-        {ws.leaves.filter((item) => item.schoolId === school.id).map((item) => (
-          <div key={item.id} className="mt-2 text-sm">
-            <p>{item.reason} · {item.status}</p>
-            {item.status === "pending" ? (
-              <Btn kind="line" onClick={() => void save({ type: "leave.decide", schoolId: school.id, leaveId: item.id, status: "approved" })}>Approve</Btn>
-            ) : null}
-          </div>
-        ))}
-        {ws.salaries.filter((item) => item.schoolId === school.id).map((item) => (
-          <div key={item.id} className="mt-2 flex items-center justify-between text-sm">
-            <span>{item.monthLabel} · {rupees(item.amountPaise)} · {item.status}</span>
-            {item.status !== "paid" ? <Btn kind="line" onClick={() => void save({ type: "salary.pay", schoolId: school.id, slipId: item.id })}>Mark paid</Btn> : null}
-          </div>
-        ))}
-        {staff[0] ? <Btn className="mt-2" kind="ghost" onClick={() => void save({ type: "leave.request", schoolId: school.id, staffId: staff[0]!.id, fromDay: ws.today, toDay: ws.today, reason: note || "Personal" })}>Request leave</Btn> : null}
-        <Field label="Leave reason" value={note} onChange={(event) => setNote(event.target.value)} />
-      </Fold>
-    </div>
-  );
+  return <StoresDesk transport={<><Card><BusCard /></Card><Card className="mt-3"><RouteForm /></Card></>} />;
 }
 
 function Records() {
@@ -1077,35 +911,6 @@ export function DriverDesk() {
       <Btn className="mt-2" onClick={() => setSharing((on) => !on)}>{sharing ? "Stop sharing" : "Start sharing location"}</Btn>
       <p className="mt-3 text-sm">{status}</p>
     </div>
-  );
-}
-
-function LibraryForm() {
-  const { ws, school, save } = useCampus();
-  const [title, setTitle] = useState("");
-  const [author, setAuthor] = useState("");
-  const [copies, setCopies] = useState("1");
-  if (!school) return null;
-  return (
-    <>
-      {ws.books.filter((book) => book.schoolId === school.id).map((book) => (
-        <div key={book.id} className="mt-2 flex items-center justify-between gap-2 text-sm">
-          <span>{book.title}{book.author ? ` · ${book.author}` : ""} · {book.copies}{book.issuedTo ? " · issued" : ""}</span>
-          <Btn kind="line" onClick={() => void save({ type: "library.toggle", schoolId: school.id, bookId: book.id, learnerId: ws.learners.find((learner) => learner.schoolId === school.id)?.id })}>
-            {book.issuedTo ? "Return" : "Issue"}
-          </Btn>
-        </div>
-      ))}
-      <div className="mt-3 grid gap-2 md:grid-cols-3">
-        <Field label="Book title" value={title} onChange={(event) => setTitle(event.target.value)} />
-        <Field label="Author" value={author} onChange={(event) => setAuthor(event.target.value)} />
-        <Field label="Copies" value={copies} onChange={(event) => setCopies(event.target.value)} />
-      </div>
-      <Btn className="mt-2" onClick={() => {
-        if (!title.trim()) return;
-        void save({ type: "library.toggle", schoolId: school.id, title, author, copies: Number(copies) || 1 }).then(() => { setTitle(""); setAuthor(""); });
-      }}>Add book</Btn>
-    </>
   );
 }
 

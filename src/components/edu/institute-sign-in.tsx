@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { BriefcaseBusiness, Bus, ChevronRight, NotebookPen, UserRound, Users, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
-import { authClient, signOut } from "@/lib/auth/client";
+import { authClient } from "@/lib/auth/client";
 import { perform } from "@/lib/edubharat/api";
 import { claimOrg } from "@/lib/edubharat/identity-api";
-import { lookupOrg, resolveFamily, resolveTeacher } from "@/lib/edubharat/platform-api";
+import { familyEmail, familyStart } from "@/lib/edubharat/erp-api";
+import { lookupOrg, resolveTeacher } from "@/lib/edubharat/platform-api";
 import { Btn, Field } from "./bits";
 
 type SchoolCard = Awaited<ReturnType<typeof lookupOrg>>;
@@ -16,6 +17,8 @@ export function InstituteSignIn({ orgDefault = "" }: { orgDefault?: string }) {
   const [role, setRole] = useState<RoleName | null>(null);
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
+  // A family's first login, or a new password, needs the school's code. Every login after that needs only the password.
+  const [first, setFirst] = useState(false);
 
   async function findSchool(event?: FormEvent) {
     event?.preventDefault();
@@ -38,6 +41,12 @@ export function InstituteSignIn({ orgDefault = "" }: { orgDefault?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgDefault]);
 
+  /** Signed in, but not to this desk. Close that session and stay here, so the reason can be read. signOut() would go to the home page. */
+  async function closeAgain() {
+    const session = await authClient.getSession().catch(() => null);
+    if (session?.data) await authClient.signOut().catch(() => undefined);
+  }
+
   async function enterCampus(nextRole: "school" | "teacher" | "parent" | "student" | "driver") {
     await claimOrg({ data: { orgCode: school?.orgCode ?? orgCode, role: nextRole } });
     window.location.assign("/app");
@@ -59,7 +68,7 @@ export function InstituteSignIn({ orgDefault = "" }: { orgDefault?: string }) {
       }
       await enterCampus("school");
     } catch (error) {
-      await signOut().catch(() => undefined);
+      await closeAgain();
       toast.error(error instanceof Error ? error.message : "This account is not the school office.");
     } finally {
       setBusy(false);
@@ -85,7 +94,7 @@ export function InstituteSignIn({ orgDefault = "" }: { orgDefault?: string }) {
       }
       await enterCampus("driver");
     } catch (error) {
-      await signOut().catch(() => undefined);
+      await closeAgain();
       toast.error(error instanceof Error ? error.message : "Could not open the driver desk.");
     } finally {
       setBusy(false);
@@ -111,7 +120,7 @@ export function InstituteSignIn({ orgDefault = "" }: { orgDefault?: string }) {
       }
       await enterCampus("teacher");
     } catch (error) {
-      await signOut().catch(() => undefined);
+      await closeAgain();
       toast.error(error instanceof Error ? error.message : "Could not open the teacher desk.");
     } finally {
       setBusy(false);
@@ -122,21 +131,21 @@ export function InstituteSignIn({ orgDefault = "" }: { orgDefault?: string }) {
     event.preventDefault();
     const form = new FormData(event.currentTarget as HTMLFormElement);
     const phone = String(form.get("phone") ?? "");
-    const code = String(form.get("code") ?? "").trim();
+    const password = String(form.get("password") ?? "");
+    const org = school?.orgCode ?? orgCode;
     setBusy(true);
     try {
-      const found = await resolveFamily({ data: { orgCode: school?.orgCode ?? orgCode, phone, code, role: familyRole } });
-      const result = found.hasAccount
-        ? await authClient.signIn.email({ email: found.email, password: code, callbackURL: "/app" })
-        : await authClient.signUp.email({ name: familyRole === "parent" ? "Parent" : "Student", email: found.email, password: code, callbackURL: "/app" });
+      const start = first ? await familyStart({ data: { orgCode: org, phone, code: String(form.get("code") ?? ""), role: familyRole, password } }) : null;
+      const email = start?.email ?? (await familyEmail({ data: { orgCode: org, phone, role: familyRole, password } })).email;
+      const result = await authClient.signIn.email({ email, password, callbackURL: "/app" });
       if (result.error) {
-        toast.error(result.error.message || "The invite could not open this account.");
+        toast.error(result.error.status === 401 ? "Mobile or password is wrong. मोबाइल या पासवर्ड ग़लत है।" : result.error.message || "Could not sign in.");
         return;
       }
-      await perform({ data: { type: "invite.accept", code } });
+      if (start) await perform({ data: { type: "invite.accept", code: start.code } });
       await enterCampus(familyRole);
     } catch (error) {
-      await signOut().catch(() => undefined);
+      await closeAgain();
       toast.error(error instanceof Error ? error.message : "Could not open the family desk.");
     } finally {
       setBusy(false);
@@ -157,8 +166,8 @@ export function InstituteSignIn({ orgDefault = "" }: { orgDefault?: string }) {
   const choices: { id: RoleName; title: string; hint: string; icon: LucideIcon; on: boolean }[] = [
     { id: "school", title: "School office", hint: "Email and password", icon: BriefcaseBusiness, on: true },
     { id: "teacher", title: "Teacher", hint: "Teacher ID and password", icon: NotebookPen, on: school.roles.teacher },
-    { id: "parent", title: "Parent", hint: "Mobile and invite code", icon: Users, on: school.roles.parent },
-    { id: "student", title: "Student", hint: "Mobile and invite code", icon: UserRound, on: school.roles.student },
+    { id: "parent", title: "Parent", hint: "Mobile and password, or a school code", icon: Users, on: school.roles.parent },
+    { id: "student", title: "Student", hint: "Mobile and password, or a school code", icon: UserRound, on: school.roles.student },
     { id: "driver", title: "Driver", hint: "Driver ID and password", icon: Bus, on: school.roles.driver },
   ];
 
@@ -193,6 +202,7 @@ export function InstituteSignIn({ orgDefault = "" }: { orgDefault?: string }) {
           <Field label="Email" name="email" type="email" required autoComplete="username" />
           <Password show={show} setShow={setShow} />
           <Btn type="submit" disabled={busy}>Sign in to the office</Btn>
+          <p className="text-sm text-muted">Forgot the password? Edu Bharat support can give this office a new one.</p>
         </form>
       ) : null}
       {role === "teacher" ? (
@@ -200,15 +210,21 @@ export function InstituteSignIn({ orgDefault = "" }: { orgDefault?: string }) {
           <Field label="Teacher ID" name="teacherId" required autoComplete="username" placeholder="T0142" />
           <Password show={show} setShow={setShow} />
           <Btn type="submit" disabled={busy}>Sign in as teacher</Btn>
-          <p className="text-sm text-muted">The office prints this ID and a temporary password. You will be asked to change it.</p>
+          <p className="text-sm text-muted">The office prints this ID and a temporary password. You will be asked to change it. Forgot the password? The office can give a new one.</p>
         </form>
       ) : null}
       {role === "parent" || role === "student" ? (
         <form className="mt-4 grid gap-3" onSubmit={(event) => void family(event, role)}>
-          <Field label="Registered mobile" name="phone" inputMode="tel" required autoComplete="tel" />
-          <Field label="Invite code" name="code" required autoComplete="one-time-code" />
-          <Btn type="submit" disabled={busy}>Open my desk</Btn>
-          <p className="text-sm text-muted">WhatsApp OTP is not connected. The one-time invite from the school is the login until a provider is switched on.</p>
+          <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl bg-sunk p-1">
+            {([[false, "I have a password", "पासवर्ड है"], [true, "First time, or forgot", "पहली बार या भूल गए"]] as const).map(([value, en, hindi]) => (
+              <button key={en} type="button" role="tab" aria-selected={first === value} onClick={() => setFirst(value)} className={`min-h-14 rounded-lg px-2 text-sm leading-tight font-semibold ${first === value ? "bg-surface text-ink shadow-lift" : "text-muted"}`}>{en}<span className="block font-normal">{hindi}</span></button>
+            ))}
+          </div>
+          <Field label="Registered mobile / मोबाइल" name="phone" inputMode="tel" required autoComplete="username" />
+          {first ? <Field label="Code from the school / स्कूल का कोड" name="code" required autoComplete="one-time-code" autoCapitalize="characters" /> : null}
+          <Password key={String(first)} show={show} setShow={setShow} label={first ? "Make your password / नया पासवर्ड बनाएँ" : "Password / पासवर्ड"} fresh={first} />
+          <Btn type="submit" disabled={busy}>{busy ? "Please wait…" : first ? "Save password and open" : "Open my desk"}</Btn>
+          <p className="text-sm text-muted">{first ? "The school office gives this code on paper or WhatsApp. It works once. After this you sign in with your own password." : "If you signed in before with only a code, that code is your password. Forgot it? Ask the office for a new code."}</p>
         </form>
       ) : null}
       {role === "driver" ? (
@@ -226,10 +242,10 @@ export function InstituteSignIn({ orgDefault = "" }: { orgDefault?: string }) {
   );
 }
 
-function Password({ show, setShow }: { show: boolean; setShow: (value: boolean) => void }) {
+function Password({ show, setShow, label = "Password", fresh = false }: { show: boolean; setShow: (value: boolean) => void; label?: string; fresh?: boolean }) {
   return (
     <div className="relative">
-      <Field label="Password" name="password" type={show ? "text" : "password"} required minLength={8} autoComplete="current-password" />
+      <Field label={label} name="password" type={show ? "text" : "password"} required minLength={8} maxLength={72} autoComplete={fresh ? "new-password" : "current-password"} />
       <button type="button" className="absolute right-1 bottom-0 min-h-11 px-3 text-sm font-semibold text-blue" onClick={() => setShow(!show)}>{show ? "Hide" : "Show"}</button>
     </div>
   );

@@ -11,6 +11,7 @@ import {
   scoreQuiz,
   seesClassRow,
   seesOfficeData,
+  teacherSeesClass,
   visibleLearnersForRole,
   submitsAsSelf,
   writesAllowed,
@@ -116,6 +117,20 @@ async function audit(sql: Sql, userId: string, schoolId: string | null, action: 
     insert into audit_logs (id, user_id, school_id, action, detail)
     values (${crypto.randomUUID()}, ${userId}, ${schoolId}, ${action}, ${detail.slice(0, 240)})
   `;
+}
+
+/** A teacher works only in the classes the office gave them, whichever id the request names. */
+async function teacherClassGuard(sql: Sql, userId: string, schoolId: string, action: Action) {
+  const staff = (await sql<{ assigned_classes: string }>`select assigned_classes from staff where school_id = ${schoolId} and user_id = ${userId} and left_on is null`)[0];
+  const assigned = staff?.assigned_classes ?? "*";
+  if (assigned.trim() === "*") return;
+  const labels: string[] = [];
+  if ("classLabel" in action && action.classLabel) labels.push(action.classLabel);
+  const find = async (rows: Promise<{ class_label: string }[]>) => { const row = (await rows)[0]; if (row) labels.push(String(row.class_label)); };
+  if ("learnerId" in action && action.learnerId) await find(sql`select class_label from learners where id = ${action.learnerId} and school_id = ${schoolId}`);
+  if ("assessmentId" in action) await find(sql`select class_label from assessments where id = ${action.assessmentId} and school_id = ${schoolId}`);
+  if ("submissionId" in action) await find(sql`select h.class_label from homework_submissions s join homework h on h.id = s.homework_id where s.id = ${action.submissionId} and h.school_id = ${schoolId}`);
+  if (labels.some((label) => !teacherSeesClass(assigned, label))) throw new Error("This class is not one of yours. Ask the office to add it.");
 }
 
 async function campusRole(sql: Sql, userId: string, schoolId: string) {
@@ -362,7 +377,12 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
   if (!roles.includes(activeRole)) activeRole = roles[0] ?? "school";
 
   const learnerRows = await rowsFor(sql, schoolIds, "learners", "order by class_label, roll_no");
-  const learners = visibleLearnersForRole(learnerRows.map(mapLearner), access, userId, activeRole);
+  let learners = visibleLearnersForRole(learnerRows.map(mapLearner), access, userId, activeRole);
+  if (activeRole === "teacher") {
+    // A teacher receives only the classes the office gave them.
+    const mine = await sql<{ school_id: string; assigned_classes: string }>`select school_id, assigned_classes from staff where user_id = ${userId} and left_on is null`;
+    learners = learners.filter((learner) => teacherSeesClass(mine.find((row) => row.school_id === learner.schoolId)?.assigned_classes ?? "*", learner.classLabel));
+  }
   const learnerIds = new Set(learners.map((learner) => learner.id));
   const needsLessons = activeRole === "student" || activeRole === "parent";
 
@@ -395,7 +415,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
     materialRows,
     messageRows,
   ] = await Promise.all([
-    rowsFor(sql, schoolIds, "staff"),
+    rowsFor(sql, schoolIds, "staff", "and left_on is null order by name"),
     rowsFor(sql, schoolIds, "attendance_marks", "and day >= current_date - interval '7 days'"),
     rowsFor(sql, schoolIds, "homework", "order by due_on desc limit 80"),
     rowsFor(
@@ -600,6 +620,9 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         periodNo: asNum(row.period_no),
         subject: String(row.subject),
         teacherName: String(row.teacher_name),
+        weekday: row.weekday == null ? 0 : asNum(row.weekday),
+        startsAt: String(row.starts_at ?? ""),
+        endsAt: String(row.ends_at ?? ""),
       }),
     ),
     books: bookRows.map(
@@ -818,7 +841,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
   const materialsVisible = mapSimple.materials.filter((row) => classVisible(row.schoolId, row.classLabel));
   const messagesVisible = mapSimple.messages.filter((row) => {
     const tier = tierOf(row.schoolId);
-    if (tier === "desk" || tier === "teacher") return true;
+    if (tier === "desk") return true;
     return row.learnerId != null && learnerIds.has(row.learnerId);
   });
   const certificatesVisible = mapSimple.certificates.filter((row) => tierOf(row.schoolId) !== "teacher");
@@ -831,7 +854,8 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
   if (!activeLearnerId) activeLearnerId = learners[0]?.id ?? null;
 
   const passwordFlag = await sql<{ must: boolean }>`
-    select must_change_password as must from staff where user_id = ${userId} and must_change_password = true limit 1
+    select true as must from staff where user_id = ${userId} and must_change_password = true
+    union all select true from profiles where user_id = ${userId} and must_change_password = true limit 1
   `;
   const profile: Profile = {
     displayName: String(profileRow.display_name),
@@ -1130,6 +1154,8 @@ async function runAction(
         : "This campus trial has ended. New records are paused until the plan is renewed.",
     );
   }
+
+  if (role === "teacher") await teacherClassGuard(sql, userId, schoolId, action);
 
   const desk = ["owner", "school"];
   const teach = ["owner", "school", "teacher"];
@@ -1624,7 +1650,8 @@ async function runAction(
       return { ok: true };
     }
     case "leave.request": {
-      assertCan(role, teach);
+      // A teacher asks for their own leave from My work. Only the office writes one for somebody else.
+      assertCan(role, desk);
       await sql`
         insert into leave_requests (id, school_id, owner_user_id, staff_id, from_day, to_day, reason, status)
         values (
@@ -1766,7 +1793,8 @@ async function runAction(
       if (asNum(recent[0]?.n) >= INVITE_HOUR_CAP) {
         throw new Error("Too many invite codes. Try again in an hour.");
       }
-      const code = `${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/-/g, "").slice(0, 20).toUpperCase();
+      // Ten letters and digits a person can read out, without 0, 1, I, L and O.
+      const code = Array.from(crypto.getRandomValues(new Uint8Array(10)), (byte) => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[byte % 31]).join("");
       let learnerId: string | null = null;
       if (action.learnerId && (action.role === "parent" || action.role === "student")) {
         const learner = await learnerRow(sql, action.learnerId, schoolId);

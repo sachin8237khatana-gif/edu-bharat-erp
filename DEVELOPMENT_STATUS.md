@@ -45,6 +45,19 @@ Web platform for students, parents, teachers, school offices and the platform te
 - The class-wise book list holds names only. NCERT's notice does not let another website or app host its textbooks, and asks for written permission to link, so no NCERT PDF is in this app and the link button is off until the platform owner turns it on.
 - Photos in `public/photos` are from Unsplash under its free licence: T921iC2fkJk, CoVhe91yY0E, Rd01U0tPmQI, asviIGR3CPE. They show no child.
 
+## Office desks and logins
+
+- A family's first login needs the school's code, the registered mobile and a password they choose. After that the mobile and password are enough on any phone. A new code sets a new password and signs old phones out. Before this, a used code locked a family out for good. Someone who signed in with only a code has that code as their password.
+- People, Login codes: slips for a whole class (30 days) or one child (7 days). Two students on one mobile get separate logins with different passwords.
+- A school can reset only logins made for that school. The platform owner can reset a school office. A signed-in phone may keep an old session for up to 5 minutes after a reset.
+- Staff and salary: classes, mobile, joining date and pay for each person, daily attendance, leave, a monthly slip with an editable cut, and closing the login of someone who left. Marking pay writes one Salary line in the cash book. No money is sent and PF, ESI and TDS are not worked out.
+- A teacher receives only the classes the office picked, in the workspace and on every write.
+- Messages between a family and the school, timetable by day with a check that one teacher is not in two classes, and marks for a whole class on one screen.
+- Fees: a part payment gets its own receipt and the rest stays due. A concession lowers the fee and is kept with its reason.
+- Operations: library loans by student, spending, stock moves, hostel beds, visitors, transport.
+- Reports: month register, money between two dates, class strength; each prints and downloads as CSV.
+- Backup holds 38 registers, fetched in parts. Restore brings back students, attendance and fees; it matches a child by class, section, roll number and name.
+
 ## Textbooks and the daily bill
 
 - A book PDF (up to 100 MB) goes from the browser straight to a private Vercel Blob store. Postgres keeps its path, size, and page count. Set `BLOB_READ_WRITE_TOKEN` on the host, from a Blob store created as Private. Without it, PDF upload stops with a message and page photos still work.

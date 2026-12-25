@@ -14,6 +14,7 @@ import {
   extractJson,
   isDocCategory,
   maskSensitive,
+  learnerBook,
   readBackup,
   type DocCategory,
   type StudentDraft,
@@ -409,6 +410,11 @@ export const markBulk = createServerFn({ method: "POST" })
     const role = await roleOf(sql, context.userId, data.schoolId);
     if (role !== "owner" && role !== "school" && role !== "teacher") throw new Error("Only staff can mark attendance.");
     const school = await schoolRow(sql, data.schoolId);
+    if (role === "teacher") {
+      const { sees } = await (await import("./access.server")).staffOf(context.userId, data.schoolId);
+      const labels = await sql.query<{ class_label: string }>("select distinct class_label from learners where school_id = $1 and id in (select jsonb_array_elements_text($2::jsonb))", [data.schoolId, JSON.stringify(data.learnerIds)]);
+      if (labels.some((row) => !sees(row.class_label))) throw new Error("This class is not one of yours. Ask the office to add it.");
+    }
     for (const learnerId of data.learnerIds) {
       await learnerInSchool(sql, learnerId, data.schoolId);
       await sql`
@@ -570,43 +576,6 @@ export const reviewDocument = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
-export const exportBackup = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator((input: unknown) => ({ schoolId: String((input as { schoolId?: string }).schoolId ?? "").slice(0, 80) }))
-  .handler(async ({ context, data }) => {
-    const sql = await getSql();
-    assertDesk(await roleOf(sql, context.userId, data.schoolId));
-    const school = await schoolRow(sql, data.schoolId);
-    const learners = await sql<Row>`select * from learners where school_id = ${data.schoolId}`;
-    const attendance = await sql<Row>`select learner_id, day, status from attendance_marks where school_id = ${data.schoolId}`;
-    const invoices = await sql<Row>`select learner_id, title, amount_paise, status from fee_invoices where school_id = ${data.schoolId}`;
-    const byId = new Map(learners.map((row) => [String(row.id), String(row.roll_no)]));
-    return {
-      version: 1 as const,
-      schoolName: String(school.name),
-      learners: learners.map((row) => ({
-        name: String(row.name),
-        classLabel: String(row.class_label),
-        section: String(row.section),
-        rollNo: String(row.roll_no),
-        fatherName: String(row.guardian_name),
-        motherName: String(row.mother_name ?? ""),
-        dob: String(row.dob ?? ""),
-        gender: String(row.gender ?? ""),
-        address: String(row.address ?? ""),
-        phone: String(row.guardian_phone),
-        previousSchool: String(row.previous_school ?? ""),
-      })),
-      attendance: attendance.map((row) => ({ rollNo: byId.get(String(row.learner_id)) ?? "", day: String(row.day).slice(0, 10), status: String(row.status) })),
-      invoices: invoices.map((row) => ({
-        rollNo: byId.get(String(row.learner_id)) ?? "",
-        title: String(row.title),
-        amountRupees: asNum(row.amount_paise) / 100,
-        status: String(row.status),
-      })),
-    };
-  });
-
 export const restoreBackup = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
@@ -621,31 +590,31 @@ export const restoreBackup = createServerFn({ method: "POST" })
     assertDesk(await roleOf(sql, context.userId, data.schoolId));
     const school = await schoolRow(sql, data.schoolId);
     let saved = 0;
-    const byRoll = new Map<string, string>();
-    const existing = await sql<Row>`select id, roll_no from learners where school_id = ${data.schoolId}`;
-    for (const row of existing) byRoll.set(String(row.roll_no).toLowerCase(), String(row.id));
+    const existing = await sql<Row>`select id, name, class_label, section, roll_no from learners where school_id = ${data.schoolId}`;
+    const book = learnerBook(existing.map((row) => ({ id: String(row.id), name: String(row.name), classLabel: String(row.class_label), section: String(row.section ?? ""), rollNo: String(row.roll_no ?? "") })));
     for (const draft of data.file.learners.slice(0, 300)) {
       const row = draftOf(draft);
-      if (!row.name) continue;
-      const id = await insertLearner(sql, school, row);
-      if (row.rollNo) byRoll.set(row.rollNo.toLowerCase(), id);
+      // A child who is already here is not added a second time.
+      if (!row.name || book.has(row)) continue;
+      book.add({ ...row, id: await insertLearner(sql, school, row) });
       saved += 1;
     }
-    let attendance = 0;
-    for (const mark of data.file.attendance.slice(0, 2000)) {
-      const learnerId = byRoll.get(String(mark.rollNo ?? "").toLowerCase());
+    const marks: { learner: string; day: string; status: string }[] = [];
+    for (const mark of data.file.attendance.slice(0, 5000)) {
+      const learnerId = book.find(mark);
       const status = mark.status === "absent" || mark.status === "late" ? mark.status : mark.status === "present" ? "present" : "";
       if (!learnerId || !status || !/^\d{4}-\d{2}-\d{2}$/.test(String(mark.day ?? "").slice(0, 10))) continue;
-      await sql`
-        insert into attendance_marks (id, school_id, owner_user_id, learner_id, day, status)
-        values (${crypto.randomUUID()}, ${data.schoolId}, ${String(school.owner_user_id)}, ${learnerId}, ${String(mark.day).slice(0, 10)}, ${status})
-        on conflict (learner_id, day) do update set status = ${status}
-      `;
-      attendance += 1;
+      marks.push({ learner: learnerId, day: String(mark.day).slice(0, 10), status });
     }
+    const attendance = marks.length ? (await sql.query(
+      `insert into attendance_marks (id, school_id, owner_user_id, learner_id, day, status)
+       select distinct on (x.learner, x.day) gen_random_uuid()::text, $1, $2, x.learner, x.day::date, x.status from jsonb_to_recordset($3::jsonb) as x(learner text, day text, status text)
+       on conflict (learner_id, day) do update set status = excluded.status returning id`,
+      [data.schoolId, String(school.owner_user_id), JSON.stringify(marks)],
+    )).length : 0;
     let invoices = 0;
     for (const bill of data.file.invoices.slice(0, 500)) {
-      const learnerId = byRoll.get(String(bill.rollNo ?? "").toLowerCase());
+      const learnerId = book.find(bill);
       const title = String(bill.title ?? "").trim().slice(0, 80);
       const rupees = Number(bill.amountRupees);
       if (!learnerId || !title || !Number.isFinite(rupees) || rupees <= 0) continue;

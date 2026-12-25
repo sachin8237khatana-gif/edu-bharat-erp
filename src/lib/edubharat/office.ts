@@ -338,9 +338,36 @@ export type BackupFile = {
   version: 1;
   schoolName: string;
   learners: StudentDraft[];
-  attendance: { rollNo: string; day: string; status: string }[];
-  invoices: { rollNo: string; title: string; amountRupees: number; status: string }[];
+  attendance: (Who & { day: string; status: string })[];
+  invoices: (Who & { title: string; amountRupees: number; status: string })[];
 };
+
+/** Older backups name a child by roll number only. Newer ones add the class and section, because roll 1 exists in every class. */
+type Who = { rollNo: string; classLabel?: string; section?: string; name?: string };
+type Known = { id: string; name: string; classLabel: string; section: string; rollNo: string };
+
+/** Finds a child of a backup in the register. A roll number that fits two children finds nobody, so nothing lands on the wrong child. */
+export function learnerBook(rows: Known[]) {
+  const low = (value: unknown) => String(value ?? "").trim().toLowerCase();
+  const key = (row: Who) => [row.classLabel, row.section, row.rollNo].map(low).join("|");
+  const full = new Map<string, Known[]>();
+  const rolls = new Map<string, Set<string>>();
+  const add = (row: Known) => {
+    full.set(key(row), [...(full.get(key(row)) ?? []), row]);
+    rolls.set(low(row.rollNo), (rolls.get(low(row.rollNo)) ?? new Set()).add(row.id));
+  };
+  rows.forEach(add);
+  const named = (who: Who) => (full.get(key(who)) ?? []).filter((row) => !who.name || low(row.name) === low(who.name));
+  return {
+    add,
+    has: (row: Who) => named(row).length > 0,
+    find(who: Who): string | undefined {
+      if (who.classLabel) { const found = named(who); return found.length === 1 ? found[0]!.id : undefined; }
+      const ids = rolls.get(low(who.rollNo));
+      return ids?.size === 1 ? [...ids][0] : undefined;
+    },
+  };
+}
 
 export function backupFromRows(file: BackupFile): string {
   return JSON.stringify(file);

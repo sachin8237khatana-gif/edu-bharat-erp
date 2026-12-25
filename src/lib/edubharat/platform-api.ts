@@ -133,22 +133,6 @@ export const resolveTeacher = createServerFn({ method: "POST" })
     return run(data.orgCode, data.teacherId);
   });
 
-export const resolveFamily = createServerFn({ method: "POST" })
-  .validator((input: unknown) => {
-    const body = input as { orgCode?: string; phone?: string; code?: string; role?: string };
-    const role = body.role === "student" ? "student" : "parent";
-    return {
-      orgCode: String(body.orgCode ?? ""),
-      phone: String(body.phone ?? "").replace(/\D/g, "").slice(-10),
-      code: clean(body.code, 40),
-      role,
-    } as const;
-  })
-  .handler(async ({ data }) => {
-    const { resolveFamily: run } = await import("./platform-api.server");
-    return run(data);
-  });
-
 export const markPasswordChanged = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {

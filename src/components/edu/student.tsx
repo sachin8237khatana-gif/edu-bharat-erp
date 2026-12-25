@@ -14,10 +14,12 @@ import { PaperVault } from "./tools";
 import { ExamsDesk, LiveDesk, PhotosDesk } from "./class-desk";
 import { PlayDesk } from "./kids";
 import { Tiles } from "./principal";
+import { onDay, WeekDesk, weekdayOf } from "./timetable";
 import { useCover } from "./use-cover";
 import { isSmall } from "@/lib/edubharat/power";
 
 export function StudentDesk({ section }: { section: string }) {
+  if (section === "timetable") return <WeekDesk />;
   if (section === "learn") return <Learn />;
   if (section === "ai") return <AiTeacher />;
   if (section === "progress") return <Progress />;
@@ -69,7 +71,7 @@ function Home() {
   const photo = useCover(school?.id);
   const hi = ws.profile.language === "hi";
   if (!learner || !school) return <Empty>This login is not linked to a student yet. Ask the school for an invite that names you.</Empty>;
-  const slots = ws.slots.filter((slot) => slot.schoolId === school.id && slot.classLabel === learner.classLabel);
+  const slots = onDay(ws.slots.filter((slot) => slot.schoolId === school.id && slot.classLabel === learner.classLabel), weekdayOf(ws.today));
   const homework = ws.homework.filter((item) => item.schoolId === school.id && item.classLabel === learner.classLabel);
   const event = ws.events.find((item) => item.schoolId === school.id && item.day >= ws.today);
   const tasks = ws.planner.filter((task) => task.learnerId === learner.id);
@@ -108,7 +110,7 @@ function Home() {
         { id: "photos", label: hi ? "स्कूल की तस्वीरें" : "School photos", icon: Images, tone: "red" as const, feature: "photos" },
       ].filter((item) => !(ws.offFeatures ?? []).includes(item.feature))} />
 
-      <SectionTitle title={hi ? "आज की घंटियाँ" : "Today's periods"} />
+      <SectionTitle title={hi ? "आज की घंटियाँ" : "Today's periods"}><button type="button" className="min-h-11 font-semibold text-blue" onClick={() => setSection("timetable")}>{hi ? "पूरा हफ़्ता" : "Whole week"}</button></SectionTitle>
       {slots.length ? (
         <ol className="no-bar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
           {slots.map((slot) => (
@@ -117,11 +119,12 @@ function Home() {
               <div className="p-3">
                 <p className="leading-tight font-semibold">{slot.subject}</p>
                 <p className="mt-0.5 truncate text-sm text-muted">{slot.teacherName}</p>
+                {slot.startsAt ? <p className="text-sm tabular-nums">{slot.startsAt}{slot.endsAt ? ` – ${slot.endsAt}` : ""}</p> : null}
               </div>
             </li>
           ))}
         </ol>
-      ) : <Empty>{hi ? "स्कूल ने अभी समय-सारणी नहीं जोड़ी।" : "The school has not added a timetable yet."}</Empty>}
+      ) : <Empty>{hi ? "आज कोई घंटी नहीं है।" : "No period today."}</Empty>}
 
       <SectionTitle title={hi ? "गृहकार्य" : "Homework"} />
       {homework.length ? (

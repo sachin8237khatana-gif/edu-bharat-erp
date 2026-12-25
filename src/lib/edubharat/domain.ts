@@ -247,7 +247,7 @@ export function mayBootstrapAdmin(
   return bootstrapFlag === "allow-first-admin";
 }
 
-export const INVITE_HOUR_CAP = 10;
+export const INVITE_HOUR_CAP = 60;
 export const INVITE_FAIL_CAP = 8;
 
 function str(value: unknown, max: number, field: string): string {

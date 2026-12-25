@@ -1,14 +1,14 @@
 import { Bell, ChevronRight, LayoutGrid, LogOut, Moon, Sun } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { PushToggle } from "./push-toggle";
-import { authClient, authEnabled, signOut } from "@/lib/auth/client";
+import { authEnabled, signOut } from "@/lib/auth/client";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
-import { markPasswordChanged } from "@/lib/edubharat/platform-api";
 import { formatOrgCode } from "@/lib/edubharat/org-code";
 import { t } from "@/lib/edubharat/i18n";
 import { isSmall } from "@/lib/edubharat/power";
 import type { Role } from "@/lib/edubharat/types";
-import { Empty, Mark } from "./bits";
+import { Empty, Fold, Mark } from "./bits";
+import { PasswordForm } from "./password";
 import { useCampus } from "./provider";
 import { Sheet } from "./sheet";
 import { groupsFor, roleName, type Group, type Item } from "./nav";
@@ -210,6 +210,7 @@ function Account() {
             </button>
           ) : null}
         </div>
+        {authEnabled && !hasGateSessionMarker() ? <Fold title={lang === "hi" ? "पासवर्ड बदलें" : "Change password"}><PasswordForm /></Fold> : null}
       </Sheet>
     </>
   );
@@ -218,8 +219,6 @@ function Account() {
 function Desk({ section }: { section: string }) {
   const { ws, save } = useCampus();
   const [code, setCode] = useState("");
-  const [nextPassword, setNextPassword] = useState("");
-  const [currentPassword, setCurrentPassword] = useState("");
   const role = ws.profile.activeRole;
   if (!ws.schools.length && role !== "platform") {
     return (
@@ -237,27 +236,10 @@ function Desk({ section }: { section: string }) {
   return (
     <div>
       {ws.profile.mustChangePassword ? (
-        <form
-          className="mb-4 rounded-card bg-yellow-tint p-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void authClient.$fetch("/change-password", {
-              method: "POST",
-              body: { currentPassword, newPassword: nextPassword, revokeOtherSessions: true },
-            }).then(async (result) => {
-              if (result.error) throw new Error(result.error.message || "Could not change the password");
-              await markPasswordChanged();
-              window.location.assign("/app");
-            }).catch((error: unknown) => {
-              window.alert(error instanceof Error ? error.message : "Could not change the password");
-            });
-          }}
-        >
-          <h2 className="text-lg">Set your own password</h2>
-          <input type="password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} placeholder="Temporary password" className="mt-3 min-h-11 w-full rounded-xl border border-line px-3" />
-          <input type="password" value={nextPassword} onChange={(event) => setNextPassword(event.target.value)} placeholder="New password, at least 8 characters" className="mt-2 min-h-11 w-full rounded-xl border border-line px-3" />
-          <button type="submit" className="mt-3 min-h-11 rounded-xl bg-green px-4 font-semibold text-green-ink">Save password</button>
-        </form>
+        <section className="mb-4 rounded-card bg-yellow-tint p-4">
+          <h2 className="mb-2 text-lg">{ws.profile.language === "hi" ? "अपना पासवर्ड बनाएँ" : "Set your own password"}</h2>
+          <PasswordForm temporary />
+        </section>
       ) : null}
       {role === "student" ? <StudentDesk section={section} /> : null}
       {role === "parent" ? <ParentDesk section={section} /> : null}

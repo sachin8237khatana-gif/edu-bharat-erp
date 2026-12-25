@@ -223,7 +223,7 @@
 }
 
 @media print {
-  body > * header.sticky, nav, aside, .no-print {
+  body > * header.sticky, nav, aside, .no-print, [role="tablist"], [data-sonner-toaster], [role="dialog"]::after {
     display: none !important;
   }
   .print-only {
@@ -242,10 +242,47 @@
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
+  /* A slip open in a panel prints alone, without the page behind it. */
+  body:has([role="dialog"] article) > *:not(:has([role="dialog"])):not([role="dialog"]) {
+    display: none !important;
+  }
+  [role="dialog"] {
+    position: static !important;
+    max-height: none !important;
+    transform: none !important;
+  }
+  [role="dialog"] a, [role="dialog"] button {
+    display: none !important;
+  }
+  /* A month's register needs the long side of the sheet. */
+  body:has(.register) {
+    page: wide;
+  }
+  .min-h-dvh {
+    min-height: 0 !important;
+  }
+  .register {
+    overflow: visible !important;
+    font-size: 9px;
+    box-shadow: none !important;
+  }
+  .register table {
+    font-size: 9px !important;
+  }
+  .register th, .register td {
+    position: static !important;
+    padding: 2px !important;
+    min-width: 0 !important;
+  }
   /* Two ID cards across an A4 sheet. */
   .print-cards {
     display: grid !important;
     grid-template-columns: 1fr 1fr !important;
     gap: 6mm;
   }
+}
+
+@page wide {
+  size: A4 landscape;
+  margin: 8mm;
 }

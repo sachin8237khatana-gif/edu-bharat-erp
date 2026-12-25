@@ -13,6 +13,7 @@ import {
   IMPORT_ALIASES,
   maskSensitive,
   parseCsv,
+  learnerBook,
   readBackup,
   shouldFallback,
   toCsv,
@@ -84,4 +85,17 @@ test("keys encrypt and QR codes do not trust a edited id", () => {
   assert.equal(body.url, "https://api.x.ai/v1/chat/completions");
   assert.equal(body.body.model, "grok-4.5");
   assert.equal(JSON.stringify(body.body).includes("sk-"), false);
+});
+
+test("a backup never puts one child's record on another child with the same roll number", () => {
+  const book = learnerBook([
+    { id: "a", name: "Aarav", classLabel: "9", section: "A", rollNo: "1" },
+    { id: "b", name: "Diya", classLabel: "10", section: "A", rollNo: "1" },
+    { id: "c", name: "Eshan", classLabel: "10", section: "A", rollNo: "2" },
+  ]);
+  assert.equal(book.find({ rollNo: "1" }), undefined);
+  assert.equal(book.find({ rollNo: "2" }), "c");
+  assert.equal(book.find({ rollNo: "1", classLabel: "10", section: "a", name: "diya" }), "b");
+  assert.equal(book.find({ rollNo: "1", classLabel: "10", section: "A", name: "Someone else" }), undefined);
+  assert.equal(book.has({ rollNo: "1", classLabel: "9", section: "A", name: "Aarav" }), true);
 });

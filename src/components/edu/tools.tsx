@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Badge, Btn, Card, Field, Fold, PageTitle, Pick, Tabs, toneOf } from "./bits";
+import { BackupCard } from "./backup";
 import { useCampus } from "./provider";
 import {
   DOC_CATEGORIES,
@@ -33,14 +34,12 @@ import {
   aiDesk,
   cardCode,
   confirmScan,
-  exportBackup,
   importStudents,
   importDeskData,
   listDocuments,
   markBulk,
   markQr,
   openDocument,
-  restoreBackup,
   reviewDocument,
   saveAiPrompt,
   saveUpi,
@@ -280,21 +279,7 @@ export function DataDesk() {
           <Btn kind="line" onClick={() => window.print()}>Print this page</Btn>
         </div>
       </Card>
-      <Card className="mt-3">
-        <h2 className="text-lg">Backup and restore</h2>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <Btn kind="line" onClick={() => void exportBackup({ data: { schoolId: school.id } }).then((file) => download("edu-bharat-backup.json", new Blob([JSON.stringify(file)], { type: "application/json" }))).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Backup failed"))}>Download backup</Btn>
-        </div>
-        <input className="mt-3 block text-sm" type="file" accept="application/json" onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (!file) return;
-          void file.text().then((json) => restoreBackup({ data: { schoolId: school.id, json, consent: true } })).then(async (result) => {
-            toast(`Restored ${result.saved} students, ${result.attendance} attendance rows, ${result.invoices} fee rows`);
-            await qc.invalidateQueries({ queryKey: ["ws"] });
-          }).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Restore failed"));
-        }} />
-        <p className="mt-2 text-xs text-muted">Restore adds students. It does not delete the ones already here. Tick is implied by choosing the file: only restore a backup from this school.</p>
-      </Card>
+      <BackupCard />
     </div>
   );
 }

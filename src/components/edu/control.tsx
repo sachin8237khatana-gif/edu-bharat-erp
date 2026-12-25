@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { broadcast, controlHome, listModels, removeProvider, saveLimits, saveProvider, saveSchoolControl, saveServiceKey, schoolControls, testProvider, testService } from "@/lib/edubharat/power-api";
 import { FEATURE_NAMES, FEATURES } from "@/lib/edubharat/power";
+import { resetOffice } from "@/lib/edubharat/erp-api";
 import { formatOrgCode } from "@/lib/edubharat/org-code";
 import { Area, Badge, Btn, Card, Check, Empty, Field, Fold, PageTitle, Pick, SectionTitle, toneOf, Waiting } from "./bits";
 import { useCampus } from "./provider";
@@ -187,6 +188,7 @@ function SchoolCard({ row, plans, onSaved }: { row: SchoolRow; plans: { id: stri
   const [trialEnds, setTrialEnds] = useState(row.trialEnds);
   const [off, setOff] = useState<string[]>(row.off);
   const { busy, run } = useBusy();
+  const [login, setLogin] = useState<{ email: string; password: string } | null>(null);
   return (
     <Fold title={row.name} hint={`${row.city}, ${row.board.toUpperCase()}, ${row.students} students${row.lastDay ? `, last attendance ${row.lastDay}` : ", no attendance yet"}`}>
       <p className="flex flex-wrap gap-1.5"><Badge tone={toneOf(row.status)}>{row.status}</Badge><Badge>{formatOrgCode(row.orgCode) || "No ID"}</Badge><Badge>{row.staff} staff</Badge><Badge>{row.aiCalls} AI answers in 30 days</Badge></p>
@@ -203,6 +205,8 @@ function SchoolCard({ row, plans, onSaved }: { row: SchoolRow; plans: { id: stri
         {FEATURES.map((feature) => <Check key={feature} label={FEATURE_NAMES[feature][0]} on={!off.includes(feature)} onChange={(on) => setOff(on ? off.filter((item) => item !== feature) : [...off, feature])} />)}
       </div>
       <Btn className="mt-2" disabled={busy} onClick={() => void run(async () => { await saveSchoolControl({ data: { schoolId: row.id, board, status, planId, cap: Number(cap) || 200, trialEnds: status === "trial" ? trialEnds : "", off } }); toast.success(`${row.name} is updated.`); await onSaved(); })}>Save this school</Btn>
+      <Btn className="mt-2 ml-2" kind="line" disabled={busy} onClick={() => { if (window.confirm(`Give the office of ${row.name} a new password? The old one stops at once.`)) void run(async () => setLogin(await resetOffice({ data: { schoolId: row.id } }))); }}>Office forgot its password</Btn>
+      {login ? <div className="mt-3 rounded-xl bg-mint p-3"><p>Email <strong className="select-all">{login.email}</strong></p><p>New password <strong className="text-lg select-all">{login.password}</strong></p><p className="text-sm">Shown only now. The office sets its own password after signing in.</p></div> : null}
     </Fold>
   );
 }

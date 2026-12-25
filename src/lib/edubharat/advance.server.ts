@@ -153,7 +153,7 @@ export async function dutyBoard(userId: string, schoolId: string, classLabel: st
   const sql = await getSql();
   const slots = await sql<Row>`
     select period_no, subject, teacher_name from timetable_slots
-    where school_id = ${schoolId} and class_label = ${label}
+    where school_id = ${schoolId} and class_label = ${label} and (weekday is null or weekday = extract(isodow from current_date)::int)
     order by period_no
   `;
   const swaps = await sql<Row>`

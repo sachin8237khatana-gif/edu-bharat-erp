@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/lib/auth/provider";
+import { HoldPlace } from "@/components/edu/hold-place";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import appCss from "../styles.css?url";
 
@@ -40,6 +41,7 @@ function Root() {
       </head>
       <body>
         <PreviewHostBridge />
+        <HoldPlace />
         <QueryClientProvider client={client}>
           <AuthProvider>
             <Outlet />

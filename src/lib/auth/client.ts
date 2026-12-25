@@ -230,6 +230,11 @@ export async function signOut(redirectTo = "/"): Promise<void> {
     },
     clearToken: () => setBearerToken(null),
     redirect: () => {
+      try {
+        localStorage.removeItem("eb-hold");
+      } catch {
+        // ignore
+      }
       window.location.href = redirectTo;
     },
   });

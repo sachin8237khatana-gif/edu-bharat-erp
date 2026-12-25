@@ -191,13 +191,21 @@ function CampusProvider({ children }: { children: ReactNode }) {
   }
 
   function setSection(section: string, extra?: { node?: string; module?: string }) {
-    void navigate({
-      search: {
-        section,
-        node: extra?.node,
-        module: extra?.module,
-      },
-    });
+    const search = {
+      section,
+      node: extra?.node,
+      module: extra?.module,
+    };
+    try {
+      const params = new URLSearchParams();
+      params.set("section", section);
+      if (extra?.node) params.set("node", extra.node);
+      if (extra?.module) params.set("module", extra.module);
+      localStorage.setItem("eb-hold", JSON.stringify({ path: `/app?${params}`, at: Date.now() }));
+    } catch {
+      // Storage can be blocked. The URL still updates.
+    }
+    void navigate({ search, replace: true });
   }
 
   const school = ws?.schools.find((item) => item.id === ws.profile.activeSchoolId) ?? ws?.schools[0] ?? null;

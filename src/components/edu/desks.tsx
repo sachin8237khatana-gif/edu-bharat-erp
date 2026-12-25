@@ -6,6 +6,7 @@ import { Area, Btn, Card, Field, Monogram, PageTitle, rupees } from "./bits";
 import { LearnerSwitch, SampleBanner } from "./student";
 import { useCampus } from "./provider";
 import { AiSettings, AttendanceExtra, DataDesk, FeeTools, PaperVault, PhoneAlerts, PrintCenter, RegisterScan, SchoolPapers } from "./tools";
+import { CampusAsk, DistrictPulse, GovernmentDesk } from "./intelligence";
 import { formatOrgCode } from "@/lib/edubharat/org-code";
 
 export function ParentDesk({ section }: { section: string }) {
@@ -105,6 +106,7 @@ export function ParentDesk({ section }: { section: string }) {
     if (!child) return <p className="text-sm">No linked child yet. The school invite has to name this child before papers open.</p>;
     return <PaperVault learnerId={child.id} />;
   }
+  if (section === "ask") return <CampusAsk />;
   return (
     <div>
       <PageTitle eyebrow={school.name} title={child ? child.name : "Family"} />
@@ -140,6 +142,7 @@ export function TeacherDesk({ section }: { section: string }) {
   const [feedback, setFeedback] = useState("");
   const [material, setMaterial] = useState("");
   if (!school) return null;
+  if (section === "ask") return <CampusAsk />;
   const learners = ws.learners.filter((learner) => learner.schoolId === school.id && learner.classLabel === classLabel);
   const todayRows = ws.attendance.filter((row) => row.day === ws.today);
   if (section === "class") {
@@ -306,6 +309,8 @@ export function SchoolDesk({ section }: { section: string }) {
   const present = ws.attendance.filter((row) => row.day === ws.today && row.status === "present" && learners.some((learner) => learner.id === row.learnerId)).length;
   if (section === "people") return <People />;
   if (section === "admit") return <Admissions />;
+  if (section === "ask") return <CampusAsk />;
+  if (section === "gov") return <GovernmentDesk />;
   if (section === "academics") return <TeacherDesk section="class" />;
   if (section === "fees") return <Fees collected={collected} pending={pending} />;
   if (section === "ops") return <Ops />;
@@ -748,6 +753,7 @@ export function PlatformDesk({ section }: { section: string }) {
     );
   }
   if (section === "ai") return <AiSettings />;
+  if (section === "district") return <DistrictPulse />;
   if (section === "safety") {
     return (
       <div>

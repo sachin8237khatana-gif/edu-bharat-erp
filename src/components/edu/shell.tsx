@@ -68,6 +68,7 @@ function itemsFor(role: Role, lang: "en" | "hi"): Item[] {
       { id: "messages", label: t(lang, "messages"), icon: "messages" },
       { id: "notices", label: t(lang, "notices"), icon: "notices" },
       { id: "papers", label: t(lang, "papers"), icon: "papers" },
+      { id: "ask", label: "Ask", icon: "ai" },
       { id: "profile", label: t(lang, "profile"), icon: "profile" },
     ];
   }
@@ -77,6 +78,7 @@ function itemsFor(role: Role, lang: "en" | "hi"): Item[] {
       { id: "class", label: t(lang, "class"), icon: "class" },
       { id: "homework", label: t(lang, "homework"), icon: "learn" },
       { id: "marks", label: t(lang, "marks"), icon: "marks" },
+      { id: "ask", label: "Ask", icon: "ai" },
     ];
   }
   if (role === "driver") {
@@ -89,6 +91,7 @@ function itemsFor(role: Role, lang: "en" | "hi"): Item[] {
       { id: "plans", label: t(lang, "plans"), icon: "plans" },
       { id: "safety", label: t(lang, "safety"), icon: "safety" },
       { id: "ai", label: t(lang, "gateway"), icon: "ai" },
+      { id: "district", label: "District", icon: "progress" },
     ];
   }
   return [
@@ -102,6 +105,8 @@ function itemsFor(role: Role, lang: "en" | "hi"): Item[] {
     { id: "data", label: t(lang, "data"), icon: "data" },
     { id: "papers", label: t(lang, "papers"), icon: "papers" },
     { id: "ops", label: t(lang, "operations"), icon: "schools" },
+    { id: "ask", label: "Ask", icon: "ai" },
+    { id: "gov", label: "UDISE", icon: "data" },
   ];
 }
 

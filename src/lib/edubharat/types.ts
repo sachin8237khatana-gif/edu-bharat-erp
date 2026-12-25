@@ -1,4 +1,4 @@
-export type Role = "student" | "parent" | "teacher" | "school" | "platform";
+export type Role = "student" | "parent" | "teacher" | "school" | "platform" | "driver";
 export type Lang = "en" | "hi";
 export type Stage = "early" | "primary" | "middle" | "secondary" | "senior";
 
@@ -199,8 +199,20 @@ export type Book = {
   id: string;
   schoolId: string;
   title: string;
+  author: string;
   copies: number;
   issuedTo: string | null;
+};
+
+export type BusLive = {
+  routeId: string;
+  schoolId: string;
+  name: string;
+  vehicle: string;
+  stops: string;
+  lat: number | null;
+  lng: number | null;
+  recordedAt: string | null;
 };
 
 export type RouteStop = {
@@ -394,6 +406,7 @@ export type Workspace = {
   slots: Slot[];
   books: Book[];
   routes: RouteStop[];
+  buses: BusLive[];
   rooms: Room[];
   items: Item[];
   expenses: Expense[];
@@ -438,6 +451,7 @@ export type PerformResult = {
   certificate?: string;
   inviteCode?: string;
   teacherCode?: string;
+  driverCode?: string;
   tempPassword?: string;
 };
 
@@ -463,7 +477,9 @@ export type Action =
   | { type: "staff.add"; schoolId: string; name: string; roleTitle: string; subjects: string; assignedClasses: string }
   | { type: "plan.update"; planId: string; priceInr: number }
   | { type: "school.register"; name: string; branchName: string; district: string; stateName: string; boardId: string; medium: string; phone: string; foundingOptIn: boolean }
-  | { type: "library.toggle"; schoolId: string; bookId?: string; title?: string; learnerId?: string }
+  | { type: "library.toggle"; schoolId: string; bookId?: string; title?: string; author?: string; copies?: number; learnerId?: string }
+  | { type: "driver.add"; schoolId: string; name: string; routeId: string }
+  | { type: "bus.ping"; schoolId: string; routeId: string; lat: number; lng: number; accuracyM: number }
   | { type: "expense.add"; schoolId: string; category: string; amountRupees: number; note: string; spentOn: string }
   | { type: "inventory.adjust"; schoolId: string; itemId?: string; name?: string; qty: number; unit?: string }
   | { type: "leave.request"; schoolId: string; staffId: string; fromDay: string; toDay: string; reason: string }

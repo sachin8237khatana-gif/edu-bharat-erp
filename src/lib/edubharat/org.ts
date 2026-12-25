@@ -8,6 +8,10 @@ export function teacherLoginId(): string {
   return `T${String(randomInt(0, 10_000)).padStart(4, "0")}`;
 }
 
+export function driverLoginId(): string {
+  return `D${String(randomInt(0, 10_000)).padStart(4, "0")}`;
+}
+
 export function slugify(name: string, id: string): string {
   const base = name
     .toLowerCase()

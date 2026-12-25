@@ -41,7 +41,7 @@ export const claimOrg = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
     const body = input as { orgCode?: string; role?: string };
-    const role = ["student", "parent", "teacher", "school", "platform"].includes(String(body?.role))
+    const role = ["student", "parent", "teacher", "school", "platform", "driver"].includes(String(body?.role))
       ? String(body.role)
       : "";
     return { orgCode: parseOrgCode(String(body?.orgCode ?? "")) || digits(String(body?.orgCode ?? ""), 6), role };
@@ -64,7 +64,7 @@ export const claimOrg = createServerFn({ method: "POST" })
         const schoolId = [...ids][0];
         const roles = new Set(membership.filter((row) => row.school_id === schoolId).map((row) => row.role));
         if (owned.some((row) => row.id === schoolId)) roles.add("school");
-        const role = ["school", "teacher", "parent", "student"].find((item) => roles.has(item)) ?? "school";
+        const role = ["school", "teacher", "parent", "student", "driver"].find((item) => roles.has(item)) ?? "school";
         await sql`
           update profiles set active_school_id = ${schoolId}, active_role = ${role} where user_id = ${context.userId}
         `;
@@ -83,7 +83,7 @@ export const claimOrg = createServerFn({ method: "POST" })
     const roles = new Set(membership.map((row) => row.role));
     if (owned[0]) roles.add("school");
     if (!roles.size) throw new Error("This account is not on that campus.");
-    const order = ["school", "teacher", "parent", "student"];
+    const order = ["school", "teacher", "parent", "student", "driver"];
     let role = order.find((item) => roles.has(item)) ?? "";
     if (data.role && (roles.has(data.role) || (data.role === "school" && owned[0]))) role = data.role;
     if (!role) throw new Error("This account is not on that campus.");

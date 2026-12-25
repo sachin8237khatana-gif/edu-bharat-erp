@@ -42,7 +42,7 @@ function Download() {
               {roles.map(([id, label]) => (
                 <Link key={id} to="/s/$slug/$desk" params={{ slug: school.slug, desk: id }} className="flex min-h-11 items-center justify-between rounded-2xl border border-line bg-surface px-4">
                   <span>{label}</span>
-                  <span className="text-sm text-muted">{id === "driver" ? "Coming soon" : "Open"}</span>
+                  <span className="text-sm text-muted">Open</span>
                 </Link>
               ))}
             </div>

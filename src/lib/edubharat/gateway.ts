@@ -76,6 +76,22 @@ async function routesFor(sql: Sql, schoolId: string | null, alias: string): Prom
       // A saved key that cannot be decrypted is skipped, not sent to the browser.
     }
   }
+  if (routes.length === 0 && process.env.GEMINI_API_KEY) {
+    routes.push({
+      providerName: "openai",
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+      apiKey: process.env.GEMINI_API_KEY,
+      model: process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash",
+    });
+  }
+  if (routes.length === 0 && process.env.OPENROUTER_API_KEY) {
+    routes.push({
+      providerName: "openai",
+      baseUrl: "https://openrouter.ai/api/v1",
+      apiKey: process.env.OPENROUTER_API_KEY,
+      model: process.env.OPENROUTER_MODEL?.trim() || "google/gemini-2.0-flash-exp:free",
+    });
+  }
   if (routes.length === 0 && process.env.XAI_API_KEY) {
     routes.push({
       providerName: "xai",

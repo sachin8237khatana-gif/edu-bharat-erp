@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Area, Btn, Card, Field, Monogram, PageTitle, rupees } from "./bits";
@@ -108,6 +108,7 @@ export function ParentDesk({ section }: { section: string }) {
     <div>
       <PageTitle eyebrow={school.name} title={child ? child.name : "Family"} />
       <LearnerSwitch />
+      <BusCard />
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         <Card>
           <h2 className="font-display text-2xl">Attendance</h2>
@@ -182,12 +183,19 @@ export function TeacherDesk({ section }: { section: string }) {
           <div className="grid gap-2 md:grid-cols-2">
             <Field label="Title" value={title} onChange={(event) => setTitle(event.target.value)} />
             <Field label="Subject" value={subject} onChange={(event) => setSubject(event.target.value)} />
-            <Field label="Class" value={classLabel} onChange={(event) => setClassLabel(event.target.value)} />
+            <ClassPick value={classLabel} onChange={setClassLabel} />
             <Field label="Due" type="date" value={due} onChange={(event) => setDue(event.target.value)} />
           </div>
           <Area label="Instructions" value={instructions} onChange={(event) => setInstructions(event.target.value)} />
-          <Btn className="mt-2" onClick={() => void save({ type: "homework.create", schoolId: school.id, title, subject, classLabel, dueOn: due, instructions })}>Create</Btn>
+          <Btn className="mt-2" onClick={() => void save({ type: "homework.create", schoolId: school.id, title, subject, classLabel, dueOn: due, instructions }).then(() => { setTitle(""); setInstructions(""); })}>Send to class {classLabel}</Btn>
         </Card>
+        {ws.homework.filter((item) => item.schoolId === school.id).map((item) => (
+          <Card key={item.id} className="mt-3">
+            <h2 className="font-display text-2xl">{item.title}</h2>
+            <p className="text-sm text-muted">Class {item.classLabel} · {item.subject} · due {item.dueOn}</p>
+            <p className="mt-2 text-sm">{item.instructions}</p>
+          </Card>
+        ))}
         {subs.map((sub) => {
           const learner = ws.learners.find((item) => item.id === sub.learnerId);
           return (
@@ -515,7 +523,6 @@ function Fees({ collected, pending }: { collected: number; pending: number }) {
 
 function Ops() {
   const { ws, school, save } = useCampus();
-  const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
   if (!school) return null;
   const staff = ws.staff.filter((person) => person.schoolId === school.id);
@@ -524,21 +531,12 @@ function Ops() {
       <PageTitle title="Operations" />
       <Card>
         <h2 className="font-display text-2xl">Library</h2>
-        {ws.books.filter((book) => book.schoolId === school.id).map((book) => (
-          <div key={book.id} className="mt-2 flex items-center justify-between text-sm">
-            <span>{book.title}{book.issuedTo ? " · issued" : ""}</span>
-            <Btn kind="line" onClick={() => void save({ type: "library.toggle", schoolId: school.id, bookId: book.id, learnerId: ws.learners[0]?.id })}>{book.issuedTo ? "Return" : "Issue"}</Btn>
-          </div>
-        ))}
-        <Field label="New title" value={title} onChange={(event) => setTitle(event.target.value)} />
-        <Btn className="mt-2" kind="ghost" onClick={() => void save({ type: "library.toggle", schoolId: school.id, title })}>Add book</Btn>
+        <LibraryForm />
       </Card>
       <Card>
         <h2 className="font-display text-2xl">Transport</h2>
-        {ws.routes.filter((route) => route.schoolId === school.id).map((route) => (
-          <p key={route.id} className="text-sm">{route.name}: {route.stops} ({route.vehicle})</p>
-        ))}
-        <Btn kind="line" onClick={() => void save({ type: "route.add", schoolId: school.id, name: "Village route", stops: "Add stops", vehicle: "Bus 3" })}>Add route</Btn>
+        <BusCard />
+        <RouteForm />
       </Card>
       <Card>
         <h2 className="font-display text-2xl">Hostel</h2>
@@ -713,5 +711,137 @@ export function PlatformDesk({ section }: { section: string }) {
         <Card><p className="text-sm text-muted">Founding</p><p className="font-display text-4xl tabular-nums">{counts?.founding ?? 0}/10</p></Card>
       </div>
     </div>
+  );
+}
+
+function mapLink(lat: number, lng: number) {
+  return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=16/${lat}/${lng}`;
+}
+
+export function BusCard() {
+  const { ws, school } = useCampus();
+  if (!school) return null;
+  const buses = ws.buses.filter((bus) => bus.schoolId === school.id);
+  if (!buses.length) return <p className="mt-3 text-sm text-muted">No bus route yet. The office adds one under Operations.</p>;
+  return (
+    <div className="mt-3 space-y-2">
+      {buses.map((bus) => (
+        <Card key={bus.routeId}>
+          <h2 className="font-display text-2xl">{bus.name}</h2>
+          <p className="text-sm text-muted">{bus.vehicle} · {bus.stops}</p>
+          {bus.lat != null && bus.lng != null ? (
+            <a className="mt-2 inline-flex min-h-11 items-center text-sm text-green" href={mapLink(bus.lat, bus.lng)} target="_blank" rel="noreferrer">
+              Open live location
+            </a>
+          ) : <p className="mt-2 text-sm">The driver has not shared a location yet.</p>}
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+export function DriverDesk() {
+  const { ws, school, save } = useCampus();
+  const [routeId, setRouteId] = useState(ws.buses[0]?.routeId ?? "");
+  const [sharing, setSharing] = useState(false);
+  const [status, setStatus] = useState("Location is off.");
+  useEffect(() => {
+    if (!sharing || !school || !routeId || !navigator.geolocation) return;
+    const watch = navigator.geolocation.watchPosition(
+      (pos) => {
+        setStatus(`${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`);
+        void save({
+          type: "bus.ping",
+          schoolId: school.id,
+          routeId,
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracyM: Math.round(pos.coords.accuracy || 0),
+        });
+      },
+      () => setStatus("Allow location for this site, then start again."),
+      { enableHighAccuracy: true, maximumAge: 15000 },
+    );
+    return () => navigator.geolocation.clearWatch(watch);
+  }, [sharing, routeId, school, save]);
+  if (!school) return null;
+  return (
+    <div>
+      <PageTitle title="Bus" />
+      <p className="mb-3 text-sm text-muted">Keep this page open while you drive. The phone sends its location. Parents see the same point on the map.</p>
+      {ws.buses.filter((bus) => bus.schoolId === school.id).map((bus) => (
+        <button key={bus.routeId} type="button" className={`mb-2 mr-2 min-h-11 rounded-full border px-3 text-sm ${routeId === bus.routeId ? "border-green bg-green/10" : "border-line"}`} onClick={() => setRouteId(bus.routeId)}>
+          {bus.name} · {bus.vehicle}
+        </button>
+      ))}
+      <Btn className="mt-2" onClick={() => setSharing((on) => !on)}>{sharing ? "Stop sharing" : "Start sharing location"}</Btn>
+      <p className="mt-3 text-sm">{status}</p>
+    </div>
+  );
+}
+
+function LibraryForm() {
+  const { ws, school, save } = useCampus();
+  const [title, setTitle] = useState("");
+  const [author, setAuthor] = useState("");
+  const [copies, setCopies] = useState("1");
+  if (!school) return null;
+  return (
+    <>
+      {ws.books.filter((book) => book.schoolId === school.id).map((book) => (
+        <div key={book.id} className="mt-2 flex items-center justify-between gap-2 text-sm">
+          <span>{book.title}{book.author ? ` · ${book.author}` : ""} · {book.copies}{book.issuedTo ? " · issued" : ""}</span>
+          <Btn kind="line" onClick={() => void save({ type: "library.toggle", schoolId: school.id, bookId: book.id, learnerId: ws.learners.find((learner) => learner.schoolId === school.id)?.id })}>
+            {book.issuedTo ? "Return" : "Issue"}
+          </Btn>
+        </div>
+      ))}
+      <div className="mt-3 grid gap-2 md:grid-cols-3">
+        <Field label="Book title" value={title} onChange={(event) => setTitle(event.target.value)} />
+        <Field label="Author" value={author} onChange={(event) => setAuthor(event.target.value)} />
+        <Field label="Copies" value={copies} onChange={(event) => setCopies(event.target.value)} />
+      </div>
+      <Btn className="mt-2" onClick={() => {
+        if (!title.trim()) return;
+        void save({ type: "library.toggle", schoolId: school.id, title, author, copies: Number(copies) || 1 }).then(() => { setTitle(""); setAuthor(""); });
+      }}>Add book</Btn>
+    </>
+  );
+}
+
+function RouteForm() {
+  const { ws, school, save } = useCampus();
+  const [name, setName] = useState("");
+  const [stops, setStops] = useState("");
+  const [vehicle, setVehicle] = useState("");
+  const [driver, setDriver] = useState("");
+  const [routeId, setRouteId] = useState("");
+  const [slip, setSlip] = useState("");
+  if (!school) return null;
+  return (
+    <>
+      {ws.routes.filter((route) => route.schoolId === school.id).map((route) => (
+        <button key={route.id} type="button" className={`mt-2 block min-h-11 rounded-full border px-3 text-left text-sm ${routeId === route.id ? "border-green bg-green/10" : "border-line"}`} onClick={() => setRouteId(route.id)}>
+          {route.name}: {route.stops} ({route.vehicle})
+        </button>
+      ))}
+      <div className="mt-3 grid gap-2">
+        <Field label="Route name" value={name} onChange={(event) => setName(event.target.value)} />
+        <Field label="Stops" value={stops} onChange={(event) => setStops(event.target.value)} />
+        <Field label="Vehicle" value={vehicle} onChange={(event) => setVehicle(event.target.value)} />
+      </div>
+      <Btn className="mt-2" kind="line" onClick={() => void save({ type: "route.add", schoolId: school.id, name, stops, vehicle }).then(() => { setName(""); setStops(""); setVehicle(""); })}>Save route</Btn>
+      <Field label="Driver name" value={driver} onChange={(event) => setDriver(event.target.value)} />
+      <Btn className="mt-2" onClick={() => {
+        if (!routeId || !driver.trim()) {
+          toast.error("Save a route, select it, then name the driver.");
+          return;
+        }
+        void save({ type: "driver.add", schoolId: school.id, name: driver, routeId }).then((result) => {
+          if (result?.driverCode && result.tempPassword) setSlip(`Driver ID ${result.driverCode}\nTemporary password ${result.tempPassword}`);
+        });
+      }}>Create driver login</Btn>
+      {slip ? <pre className="mt-2 whitespace-pre-wrap text-sm">{slip}</pre> : null}
+    </>
   );
 }

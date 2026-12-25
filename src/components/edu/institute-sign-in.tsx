@@ -37,7 +37,7 @@ export function InstituteSignIn({ orgDefault = "" }: { orgDefault?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgDefault]);
 
-  async function enterCampus(nextRole: "school" | "teacher" | "parent" | "student") {
+  async function enterCampus(nextRole: "school" | "teacher" | "parent" | "student" | "driver") {
     await claimOrg({ data: { orgCode: school?.orgCode ?? orgCode, role: nextRole } });
     window.location.assign("/app");
   }
@@ -60,6 +60,32 @@ export function InstituteSignIn({ orgDefault = "" }: { orgDefault?: string }) {
     } catch (error) {
       await signOut().catch(() => undefined);
       toast.error(error instanceof Error ? error.message : "This account is not the school office.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function driver(event: FormEvent) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget as HTMLFormElement);
+    setBusy(true);
+    try {
+      const found = await resolveTeacher({
+        data: { orgCode: school?.orgCode ?? orgCode, teacherId: String(form.get("driverId") ?? "") },
+      });
+      const { error } = await authClient.signIn.email({
+        email: found.email,
+        password: String(form.get("password") ?? ""),
+        callbackURL: "/app",
+      });
+      if (error) {
+        toast.error(error.message || "Driver ID or password is wrong.");
+        return;
+      }
+      await enterCampus("driver");
+    } catch (error) {
+      await signOut().catch(() => undefined);
+      toast.error(error instanceof Error ? error.message : "Could not open the driver desk.");
     } finally {
       setBusy(false);
     }
@@ -182,7 +208,14 @@ export function InstituteSignIn({ orgDefault = "" }: { orgDefault?: string }) {
           <p className="text-sm text-muted">WhatsApp OTP is not connected. The one-time invite from the school is the login until a provider is switched on.</p>
         </form>
       ) : null}
-      {role === "driver" ? <p className="mt-4 text-sm text-muted">Driver sign-in is not open yet. Bus routes stay with the school office.</p> : null}
+      {role === "driver" ? (
+        <form className="mt-4 grid gap-3" onSubmit={(event) => void driver(event)}>
+          <Field label="Driver ID" name="driverId" required autoComplete="username" placeholder="D0142" />
+          <Password show={show} setShow={setShow} />
+          <Btn type="submit" disabled={busy}>Share the bus</Btn>
+          <p className="text-sm text-muted">The office prints this ID. Keep the page open while the bus is moving.</p>
+        </form>
+      ) : null}
       {role != null ? (
         <button type="button" className="mt-3 min-h-11 text-sm text-muted underline" onClick={() => setRole(null)}>Choose another role</button>
       ) : null}

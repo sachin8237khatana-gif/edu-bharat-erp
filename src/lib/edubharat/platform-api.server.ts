@@ -3,7 +3,7 @@ import { getSql } from "@/lib/db";
 import { createCredentialUser, tempPassword } from "./credentials.server";
 import { assignOrg } from "./identity-api";
 import { formatOrgCode, parseOrgCode } from "./org-code";
-import { teacherLoginId } from "./org";
+import { driverLoginId, teacherLoginId } from "./org";
 import { PRINCE_DEMO, princeRoster } from "./prince";
 
 type Row = Record<string, unknown>;
@@ -360,6 +360,50 @@ export async function provisionTeacher(
     update profiles set active_school_id = ${input.schoolId}, active_role = ${"teacher"} where user_id = ${account.userId}
   `;
   return { teacherCode: loginId, tempPassword: password };
+}
+
+export async function provisionDriver(
+  sql: Sql,
+  input: { schoolId: string; ownerUserId: string; name: string; orgCode: string; routeId: string },
+) {
+  const password = tempPassword();
+  let loginId = "";
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const candidate = driverLoginId();
+    const taken = await sql`select id from staff where school_id = ${input.schoolId} and login_id = ${candidate}`;
+    if (!taken[0]) {
+      loginId = candidate;
+      break;
+    }
+  }
+  if (!loginId) throw new Error("Could not assign a driver ID.");
+  const org = formatOrgCode(input.orgCode).replace("-", "").toLowerCase();
+  const email = `driver.${loginId.toLowerCase()}.${org}@edubharat.app`;
+  const account = await createCredentialUser(sql, {
+    name: input.name,
+    email,
+    password,
+    role: "driver",
+  });
+  if (!account.created) throw new Error("That driver login already exists.");
+  await sql`
+    insert into staff (
+      id, school_id, owner_user_id, name, role_title, subjects, assigned_classes, login_id, user_id, must_change_password
+    ) values (
+      ${crypto.randomUUID()}, ${input.schoolId}, ${input.ownerUserId}, ${input.name}, ${"Driver"},
+      ${input.routeId}, ${""}, ${loginId}, ${account.userId}, ${true}
+    )
+  `;
+  await sql`
+    insert into memberships (id, user_id, school_id, role)
+    values (${crypto.randomUUID()}, ${account.userId}, ${input.schoolId}, ${"driver"})
+    on conflict (user_id, school_id, role) do nothing
+  `;
+  await sql`
+    update profiles set active_school_id = ${input.schoolId}, active_role = ${"driver"} where user_id = ${account.userId}
+  `;
+  await sql`update schools set driver_enabled = ${true} where id = ${input.schoolId}`;
+  return { driverCode: loginId, tempPassword: password };
 }
 
 export async function seedPrinceSchool(userId: string) {

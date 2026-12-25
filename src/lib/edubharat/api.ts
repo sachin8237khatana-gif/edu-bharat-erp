@@ -37,6 +37,7 @@ import type {
   Audit,
   Board,
   Book,
+  BusLive,
   CareerNote,
   Certificate,
   DirectoryRow,
@@ -125,7 +126,7 @@ async function campusRole(sql: Sql, userId: string, schoolId: string) {
   const mem = await sql<{ role: string }>`
     select role from memberships where school_id = ${schoolId} and user_id = ${userId}
   `;
-  const order = ["school", "teacher", "parent", "student"] as const;
+  const order = ["school", "teacher", "parent", "student", "driver"] as const;
   for (const role of order) {
     if (mem.some((row) => row.role === role)) return role;
   }
@@ -136,6 +137,37 @@ function assertCan(role: string | null, allowed: string[]) {
   if (!role || !allowed.includes(role)) {
     throw new Error("You cannot change another school's records.");
   }
+}
+
+async function liveBuses(sql: Sql, schoolIds: string[]): Promise<BusLive[]> {
+  const buses: BusLive[] = [];
+  for (const schoolId of schoolIds) {
+    const rows = await sql<Row>`
+      select r.id, r.name, r.vehicle, r.stops, p.lat, p.lng, p.recorded_at
+      from bus_routes r
+      left join lateral (
+        select lat, lng, recorded_at from bus_pings
+        where route_id = r.id
+        order by recorded_at desc
+        limit 1
+      ) p on true
+      where r.school_id = ${schoolId}
+      order by r.name
+    `;
+    for (const row of rows) {
+      buses.push({
+        routeId: String(row.id),
+        schoolId,
+        name: String(row.name),
+        vehicle: String(row.vehicle),
+        stops: String(row.stops),
+        lat: row.lat == null ? null : Number(row.lat),
+        lng: row.lng == null ? null : Number(row.lng),
+        recordedAt: row.recorded_at ? asString(row.recorded_at) : null,
+      });
+    }
+  }
+  return buses;
 }
 
 async function learnerRow(sql: Sql, learnerId: string, schoolId: string) {
@@ -509,6 +541,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         id: String(row.id),
         schoolId: String(row.school_id),
         title: String(row.title),
+        author: String(row.author ?? ""),
         copies: asNum(row.copies),
         issuedTo: asNull(row.issued_to),
       }),
@@ -839,8 +872,9 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
     boards,
     ...mapSimple,
     slots: slotsVisible,
-    books: office(mapSimple.books),
+    books: mapSimple.books.map((book) => (seesOfficeData(tierOf(book.schoolId)) ? book : { ...book, issuedTo: null })),
     routes: office(mapSimple.routes),
+    buses: await liveBuses(sql, schoolIds),
     rooms: office(mapSimple.rooms),
     items: office(mapSimple.items),
     expenses: office(mapSimple.expenses),
@@ -876,6 +910,10 @@ async function runAction(
     sql: Sql,
     input: { schoolId: string; ownerUserId: string; name: string; roleTitle: string; subjects: string; assignedClasses: string; orgCode: string },
   ) => Promise<{ teacherCode: string; tempPassword: string }>,
+  provisionDriver?: (
+    sql: Sql,
+    input: { schoolId: string; ownerUserId: string; name: string; orgCode: string; routeId: string },
+  ) => Promise<{ driverCode: string; tempPassword: string }>,
 ): Promise<PerformResult> {
   if (action.type === "profile") {
     const current = (await sql<Row>`select * from profiles where user_id = ${userId}`)[0];
@@ -1427,6 +1465,45 @@ async function runAction(
       await audit(sql, userId, schoolId, "staff.add", issued.teacherCode);
       return { ok: true, teacherCode: issued.teacherCode, tempPassword: issued.tempPassword };
     }
+    case "driver.add": {
+      assertCan(role, desk);
+      if (!provisionDriver) throw new Error("Driver login could not be created.");
+      const route = await sql`select id from bus_routes where id = ${action.routeId} and school_id = ${schoolId}`;
+      if (!route[0]) throw new Error("Save the bus route first.");
+      let orgCode = String(school.org_code ?? "");
+      if (!orgCode) {
+        const assigned = await assignOrg(sql, schoolId, String(school.name));
+        orgCode = assigned.orgCode;
+      }
+      const issued = await provisionDriver(sql, {
+        schoolId,
+        ownerUserId: String(school.owner_user_id),
+        name: action.name,
+        orgCode,
+        routeId: action.routeId,
+      });
+      await audit(sql, userId, schoolId, "driver.add", issued.driverCode);
+      return { ok: true, driverCode: issued.driverCode, tempPassword: issued.tempPassword };
+    }
+    case "bus.ping": {
+      assertCan(role, ["driver", "owner", "school"]);
+      const route = await sql`select id from bus_routes where id = ${action.routeId} and school_id = ${schoolId}`;
+      if (!route[0]) throw new Error("That bus route is not on this campus.");
+      const recent = await sql`
+        select id from bus_pings
+        where driver_user_id = ${userId} and recorded_at > now() - interval '12 seconds'
+        limit 1
+      `;
+      if (recent[0]) return { ok: true };
+      await sql`
+        insert into bus_pings (id, school_id, route_id, driver_user_id, lat, lng, accuracy_m)
+        values (
+          ${crypto.randomUUID()}, ${schoolId}, ${action.routeId}, ${userId},
+          ${action.lat}, ${action.lng}, ${action.accuracyM}
+        )
+      `;
+      return { ok: true };
+    }
     case "library.toggle": {
       assertCan(role, desk);
       if (action.bookId) {
@@ -1435,9 +1512,10 @@ async function runAction(
         const next = book[0].issued_to ? null : action.learnerId || null;
         await sql`update library_books set issued_to = ${next} where id = ${action.bookId}`;
       } else if (action.title) {
+        const copies = action.copies && action.copies > 0 ? action.copies : 1;
         await sql`
-          insert into library_books (id, school_id, owner_user_id, title, copies)
-          values (${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.title}, ${1})
+          insert into library_books (id, school_id, owner_user_id, title, author, copies)
+          values (${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.title}, ${action.author || ""}, ${copies})
         `;
       } else throw new Error("Add a title or choose a book");
       return { ok: true };
@@ -1643,8 +1721,8 @@ export const perform = createServerFn({ method: "POST" })
   .handler(async ({ context, data }): Promise<PerformResult> => {
     const sql = await getSql();
     await ensureProfile(sql, context.userId);
-    const provisionTeacher = data.type === "staff.add" ? (await import("./platform-api.server")).provisionTeacher : undefined;
-    return runAction(sql, context.userId, data, provisionTeacher);
+    const loginServer = data.type === "staff.add" || data.type === "driver.add" ? await import("./platform-api.server") : null;
+    return runAction(sql, context.userId, data, loginServer?.provisionTeacher, loginServer?.provisionDriver);
   });
 
 export const getPublicCatalog = createServerFn({ method: "GET" }).handler(async () => {

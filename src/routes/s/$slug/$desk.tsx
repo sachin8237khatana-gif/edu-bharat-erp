@@ -28,7 +28,7 @@ function RoleApp() {
         <p className="mt-4 font-mono text-[11px] tracking-[0.18em] text-marigold uppercase">{label} app</p>
         <h1 className="mt-2 font-display text-4xl">{school?.displayName ?? "Edu Bharat"}</h1>
         {desk === "driver" ? (
-          <p className="mt-3 text-sm text-muted">A separate driver desk is not in this build. Bus routes stay with the school office.</p>
+          <p className="mt-3 text-sm text-muted">Sign in with the driver ID from the school office. The phone shares the bus location while this page stays open.</p>
         ) : (
           <p className="mt-3 text-sm text-muted">
             On Android, open the browser menu and choose Add to Home Screen. The icon uses this campus name. Sign-in still checks the organization ID on the server.

@@ -146,7 +146,7 @@ function CampusProvider({ children }: { children: ReactNode }) {
     setBusy(true);
     try {
       const result = await perform({ data: action });
-      await queryClient.invalidateQueries({ queryKey: ["ws"] });
+      if (action.type !== "bus.ping") await queryClient.invalidateQueries({ queryKey: ["ws"] });
       return result;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not save";

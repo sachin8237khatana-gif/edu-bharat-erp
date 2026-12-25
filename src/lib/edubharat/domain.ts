@@ -11,7 +11,7 @@ import type {
 export const AI_DAILY_CAP = 20;
 export const FOUNDING_LIMIT = 10;
 
-const ROLES: Role[] = ["student", "parent", "teacher", "school", "platform"];
+const ROLES: Role[] = ["student", "parent", "teacher", "school", "platform", "driver"];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export function stageOf(classLabel: string): Stage {
@@ -70,6 +70,7 @@ export function visibleLearnersForRole(
   const rows = visibleLearners(learners, access, userId);
   if (activeRole === "parent") return rows.filter((learner) => learner.guardianUserId === userId);
   if (activeRole === "student") return rows.filter((learner) => learner.linkedUserId === userId);
+  if (activeRole === "driver") return [];
   return rows;
 }
 
@@ -206,7 +207,7 @@ export function seesOfficeData(tier: DataTier): boolean {
 
 /** The open workspace, not the highest membership, decides what this response may include. */
 export function tierForRole(activeRole: Role, membershipTier: DataTier): DataTier {
-  if (activeRole === "student" || activeRole === "parent") return "family";
+  if (activeRole === "student" || activeRole === "parent" || activeRole === "driver") return "family";
   if (activeRole === "teacher") return membershipTier === "family" ? "family" : "teacher";
   return membershipTier;
 }
@@ -483,8 +484,27 @@ export function parseAction(input: unknown): Action {
         schoolId: schoolId(),
         bookId: opt(body.bookId, 80),
         title: opt(body.title, 160),
+        author: opt(body.author, 80),
+        copies: body.copies == null || body.copies === "" ? undefined : num(body.copies, "copies", 1, 500),
         learnerId: opt(body.learnerId, 80),
       };
+    case "driver.add":
+      return { type, schoolId: schoolId(), name: str(body.name, 80, "name"), routeId: str(body.routeId, 80, "route") };
+    case "bus.ping": {
+      const lat = Number(body.lat);
+      const lng = Number(body.lng);
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90) throw new Error("Location is invalid");
+      if (!Number.isFinite(lng) || lng < -180 || lng > 180) throw new Error("Location is invalid");
+      const accuracy = Number(body.accuracyM);
+      return {
+        type,
+        schoolId: schoolId(),
+        routeId: str(body.routeId, 80, "route"),
+        lat,
+        lng,
+        accuracyM: Number.isFinite(accuracy) ? Math.max(0, Math.min(5000, Math.round(accuracy))) : 0,
+      };
+    }
     case "expense.add":
       return {
         type,

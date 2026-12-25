@@ -564,7 +564,7 @@ export function AiSettings() {
     <div>
       <PageTitle title="AI gateway" />
       <p className="mb-3 max-w-2xl text-sm text-muted">
-        Keys are encrypted on the server and are never sent back to this screen. If the host has not set a secret, the built-in teacher still uses the platform key and a new key cannot be saved. School AI calls go through this gateway, with a daily cap, and try the next provider on a busy or failed response.
+        Keys stay on the server. The AI teacher uses a school key if one is saved, otherwise the host key in GEMINI_API_KEY, then OPENROUTER_API_KEY, then XAI_API_KEY. Nothing answers until one of those is set.
       </p>
       <Card>
         <p className="text-sm">{desk?.canStoreKeys ? "Key storage is on." : "Key storage is off until EDU_BHARAT_KEY_SECRET is set on the host."}</p>

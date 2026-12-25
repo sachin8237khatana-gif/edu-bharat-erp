@@ -34,7 +34,7 @@ const loops = [
 
 const lanes = [
   { id: "academic", title: "Academic", items: [["Lessons and practice", "Live"], ["Documents and papers", "Live"], ["Library books", "Live"], ["Register scanner", "Live"], ["OMR answer sheets", "Coming soon"], ["Slides workspace", "Coming soon"], ["Smart whiteboard", "Coming soon"]] },
-  { id: "operations", title: "Operations", items: [["Admissions", "Live"], ["Students", "Live"], ["Fees and UPI note", "Live"], ["Attendance", "Live"], ["Timetable", "Live"], ["Bus routes", "Live"], ["Live bus map", "Coming soon"], ["Staff and payroll", "Live"], ["Library, hostel, stock", "Live"], ["Expenses and leave", "Live"], ["In-app notices", "Live"]] },
+  { id: "operations", title: "Operations", items: [["Admissions", "Live"], ["Students", "Live"], ["Fees and UPI note", "Live"], ["Attendance", "Live"], ["Timetable", "Live"], ["Bus routes", "Live"], ["Live bus map", "Live"], ["Staff and payroll", "Live"], ["Library, hostel, stock", "Live"], ["Expenses and leave", "Live"], ["In-app notices", "Live"]] },
   { id: "publish", title: "Create and publish", items: [["Notices and results", "Live"], ["Print centre", "Live"], ["WhatsApp share link", "Live"], ["School website", "Coming soon"], ["Poster studio", "Coming soon"], ["Photo gallery", "Coming soon"]] },
 ] as const;
 

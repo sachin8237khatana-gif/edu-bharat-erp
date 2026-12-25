@@ -26,7 +26,7 @@ import type { Role } from "@/lib/edubharat/types";
 import { Mark } from "./bits";
 import { useCampus } from "./provider";
 import { StudentDesk } from "./student";
-import { ParentDesk, PlatformDesk, SchoolDesk, TeacherDesk } from "./desks";
+import { DriverDesk, ParentDesk, PlatformDesk, SchoolDesk, TeacherDesk } from "./desks";
 import { CommandCenter } from "./command-center";
 
 const icons = {
@@ -78,6 +78,9 @@ function itemsFor(role: Role, lang: "en" | "hi"): Item[] {
       { id: "homework", label: t(lang, "homework"), icon: "learn" },
       { id: "marks", label: t(lang, "marks"), icon: "marks" },
     ];
+  }
+  if (role === "driver") {
+    return [{ id: "bus", label: "Bus", icon: "schools" }];
   }
   if (role === "platform") {
     return [
@@ -253,6 +256,7 @@ function Desk({ section }: { section: string }) {
       {role === "student" ? <StudentDesk section={section} /> : null}
       {role === "parent" ? <ParentDesk section={section} /> : null}
       {role === "teacher" ? <TeacherDesk section={section} /> : null}
+      {role === "driver" ? <DriverDesk /> : null}
       {role === "platform" ? <PlatformDesk section={section} /> : null}
       {role === "school" ? <SchoolDesk section={section} /> : null}
     </div>

@@ -132,12 +132,12 @@ export function Shell({ section }: { section: string }) {
 
   return (
     <div className="min-h-screen bg-bg text-ink">
-      <header className="no-print sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">
+      <header className="no-print sticky top-0 z-30 bg-navy text-white shadow-md">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
           <Mark className="h-9 w-9" />
           <div className="min-w-0">
             <p className="font-display text-lg leading-none">Edu Bharat</p>
-            <p className="truncate text-xs text-muted">
+            <p className="truncate text-xs text-white/70">
               {school ? `${school.appDisplayName || school.name}${school.orgCode ? ` · ${formatOrgCode(school.orgCode)}` : ""}` : "No campus yet"}
             </p>
           </div>
@@ -146,17 +146,17 @@ export function Shell({ section }: { section: string }) {
               aria-label="Workspace"
               value={ws.profile.activeRole}
               onChange={(event) => void save({ type: "profile", activeRole: event.target.value as Role })}
-              className="min-h-11 rounded-full border border-line bg-surface px-3 text-sm"
+              className="min-h-11 rounded-full border border-white/25 bg-white/10 px-3 text-sm text-white"
             >
               {ws.roles.map((role) => (
-                <option key={role} value={role}>
+                <option key={role} value={role} className="text-ink">
                   {role}
                 </option>
               ))}
             </select>
             <button
               type="button"
-              className="min-h-11 rounded-full border border-line px-3 text-sm"
+              className="min-h-11 rounded-full border border-white/25 px-3 text-sm"
               onClick={() => void save({ type: "profile", language: lang === "en" ? "hi" : "en" })}
             >
               {lang === "en" ? "हिंदी" : "English"}
@@ -164,7 +164,7 @@ export function Shell({ section }: { section: string }) {
             <PushToggle />
             <button
               type="button"
-              className="hidden min-h-11 rounded-full border border-line px-3 text-sm sm:inline-flex sm:items-center"
+              className="hidden min-h-11 rounded-full border border-white/25 px-3 text-sm sm:inline-flex sm:items-center"
               onClick={() => void save({ type: "profile", theme: ws.profile.theme === "dark" ? "light" : "dark" })}
             >
               {ws.profile.theme === "dark" ? t(lang, "light") : t(lang, "dark")}
@@ -192,7 +192,7 @@ export function Shell({ section }: { section: string }) {
           <Desk section={current} />
         </main>
       </div>
-      <nav className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface md:hidden">
+      <nav className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 shadow-[0_-8px_24px_-16px_rgba(20,33,61,0.6)] backdrop-blur md:hidden">
         <div className="flex overflow-x-auto">
           {items.map((item) => (
             <NavButton key={item.id} item={item} current={current} />

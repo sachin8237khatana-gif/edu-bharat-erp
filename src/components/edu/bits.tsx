@@ -12,9 +12,9 @@ export function Btn({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: "primary" | "line" | "ghost" }) {
   const look =
     kind === "primary"
-      ? "bg-green text-green-ink"
+      ? "bg-green text-green-ink shadow-sm"
       : kind === "line"
-        ? "border border-line bg-surface text-ink"
+        ? "border border-line bg-surface text-ink shadow-sm"
         : "text-ink";
   return (
     <button
@@ -49,7 +49,7 @@ export function Area({ label, ...props }: TextareaHTMLAttributes<HTMLTextAreaEle
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-card border border-line bg-surface p-4 ${className}`}>{children}</section>;
+  return <section className={`rounded-card border border-line bg-surface p-4 shadow-[0_10px_30px_-18px_rgba(20,33,61,0.45)] ${className}`}>{children}</section>;
 }
 
 export function PageTitle({ eyebrow, title, children }: { eyebrow?: string; title: string; children?: ReactNode }) {

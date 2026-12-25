@@ -153,7 +153,12 @@ export function TeacherDesk({ section }: { section: string }) {
   useEffect(() => {
     if (!school) return;
     const key = "eb-attendance-queue";
-    const queued = JSON.parse(localStorage.getItem(key) || "[]") as { type: "attendance"; schoolId: string; learnerId: string; day: string; status: "present" | "absent" | "late" }[];
+    let queued: { type: "attendance"; schoolId: string; learnerId: string; day: string; status: "present" | "absent" | "late" }[] = [];
+    try {
+      queued = JSON.parse(localStorage.getItem(key) || "[]");
+    } catch {
+      localStorage.removeItem(key);
+    }
     if (!queued.length) return;
     void (async () => {
       const left = [];

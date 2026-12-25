@@ -23,13 +23,18 @@ export async function classReport(userId: string, schoolId: string, classLabel: 
   const sql = await getSql();
   const rows = await sql<Row>`
     select l.id, l.name, l.roll_no, l.section,
-      coalesce(sum(s.marks), 0)::int as got,
-      coalesce(sum(a.max_marks), 0)::int as max_marks
+      coalesce((
+        select sum(s.marks)::int from assessment_scores s
+        join assessments a on a.id = s.assessment_id
+        where s.learner_id = l.id and a.school_id = l.school_id and a.class_label = l.class_label
+      ), 0) as got,
+      coalesce((
+        select sum(a.max_marks)::int from assessment_scores s
+        join assessments a on a.id = s.assessment_id
+        where s.learner_id = l.id and a.school_id = l.school_id and a.class_label = l.class_label
+      ), 0) as max_marks
     from learners l
-    left join assessment_scores s on s.learner_id = l.id and s.school_id = l.school_id
-    left join assessments a on a.id = s.assessment_id and a.class_label = l.class_label
     where l.school_id = ${schoolId} and l.class_label = ${label}
-    group by l.id, l.name, l.roll_no, l.section
     order by got desc, l.roll_no
   `;
   return rows.map((row, index) => ({

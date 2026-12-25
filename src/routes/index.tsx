@@ -22,7 +22,7 @@ const surfaces = [
   { id: "family", kicker: "Family", title: "Parent and student app", rows: ["One child", "Fees", "Papers"], receives: "Only the child linked to that login.", returns: "A paper or a fee note returns to that child's record." },
   { id: "website", kicker: "Public", title: "Institute website", rows: ["Live card", "Org ID", "App hub"], receives: "The public name, city and Organization ID.", returns: "A tap opens that school's own sign-in. No student list is public." },
   { id: "scan", kicker: "Capture", title: "OMR / Register scanner", rows: ["Photo", "Draft", "Confirm"], receives: "A staff photo of a register page.", returns: "Names stay editable until the office confirms them." },
-  { id: "follow", kicker: "Follow-up", title: "Follow-up analysis", rows: ["Absent", "Fee due", "Link"], receives: "An absence or a pending fee for one child.", returns: "The office can open a parent link. There is no SMS gateway yet." },
+  { id: "follow", kicker: "Follow-up", title: "Follow-up analysis", rows: ["Absent", "Fee due", "Link"], receives: "An absence or a pending fee for one child.", returns: "The office can call or text only after that school turns the channel on." },
   { id: "content", kicker: "Reach", title: "Content network", rows: ["Notice", "Print", "Share"], receives: "A notice written for parents, students, or everyone.", returns: "It lands on the right desks, and the timeline records it." },
 ] as const;
 

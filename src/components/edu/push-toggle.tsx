@@ -24,7 +24,7 @@ export function PushToggle() {
   return (
     <button
       type="button"
-      className="min-h-11 rounded-full border border-line px-3 text-sm"
+      className="min-h-11 rounded-full border border-current/40 px-3 text-sm"
       disabled={busy}
       onClick={() => {
         setBusy(true);

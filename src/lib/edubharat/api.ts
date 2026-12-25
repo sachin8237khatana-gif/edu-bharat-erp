@@ -362,8 +362,76 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
   const learnerRows = await rowsFor(sql, schoolIds, "learners", "order by class_label, roll_no");
   const learners = visibleLearnersForRole(learnerRows.map(mapLearner), access, userId, activeRole);
   const learnerIds = new Set(learners.map((learner) => learner.id));
+  const needsLessons = activeRole === "student" || activeRole === "parent";
 
-  const staff = (await rowsFor(sql, schoolIds, "staff")).map(
+  const [
+    staffRows,
+    attendanceRows,
+    homeworkRows,
+    submissionRows,
+    invoiceRows,
+    noticeRows,
+    assessmentRows,
+    scoreRows,
+    nodeRows,
+    questionRows,
+    planRows,
+    boardRows,
+    scholarshipRows,
+    careerRows,
+    slotRows,
+    bookRows,
+    routeRows,
+    roomRows,
+    itemRows,
+    expenseRows,
+    leaveRows,
+    salaryRows,
+    certificateRows,
+    eventRows,
+    documentRows,
+    materialRows,
+    messageRows,
+  ] = await Promise.all([
+    rowsFor(sql, schoolIds, "staff"),
+    rowsFor(sql, schoolIds, "attendance_marks", "and day >= current_date - interval '7 days'"),
+    rowsFor(sql, schoolIds, "homework", "order by due_on desc limit 80"),
+    rowsFor(
+      sql,
+      schoolIds,
+      "homework_submissions",
+      "and submitted_at >= current_date - interval '21 days'",
+    ),
+    rowsFor(sql, schoolIds, "fee_invoices", "and (status <> 'paid' or paid_on >= current_date - interval '45 days')"),
+    rowsFor(sql, schoolIds, "notices", "order by created_at desc limit 40"),
+    rowsFor(sql, schoolIds, "assessments"),
+    rowsFor(sql, schoolIds, "assessment_scores"),
+    needsLessons
+      ? sql<Row>`select * from curriculum_nodes order by class_label, chapter_no, subject`
+      : Promise.resolve([] as Row[]),
+    needsLessons
+      ? sql<Row>`select id, node_id, prompt_en, prompt_hi, options_json, hint_en, hint_hi from practice_questions`
+      : Promise.resolve([] as Row[]),
+    sql<Row>`select * from plans order by min_students`,
+    sql<Row>`select * from boards order by name`,
+    sql<Row>`select * from scholarships`,
+    sql<Row>`select * from career_notes`,
+    rowsFor(sql, schoolIds, "timetable_slots", "order by period_no"),
+    rowsFor(sql, schoolIds, "library_books"),
+    rowsFor(sql, schoolIds, "bus_routes"),
+    rowsFor(sql, schoolIds, "hostel_rooms"),
+    rowsFor(sql, schoolIds, "inventory_items"),
+    rowsFor(sql, schoolIds, "expenses", "order by spent_on desc limit 40"),
+    rowsFor(sql, schoolIds, "leave_requests"),
+    rowsFor(sql, schoolIds, "salary_slips"),
+    rowsFor(sql, schoolIds, "certificates"),
+    rowsFor(sql, schoolIds, "school_events", "order by day"),
+    rowsFor(sql, schoolIds, "documents", "order by created_at desc limit 30"),
+    rowsFor(sql, schoolIds, "teacher_materials", "order by created_at desc limit 30"),
+    rowsFor(sql, schoolIds, "messages", "order by created_at desc limit 40"),
+  ]);
+
+  const staff = staffRows.map(
     (row): Staff => ({
       id: String(row.id),
       schoolId: String(row.school_id),
@@ -374,7 +442,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
       loginId: String(row.login_id ?? ""),
     }),
   );
-  const attendance = (await rowsFor(sql, schoolIds, "attendance_marks", "and day >= current_date - interval '21 days'"))
+  const attendance = attendanceRows
     .map(
       (row): Attendance => ({
         id: String(row.id),
@@ -385,7 +453,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
       }),
     )
     .filter((row) => learnerIds.has(row.learnerId));
-  const homework = (await rowsFor(sql, schoolIds, "homework", "order by due_on")).map(
+  const homework = homeworkRows.map(
     (row): Homework => ({
       id: String(row.id),
       schoolId: String(row.school_id),
@@ -396,7 +464,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
       instructions: String(row.instructions),
     }),
   );
-  const submissions = (await rowsFor(sql, schoolIds, "homework_submissions"))
+  const submissions = submissionRows
     .map(
       (row): Submission => ({
         id: String(row.id),
@@ -411,7 +479,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
       }),
     )
     .filter((row) => learnerIds.has(row.learnerId));
-  const invoices = (await rowsFor(sql, schoolIds, "fee_invoices"))
+  const invoices = invoiceRows
     .map(
       (row): Invoice => ({
         id: String(row.id),
@@ -427,7 +495,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
       }),
     )
     .filter((row) => learnerIds.has(row.learnerId));
-  const notices = (await rowsFor(sql, schoolIds, "notices", "order by created_at desc limit 40")).map(
+  const notices = noticeRows.map(
     (row): Notice => ({
       id: String(row.id),
       schoolId: String(row.school_id),
@@ -438,7 +506,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
       createdAt: asString(row.created_at),
     }),
   );
-  const assessments = (await rowsFor(sql, schoolIds, "assessments")).map(
+  const assessments = assessmentRows.map(
     (row): Assessment => ({
       id: String(row.id),
       schoolId: String(row.school_id),
@@ -449,7 +517,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
       maxMarks: asNum(row.max_marks),
     }),
   );
-  const scores = (await rowsFor(sql, schoolIds, "assessment_scores"))
+  const scores = scoreRows
     .map(
       (row): Score => ({
         id: String(row.id),
@@ -461,7 +529,6 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
     )
     .filter((row) => learnerIds.has(row.learnerId));
 
-  const nodeRows = await sql<Row>`select * from curriculum_nodes order by class_label, chapter_no, subject`;
   const nodes: Node[] = nodeRows.map((row) => ({
     id: String(row.id),
     boardId: String(row.board_id),
@@ -476,10 +543,6 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
     bodyEn: String(row.body_en),
     bodyHi: String(row.body_hi),
   }));
-  const questionRows = await sql<Row>`
-    select id, node_id, prompt_en, prompt_hi, options_json, hint_en, hint_hi
-    from practice_questions
-  `;
   const questions: QuestionPublic[] = questionRows.map((row) =>
     publicQuestion({
       id: String(row.id),
@@ -491,7 +554,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
       hint_hi: String(row.hint_hi),
     }),
   );
-  const plans = (await sql<Row>`select * from plans order by min_students`).map(
+  const plans = planRows.map(
     (row): Plan => ({
       id: String(row.id),
       name: String(row.name),
@@ -501,10 +564,10 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
       blurb: String(row.blurb),
     }),
   );
-  const boards = (await sql<Row>`select * from boards order by name`).map(
+  const boards = boardRows.map(
     (row): Board => ({ id: String(row.id), name: String(row.name), stateName: String(row.state_name) }),
   );
-  const scholarships = (await sql<Row>`select * from scholarships`).map(
+  const scholarships = scholarshipRows.map(
     (row): Scholarship => ({
       id: String(row.id),
       title: String(row.title),
@@ -514,7 +577,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
       officialUrl: String(row.official_url),
     }),
   );
-  const careers = (await sql<Row>`select * from career_notes`).map(
+  const careers = careerRows.map(
     (row): CareerNote => ({
       id: String(row.id),
       stage: String(row.stage),
@@ -526,7 +589,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
   );
 
   const mapSimple = {
-    slots: (await rowsFor(sql, schoolIds, "timetable_slots", "order by period_no")).map(
+    slots: slotRows.map(
       (row): Slot => ({
         id: String(row.id),
         schoolId: String(row.school_id),
@@ -536,7 +599,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         teacherName: String(row.teacher_name),
       }),
     ),
-    books: (await rowsFor(sql, schoolIds, "library_books")).map(
+    books: bookRows.map(
       (row): Book => ({
         id: String(row.id),
         schoolId: String(row.school_id),
@@ -546,7 +609,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         issuedTo: asNull(row.issued_to),
       }),
     ),
-    routes: (await rowsFor(sql, schoolIds, "bus_routes")).map(
+    routes: routeRows.map(
       (row): RouteStop => ({
         id: String(row.id),
         schoolId: String(row.school_id),
@@ -555,7 +618,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         vehicle: String(row.vehicle),
       }),
     ),
-    rooms: (await rowsFor(sql, schoolIds, "hostel_rooms")).map(
+    rooms: roomRows.map(
       (row): Room => ({
         id: String(row.id),
         schoolId: String(row.school_id),
@@ -564,7 +627,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         occupied: asNum(row.occupied),
       }),
     ),
-    items: (await rowsFor(sql, schoolIds, "inventory_items")).map(
+    items: itemRows.map(
       (row): Item => ({
         id: String(row.id),
         schoolId: String(row.school_id),
@@ -574,7 +637,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         reorderAt: asNum(row.reorder_at),
       }),
     ),
-    expenses: (await rowsFor(sql, schoolIds, "expenses", "order by spent_on desc")).map(
+    expenses: expenseRows.map(
       (row): Expense => ({
         id: String(row.id),
         schoolId: String(row.school_id),
@@ -584,7 +647,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         spentOn: asDate(row.spent_on),
       }),
     ),
-    leaves: (await rowsFor(sql, schoolIds, "leave_requests")).map(
+    leaves: leaveRows.map(
       (row): Leave => ({
         id: String(row.id),
         schoolId: String(row.school_id),
@@ -595,7 +658,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         status: String(row.status),
       }),
     ),
-    salaries: (await rowsFor(sql, schoolIds, "salary_slips")).map(
+    salaries: salaryRows.map(
       (row): Salary => ({
         id: String(row.id),
         schoolId: String(row.school_id),
@@ -605,7 +668,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         status: String(row.status),
       }),
     ),
-    certificates: (await rowsFor(sql, schoolIds, "certificates"))
+    certificates: certificateRows
       .map(
         (row): Certificate => ({
           id: String(row.id),
@@ -617,7 +680,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         }),
       )
       .filter((row) => learnerIds.has(row.learnerId)),
-    events: (await rowsFor(sql, schoolIds, "school_events", "order by day")).map(
+    events: eventRows.map(
       (row): SchoolEvent => ({
         id: String(row.id),
         schoolId: String(row.school_id),
@@ -626,7 +689,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         place: String(row.place),
       }),
     ),
-    documents: (await rowsFor(sql, schoolIds, "documents")).map(
+    documents: documentRows.map(
       (row): Doc => ({
         id: String(row.id),
         schoolId: String(row.school_id),
@@ -634,7 +697,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         note: String(row.note),
       }),
     ),
-    materials: (await rowsFor(sql, schoolIds, "teacher_materials", "order by created_at desc")).map(
+    materials: materialRows.map(
       (row): Material => ({
         id: String(row.id),
         schoolId: String(row.school_id),
@@ -644,7 +707,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         body: String(row.body),
       }),
     ),
-    messages: (await rowsFor(sql, schoolIds, "messages", "order by created_at desc limit 50"))
+    messages: messageRows
       .map(
         (row): Message => ({
           id: String(row.id),

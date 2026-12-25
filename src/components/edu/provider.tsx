@@ -77,9 +77,14 @@ function CampusProvider({ children }: { children: ReactNode }) {
   const [queued, setQueued] = useState(0);
   const [busy, setBusy] = useState(false);
   const [fallback, setFallback] = useState<Workspace | null>(null);
+  const [cached] = useState<Workspace | null>(() => readCache());
   const query = useQuery({
     queryKey: ["ws"],
     queryFn: () => getWorkspace(),
+    initialData: cached ?? undefined,
+    initialDataUpdatedAt: cached ? 0 : undefined,
+    staleTime: 20_000,
+    refetchOnWindowFocus: false,
   });
 
   useEffect(() => {
@@ -88,7 +93,12 @@ function CampusProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!query.data) return;
-    localStorage.setItem(CACHE, JSON.stringify(query.data));
+    try {
+      const raw = JSON.stringify(query.data);
+      if (raw.length < 1_500_000) localStorage.setItem(CACHE, raw);
+    } catch {
+      // A full campus can exceed the phone's storage. The live copy still shows.
+    }
     document.documentElement.classList.toggle("dark", query.data.profile.theme === "dark");
   }, [query.data]);
 

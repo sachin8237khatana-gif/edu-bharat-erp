@@ -22,7 +22,6 @@ import {
   isDocumentPath,
   isInstallQuery,
   renderInstallPageHtml,
-  renderWebManifest,
 } from "../../scripts/grok-pwa-shared.mjs";
 
 interface GrokPwaEvent {
@@ -71,7 +70,25 @@ export default async function grokPwaMiddleware(
   const urlWithQuery = path + event.url.search;
 
   if (path === "/__grok/manifest.webmanifest" || path === "/__grok/manifest.json") {
-    return new Response(renderWebManifest(requestHost(event)), {
+    const body = JSON.stringify(
+      {
+        name: "Edu Bharat",
+        short_name: "Edu Bharat",
+        id: "/",
+        start_url: "/",
+        scope: "/",
+        display: "standalone",
+        background_color: "#F7F4EC",
+        theme_color: "#145A41",
+        icons: [
+          { src: "/icon-180.png", sizes: "180x180", type: "image/png", purpose: "any" },
+          { src: "/favicon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+        ],
+      },
+      null,
+      2,
+    );
+    return new Response(body, {
       headers: {
         "content-type": "application/manifest+json; charset=utf-8",
         "cache-control": "no-cache",
@@ -87,7 +104,7 @@ export default async function grokPwaMiddleware(
     const html = renderInstallPageHtml(installPageTemplate, {
       host: requestHost(event),
       url: urlWithQuery,
-    });
+    }).replaceAll("Grok App", "Edu Bharat");
     return new Response(html, {
       headers: {
         "content-type": "text/html; charset=utf-8",

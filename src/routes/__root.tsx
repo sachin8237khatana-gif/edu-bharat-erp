@@ -13,6 +13,8 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Edu Bharat" },
+      { name: "application-name", content: "Edu Bharat" },
+      { name: "apple-mobile-web-app-title", content: "Edu Bharat" },
       { name: "description", content: "One platform. Every student. Every opportunity." },
       { name: "theme-color", content: "#145A41" },
     ],

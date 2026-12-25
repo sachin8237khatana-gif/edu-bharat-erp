@@ -53,7 +53,12 @@ function serveGrokPwa(middlewares) {
     }
 
     if (pathOnly === "/__grok/manifest.webmanifest" || pathOnly === "/__grok/manifest.json") {
-      const body = Buffer.from(renderWebManifest(requestHost(req)), "utf8");
+      const named = JSON.parse(renderWebManifest(requestHost(req)));
+      named.name = "Edu Bharat";
+      named.short_name = "Edu Bharat";
+      named.background_color = "#F7F4EC";
+      named.theme_color = "#145A41";
+      const body = Buffer.from(JSON.stringify(named), "utf8");
       res.statusCode = 200;
       res.setHeader("content-type", "application/manifest+json; charset=utf-8");
       res.setHeader("cache-control", "no-cache");

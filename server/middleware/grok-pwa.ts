@@ -104,7 +104,7 @@ export default async function grokPwaMiddleware(
     const html = renderInstallPageHtml(installPageTemplate, {
       host: requestHost(event),
       url: urlWithQuery,
-    }).replaceAll("Grok App", "Edu Bharat");
+    });
     return new Response(html, {
       headers: {
         "content-type": "text/html; charset=utf-8",

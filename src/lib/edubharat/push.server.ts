@@ -18,8 +18,10 @@ function publicConfig() {
 
 export function pushSetup() {
   const config = publicConfig();
-  const ready = Boolean(config.apiKey && config.projectId && config.messagingSenderId && config.appId && config.vapidKey && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY);
-  return { ready, config };
+  const web = Boolean(config.apiKey && config.projectId && config.messagingSenderId && config.appId && config.vapidKey);
+  const viaFunction = Boolean(process.env.FIREBASE_FUNCTION_URL && process.env.PUSH_FUNCTION_SECRET);
+  const viaVercel = Boolean(process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY);
+  return { ready: web && (viaFunction || viaVercel), sender: viaFunction ? "function" : viaVercel ? "vercel" : "none", config };
 }
 
 export async function savePushToken(userId: string, token: string) {
@@ -79,6 +81,19 @@ async function deliver(userIds: string[], title: string, body: string) {
   );
   const tokens = rows.map((row) => row.token);
   if (!tokens.length) return;
+  const functionUrl = process.env.FIREBASE_FUNCTION_URL || "";
+  const functionSecret = process.env.PUSH_FUNCTION_SECRET || "";
+  if (functionUrl && functionSecret) {
+    const response = await fetch(functionUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-push-secret": functionSecret },
+      body: JSON.stringify({ tokens, title: title.slice(0, 80), body: body.slice(0, 160) }),
+    });
+    if (!response.ok) return;
+    const json = (await response.json()) as { dead?: string[] };
+    for (const token of json.dead || []) await sql`delete from push_tokens where token = ${token}`;
+    return;
+  }
   const access = await googleAccessToken();
   if (!access) return;
   await Promise.all(tokens.map(async (token) => {

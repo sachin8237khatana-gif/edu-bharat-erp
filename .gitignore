@@ -8,3 +8,8 @@ artifacts
 .env
 .env.*
 !.env.example
+functions/node_modules
+functions/.env
+*-firebase-adminsdk-*.json
+service-account*.json
+

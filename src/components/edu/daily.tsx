@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { addPtmSlot, bookPtm, dailyHome, fileTicket, listTickets, closeTicket, makePickupCode, openSlots, practicePlan, verifyPickupCode } from "@/lib/edubharat/daily-api";
+import { listAbsenceCalls } from "@/lib/edubharat/voice-api";
 import { Btn, Card, PageTitle } from "./bits";
 import { useCampus } from "./provider";
 
@@ -15,9 +16,12 @@ export function DailyDesk() {
 
 function OfficeDaily({ schoolId }: { schoolId: string }) {
   const [home, setHome] = useState<Awaited<ReturnType<typeof dailyHome>> | null>(null);
+  const [calls, setCalls] = useState<Awaited<ReturnType<typeof listAbsenceCalls>>>([]);
   const [code, setCode] = useState("");
   async function load() {
-    setHome(await dailyHome({ data: { schoolId } }));
+    const [day, voice] = await Promise.all([dailyHome({ data: { schoolId } }), listAbsenceCalls({ data: { schoolId } })]);
+    setHome(day);
+    setCalls(voice);
   }
   useEffect(() => { void load().catch((error) => toast.error(error instanceof Error ? error.message : "Could not open the day.")); }, [schoolId]);
   if (!home) return <p className="text-sm text-muted">Reading today's record…</p>;
@@ -31,6 +35,12 @@ function OfficeDaily({ schoolId }: { schoolId: string }) {
         <p className="text-sm">Data readiness {home.readiness}%. Phone, date of birth, class, district, and UDISE code. Not Aadhaar.</p>
         {home.absent.map((row) => <p key={`${row.name}-${row.classLabel}`} className="text-sm">{row.classLabel} · {row.name}</p>)}
         <Btn className="mt-2" kind="line" onClick={() => void navigator.clipboard.writeText(home.summary).then(() => toast.success("Evening note copied."))}>Copy evening note</Btn>
+      </Card>
+      <Card className="mt-3">
+        <h2 className="font-display text-2xl">Absent parent calls</h2>
+        <p className="text-sm text-muted">Marking absent rings the saved parent number once today. The voice is Hindi and automatic. It is not a live teacher, and it does not talk back. Without a Twilio number the call is not placed.</p>
+        {calls.map((row) => <p key={`${row.name}-${row.classLabel}`} className="text-sm">{row.classLabel} · {row.name} · {row.status}{row.phoneTail ? ` · ${row.phoneTail}` : ""}</p>)}
+        {!calls.length ? <p className="text-sm text-muted">No call recorded today.</p> : null}
       </Card>
       <Card className="mt-3">
         <h2 className="font-display text-2xl">Birthdays this month</h2>

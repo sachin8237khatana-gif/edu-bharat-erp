@@ -164,7 +164,18 @@ export function TeacherDesk({ section }: { section: string }) {
                 <button
                   key={status}
                   type="button"
-                  onClick={() => void save({ type: "attendance", schoolId: school.id, learnerId: learner.id, day: ws.today, status })}
+                  onClick={() => void save({ type: "attendance", schoolId: school.id, learnerId: learner.id, day: ws.today, status }).then((result) => {
+                    if (status !== "absent" || !result?.call) return;
+                    const note = {
+                      sent: "Parent ke phone par Hindi call shuru ho gayi.",
+                      failed: "Call nahi gayi. Attendance save hai.",
+                      no_phone: "Is bacche par parent ka phone nahi hai. Call nahi gayi.",
+                      not_configured: "Call system abhi band hai. Attendance save hai. App ke andar alert chala gaya.",
+                      skipped: "Aaj is bacche ki call pehle hi ho chuki hai, ya parent ne band ki hai.",
+                      pending: "Is bacche ki call pehle se chal rahi hai.",
+                    }[result.call];
+                    toast(note);
+                  })}
                   className={`min-h-11 rounded-full px-3 text-sm ${mark?.status === status ? "bg-green text-green-ink" : "border border-line"}`}
                 >
                   {status}

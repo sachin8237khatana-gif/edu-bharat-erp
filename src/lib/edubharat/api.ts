@@ -1155,7 +1155,12 @@ async function runAction(
           learnerId: action.learnerId,
         });
       }
-      return { ok: true };
+      let call: "sent" | "failed" | "no_phone" | "not_configured" | "skipped" | "pending" | undefined;
+      if (action.status === "absent") {
+        const { callAbsentParent } = await import("./voice.server");
+        call = await callAbsentParent(schoolId, action.learnerId, action.day);
+      }
+      return { ok: true as const, call };
     }
     case "homework.create": {
       assertCan(role, teach);

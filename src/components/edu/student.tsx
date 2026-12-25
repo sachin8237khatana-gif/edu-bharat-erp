@@ -5,6 +5,7 @@ import { lessonsFor, stageOf } from "@/lib/edubharat/domain";
 import type { Node, QuizReview } from "@/lib/edubharat/types";
 import { Area, Btn, Card, Monogram, PageTitle } from "./bits";
 import { useCampus } from "./provider";
+import { DailyDesk } from "./daily";
 import { MoreDesk } from "./more";
 import { PaperVault } from "./tools";
 
@@ -15,6 +16,7 @@ export function StudentDesk({ section }: { section: string }) {
   if (section === "profile") return <Profile />;
   if (section === "papers") return <Papers />;
   if (section === "more") return <MoreDesk />;
+  if (section === "daily") return <DailyDesk />;
   return <Home />;
 }
 

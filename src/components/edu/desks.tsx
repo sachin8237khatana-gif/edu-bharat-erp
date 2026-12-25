@@ -7,6 +7,7 @@ import { LearnerSwitch, SampleBanner } from "./student";
 import { useCampus } from "./provider";
 import { AiSettings, AttendanceExtra, DataDesk, FeeTools, PaperVault, PhoneAlerts, PrintCenter, RegisterScan, SchoolPapers } from "./tools";
 import { CampusAsk, DistrictPulse, GovernmentDesk } from "./intelligence";
+import { DailyDesk } from "./daily";
 import { MoreDesk } from "./more";
 import { formatOrgCode } from "@/lib/edubharat/org-code";
 
@@ -109,6 +110,7 @@ export function ParentDesk({ section }: { section: string }) {
   }
   if (section === "ask") return <CampusAsk />;
   if (section === "more") return <MoreDesk />;
+  if (section === "daily") return <DailyDesk />;
   return (
     <div>
       <PageTitle eyebrow={school.name} title={child ? child.name : "Family"} />
@@ -145,6 +147,7 @@ export function TeacherDesk({ section }: { section: string }) {
   const [material, setMaterial] = useState("");
   if (!school) return null;
   if (section === "ask") return <CampusAsk />;
+  if (section === "daily") return <DailyDesk />;
   const learners = ws.learners.filter((learner) => learner.schoolId === school.id && learner.classLabel === classLabel);
   const todayRows = ws.attendance.filter((row) => row.day === ws.today);
   if (section === "class") {
@@ -314,6 +317,7 @@ export function SchoolDesk({ section }: { section: string }) {
   if (section === "ask") return <CampusAsk />;
   if (section === "gov") return <GovernmentDesk />;
   if (section === "more") return <MoreDesk />;
+  if (section === "daily") return <DailyDesk />;
   if (section === "academics") return <TeacherDesk section="class" />;
   if (section === "fees") return <Fees collected={collected} pending={pending} />;
   if (section === "ops") return <Ops />;
@@ -757,6 +761,7 @@ export function PlatformDesk({ section }: { section: string }) {
   }
   if (section === "ai") return <AiSettings />;
   if (section === "district") return <DistrictPulse />;
+  if (section === "support") return <DailyDesk />;
   if (section === "safety") {
     return (
       <div>

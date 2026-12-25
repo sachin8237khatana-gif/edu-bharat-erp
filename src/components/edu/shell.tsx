@@ -59,6 +59,7 @@ function itemsFor(role: Role, lang: "en" | "hi"): Item[] {
       { id: "progress", label: t(lang, "progress"), icon: "progress" },
       { id: "papers", label: t(lang, "papers"), icon: "papers" },
       { id: "more", label: "More", icon: "data" },
+      { id: "daily", label: "Today", icon: "progress" },
       { id: "profile", label: t(lang, "profile"), icon: "profile" },
     ];
   }
@@ -71,6 +72,7 @@ function itemsFor(role: Role, lang: "en" | "hi"): Item[] {
       { id: "papers", label: t(lang, "papers"), icon: "papers" },
       { id: "ask", label: "Ask", icon: "ai" },
       { id: "more", label: "More", icon: "data" },
+      { id: "daily", label: "Today", icon: "progress" },
       { id: "profile", label: t(lang, "profile"), icon: "profile" },
     ];
   }
@@ -81,6 +83,7 @@ function itemsFor(role: Role, lang: "en" | "hi"): Item[] {
       { id: "homework", label: t(lang, "homework"), icon: "learn" },
       { id: "marks", label: t(lang, "marks"), icon: "marks" },
       { id: "ask", label: "Ask", icon: "ai" },
+      { id: "daily", label: "Today", icon: "progress" },
     ];
   }
   if (role === "driver") {
@@ -94,6 +97,7 @@ function itemsFor(role: Role, lang: "en" | "hi"): Item[] {
       { id: "safety", label: t(lang, "safety"), icon: "safety" },
       { id: "ai", label: t(lang, "gateway"), icon: "ai" },
       { id: "district", label: "District", icon: "progress" },
+      { id: "support", label: "Support", icon: "messages" },
     ];
   }
   return [
@@ -110,6 +114,7 @@ function itemsFor(role: Role, lang: "en" | "hi"): Item[] {
     { id: "ask", label: "Ask", icon: "ai" },
     { id: "gov", label: "UDISE", icon: "data" },
     { id: "more", label: "More", icon: "schools" },
+    { id: "daily", label: "Today", icon: "progress" },
   ];
 }
 

@@ -15,13 +15,27 @@ export function CampusAsk() {
       <p className="mb-3 text-sm text-muted">Hindi ya English mein poochho. Jawab isi login ke record se aata hai. Admission reject ya punishment yahan se nahi hoti.</p>
       <Card>
         <Field label="Question" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Aaj kitne bacche absent hain?" />
-        <Btn className="mt-2" onClick={() => {
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Btn kind="line" onClick={() => {
+            const browser = window as unknown as { SpeechRecognition?: new () => { lang: string; start: () => void; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null }; webkitSpeechRecognition?: new () => { lang: string; start: () => void; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null } };
+            const Speech = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+            if (!Speech) {
+              toast.error("Is browser mein voice nahi hai. Sawal type karo.");
+              return;
+            }
+            const heard = new Speech();
+            heard.lang = ws.profile.language === "hi" ? "hi-IN" : "en-IN";
+            heard.onresult = (event) => setQuestion(event.results[0]?.[0]?.transcript ?? "");
+            heard.start();
+          }}>Hindi voice</Btn>
+          <Btn onClick={() => {
           setBusy(true);
           void askCampus({ data: { question, lang: ws.profile.language } })
             .then((result) => setAnswer(result.text))
             .catch((error) => toast.error(error instanceof Error ? error.message : "Could not answer."))
             .finally(() => setBusy(false));
         }}>{busy ? "Reading the record…" : "Ask"}</Btn>
+        </div>
         {answer ? <pre className="mt-3 whitespace-pre-wrap text-sm">{answer}</pre> : null}
       </Card>
     </div>

@@ -11,6 +11,7 @@ import { CampusAsk, DistrictPulse, GovernmentDesk } from "./intelligence";
 import { AdminCatalog, ClassBooks } from "./catalog";
 import { ShelfDesk } from "./shelf";
 import { DailyDesk } from "./daily";
+import { OfficeNotices } from "./office-notices";
 import { MoreDesk } from "./more";
 import { formatOrgCode } from "@/lib/edubharat/org-code";
 
@@ -369,6 +370,7 @@ export function SchoolDesk({ section }: { section: string }) {
         </select>
       </PageTitle>
       {school.sample && !school.sampleAck ? <SampleBanner /> : null}
+      <OfficeNotices schoolId={school.id} unreadOnly />
       <Card className="mb-3 bg-mint">
         <p className="font-mono text-[11px] tracking-[0.16em] text-green uppercase">Your campus</p>
         <p className="mt-1 font-display text-4xl tabular-nums">{formatOrgCode(school.orgCode) || "—"}</p>

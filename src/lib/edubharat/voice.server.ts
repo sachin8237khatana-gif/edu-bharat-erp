@@ -1,5 +1,9 @@
 import "@tanstack/react-start/server-only";
+import { timingSafeEqual } from "node:crypto";
+import { getRequestHeader } from "@tanstack/react-start/server";
 import { getSql } from "@/lib/db";
+import { env } from "@/lib/env.server";
+import { dayBillText, fast2smsAccepted } from "./books";
 
 type Row = Record<string, unknown>;
 
@@ -29,7 +33,8 @@ async function placeCall(number: string, fileId: string): Promise<{ status: Call
     headers: { authorization: key, "content-type": "application/json" },
     body: JSON.stringify({ file_id: /^\d+$/.test(fileId) ? Number(fileId) : fileId, numbers: number, campaign_name: "Edu Bharat absent" }),
   });
-  if (!response.ok) return { status: "failed", detail: "Fast2SMS did not accept the call." };
+  const reply: unknown = await response.json().catch(() => null);
+  if (!fast2smsAccepted(response.ok, reply)) return { status: "failed", detail: "Fast2SMS did not accept the call." };
   return { status: "sent", detail: "Recorded voice call accepted." };
 }
 
@@ -239,7 +244,7 @@ export async function textAbsentParent(schoolId: string, learnerId: string, day:
         numbers: phone,
       }),
     });
-    status = response.ok ? "sent" : "failed";
+    status = fast2smsAccepted(response.ok, await response.json().catch(() => null)) ? "sent" : "failed";
   } catch {
     status = "failed";
   }
@@ -297,4 +302,84 @@ export async function platformBills(userId: string) {
     messages: Number(row.messages ?? 0),
     amountPaise: Number(row.amount_paise ?? 0),
   }));
+}
+
+/**
+ * Writes the end-of-day bill notice for each finished day in India, one row per school per day.
+ * A day counts only if a call or SMS was tried. Amounts come from the bill, which holds accepted sends only.
+ * Running it again changes nothing, unless a late send changed that day's bill.
+ */
+async function closeDays(schoolId: string | null) {
+  const sql = await getSql();
+  const rows = await sql.query(
+    `with tries as (
+       select school_id, day, count(*) filter (where status = 'failed')::int as failed
+       from (
+         select school_id, day, status from absence_calls where status in ('sent', 'failed')
+         union all
+         select school_id, day, status from school_sms where status in ('sent', 'failed')
+       ) sends
+       where day < (now() at time zone 'Asia/Kolkata')::date
+         and day >= (now() at time zone 'Asia/Kolkata')::date - 7
+         and ($1::text is null or school_id = $1)
+       group by school_id, day
+     )
+     insert into office_notices as n (id, school_id, day, calls, messages, failed, amount_paise)
+     select gen_random_uuid()::text, t.school_id, t.day, coalesce(b.calls, 0), coalesce(b.messages, 0), t.failed, coalesce(b.amount_paise, 0)
+     from tries t left join school_usage_bills b on b.school_id = t.school_id and b.day = t.day
+     on conflict (school_id, day) do update set
+       calls = excluded.calls, messages = excluded.messages, failed = excluded.failed,
+       amount_paise = excluded.amount_paise, read_at = null
+     where (n.calls, n.messages, n.failed, n.amount_paise)
+       is distinct from (excluded.calls, excluded.messages, excluded.failed, excluded.amount_paise)
+     returning n.id`,
+    [schoolId],
+  );
+  return rows.length;
+}
+
+/** The nightly job. Only a caller that knows CRON_SECRET can run it. */
+export async function closeAllDays() {
+  const secret = env("CRON_SECRET");
+  if (!secret) return { status: 503, error: "CRON_SECRET is not set." };
+  const given = Buffer.from(getRequestHeader("authorization") ?? "");
+  const wanted = Buffer.from(`Bearer ${secret}`);
+  if (given.length !== wanted.length || !timingSafeEqual(given, wanted)) return { status: 401, error: "Unauthorized" };
+  return { status: 200, written: await closeDays(null) };
+}
+
+/** The bill notice is office data. The open workspace must be the school desk, not only the membership. */
+async function assertOffice(userId: string, schoolId: string) {
+  const sql = await getSql();
+  const rows = await sql`
+    select p.user_id from profiles p where p.user_id = ${userId} and p.active_role = ${"school"} and (
+      exists (select 1 from schools s where s.id = ${schoolId} and s.owner_user_id = ${userId})
+      or exists (select 1 from memberships m where m.school_id = ${schoolId} and m.user_id = ${userId} and m.role = ${"school"})
+    )
+  `;
+  if (!rows[0]) throw new Error("Only the school office can see this notice.");
+}
+
+export async function officeNotices(userId: string, schoolId: string) {
+  await assertOffice(userId, schoolId);
+  // If the nightly job did not run, the notice is written when the office opens the app.
+  await closeDays(schoolId);
+  const sql = await getSql();
+  const rows = await sql<Row>`
+    select id, day::text as day, calls, messages, failed, amount_paise, read_at
+    from office_notices where school_id = ${schoolId} order by day desc limit 7
+  `;
+  return rows.map((row) => ({
+    id: String(row.id),
+    day: String(row.day).slice(0, 10),
+    body: dayBillText({ calls: Number(row.calls), messages: Number(row.messages), failed: Number(row.failed), amountPaise: Number(row.amount_paise) }),
+    read: Boolean(row.read_at),
+  }));
+}
+
+export async function readOfficeNotice(userId: string, schoolId: string, noticeId: string) {
+  await assertOffice(userId, schoolId);
+  const sql = await getSql();
+  await sql`update office_notices set read_at = now() where id = ${noticeId} and school_id = ${schoolId}`;
+  return { ok: true as const };
 }

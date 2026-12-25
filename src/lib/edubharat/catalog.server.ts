@@ -1,10 +1,12 @@
 import "@tanstack/react-start/server-only";
 import { getSql } from "@/lib/db";
+import { assignedClassList, CLASSES } from "./books";
 
 type Row = Record<string, unknown>;
 type QuestionInput = { prompt: string; options: string[]; answerIndex: number };
 
-const classes = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
+const classes = CLASSES;
+const NO_CLASS = "The office has not assigned your class. You can add a book only for that class.";
 
 function clean(value: string, max: number) {
   return value.trim().slice(0, max);
@@ -16,7 +18,7 @@ function classLabel(value: string) {
   return label;
 }
 
-async function isAdmin(userId: string) {
+export async function isAdmin(userId: string) {
   const sql = await getSql();
   const rows = await sql<{ is_platform_admin: boolean }>`select is_platform_admin from profiles where user_id = ${userId}`;
   return rows[0]?.is_platform_admin === true;
@@ -40,10 +42,10 @@ export async function adminBooks(userId: string, label: string) {
   if (!(await isAdmin(userId))) throw new Error("Only the platform owner can edit books.");
   const sql = await getSql();
   const rows = await sql<Row>`
-    select id, class_label, subject, title, language, code, parts, link, body
+    select id, class_label, subject, title, language, code, parts, link, body, board_id, school_id
     from catalog_books where class_label = ${classLabel(label)} order by subject, title
   `;
-  return rows.map(mapBook);
+  return rows.map((row) => ({ ...mapBook(row), board: String(row.board_id), shared: !row.school_id }));
 }
 
 export async function saveBook(userId: string, input: { classLabel: string; subject: string; title: string; language: string; code: string; parts: number; link: string; body: string; board?: string }) {
@@ -56,20 +58,23 @@ export async function saveBook(userId: string, input: { classLabel: string; subj
   const parts = Math.max(1, Math.min(40, Math.round(input.parts) || 1));
   const board = ["cbse", "rbse", "both"].includes(String(input.board || "both")) ? String(input.board || "both") : "both";
   const sql = await getSql();
+  const id = crypto.randomUUID();
   await sql`
     insert into catalog_books (id, class_label, subject, title, language, code, parts, link, body, board_id, created_by)
     values (
-      ${crypto.randomUUID()}, ${classLabel(input.classLabel)}, ${subject}, ${title},
+      ${id}, ${classLabel(input.classLabel)}, ${subject}, ${title},
       ${clean(input.language, 20) || "Hindi"}, ${clean(input.code, 20)}, ${parts}, ${link}, ${clean(input.body, 8000)},
       ${board}, ${userId}
     )
   `;
-  return { ok: true as const };
+  return { id };
 }
 
 export async function removeBook(userId: string, bookId: string) {
   if (!(await isAdmin(userId))) throw new Error("Only the platform owner can remove a book.");
   const sql = await getSql();
+  const { dropBookFiles } = await import("./books.server");
+  await dropBookFiles(clean(bookId, 80));
   await sql`delete from catalog_books where id = ${clean(bookId, 80)}`;
   return { ok: true as const };
 }
@@ -132,6 +137,13 @@ function mapBook(row: Row) {
     link: String(row.link ?? ""),
     body: String(row.body ?? ""),
   };
+}
+
+function mapChapter(row: Row) {
+  const pdf = Boolean(row.file_id);
+  const from = Number(row.page_from ?? 0);
+  const to = Number(row.page_to ?? 0);
+  return { id: String(row.id), title: String(row.title), pdf, from, to, pages: pdf ? to - from + 1 : Number(row.pages ?? 0) };
 }
 
 export async function myBooks(userId: string) {
@@ -207,7 +219,7 @@ export async function submitTest(userId: string, testId: string, answers: { ques
   return { score, total: rows.length };
 }
 
-async function shelfActor(userId: string) {
+export async function shelfActor(userId: string) {
   const sql = await getSql();
   const profile = (await sql<Row>`select active_role, active_school_id from profiles where user_id = ${userId}`)[0];
   const schoolId = String(profile?.active_school_id || "");
@@ -215,40 +227,48 @@ async function shelfActor(userId: string) {
   const school = (await sql<Row>`select id, board_id, owner_user_id from schools where id = ${schoolId}`)[0];
   if (!school) throw new Error("Open a school first.");
   const board = String(school.board_id || "both").toLowerCase();
-  if (role === "school" || String(school.owner_user_id) === userId) return { schoolId, board, classes: classes.slice(), canEdit: true };
-  if (role !== "teacher") throw new Error("Only the school office or a class teacher can add a book.");
+  // active_school_id is chosen by the client, so the role must be proved again for this school.
+  const roles = (await sql<{ role: string }>`select role from memberships where user_id = ${userId} and school_id = ${schoolId}`).map((row) => row.role);
+  const office = String(school.owner_user_id) === userId || roles.includes("school");
+  if (role === "school" && office) return { schoolId, board, office: true, classes: classes.slice() };
+  if (role !== "teacher" || !(office || roles.includes("teacher"))) throw new Error("Only the school office or a class teacher can add a book.");
   const staff = (await sql<Row>`select assigned_classes from staff where user_id = ${userId} and school_id = ${schoolId}`)[0];
-  const raw = String(staff?.assigned_classes ?? "").trim();
-  const allowed = !raw ? [] : raw === "*" ? classes.slice() : classes.filter((label) => raw.split(",").map((part) => part.trim()).includes(label));
-  if (!allowed.length) throw new Error("The office has not assigned your class. You can add a book only for that class.");
-  return { schoolId, board, classes: allowed, canEdit: true };
+  return { schoolId, board, office: false, classes: assignedClassList(String(staff?.assigned_classes ?? "")) };
 }
 
-async function canTouch(userId: string, bookId: string) {
-  const actor = await shelfActor(userId);
+/** A shared book belongs to the platform owner. A school book belongs to that school, and to the teacher who added it. */
+export async function canTouch(userId: string, bookId: string) {
   const sql = await getSql();
   const book = (await sql<Row>`select id, school_id, class_label, created_by from catalog_books where id = ${clean(bookId, 80)}`)[0];
-  if (!book || String(book.school_id || "") !== actor.schoolId) throw new Error("This book belongs to another shelf.");
+  if (book && !book.school_id) {
+    if (!(await isAdmin(userId))) throw new Error("Only the platform owner can change a shared book.");
+    return { bookId: String(book.id), schoolId: null };
+  }
+  const actor = await shelfActor(userId);
+  if (!actor.classes.length) throw new Error(NO_CLASS);
+  if (!book || String(book.school_id) !== actor.schoolId) throw new Error("This book belongs to another shelf.");
   if (!actor.classes.includes(String(book.class_label))) throw new Error("This class is not yours.");
-  const profile = (await sql<Row>`select active_role from profiles where user_id = ${userId}`)[0];
-  if (String(profile?.active_role) === "teacher" && String(book.created_by) !== userId) throw new Error("You can change only a book you added.");
-  return { actor, bookId: String(book.id) };
+  if (!actor.office && String(book.created_by) !== userId) throw new Error("You can change only a book you added.");
+  return { bookId: String(book.id), schoolId: actor.schoolId };
 }
 
 export async function schoolShelf(userId: string) {
   const actor = await shelfActor(userId);
   const sql = await getSql();
   const rows = await sql.query<Row>(
-    `select b.id, b.class_label, b.subject, b.title, b.language, b.code, b.board_id, b.created_by,
+    `select b.id, b.class_label, b.subject, b.title, b.language, b.code, b.board_id, b.school_id, b.created_by,
       (select count(*)::int from catalog_chapters c where c.book_id = b.id) as chapters
      from catalog_books b
-     where b.school_id = $1 and b.class_label = any($2::text[])
-     order by b.class_label, b.title`,
-    [actor.schoolId, actor.classes],
+     where b.class_label = any($2::text[])
+       and (b.school_id = $1 or (b.school_id is null and (b.board_id = 'both' or lower(b.board_id) = $3)))
+     order by b.class_label, b.school_id nulls last, b.title`,
+    [actor.schoolId, actor.classes, actor.board],
   );
   return {
     board: actor.board,
+    office: actor.office,
     classes: actor.classes,
+    blocked: actor.classes.length ? "" : NO_CLASS,
     books: rows.map((row) => ({
       id: String(row.id),
       classLabel: String(row.class_label),
@@ -258,13 +278,15 @@ export async function schoolShelf(userId: string) {
       code: String(row.code),
       board: String(row.board_id),
       chapters: Number(row.chapters ?? 0),
-      mine: String(row.created_by) === userId,
+      shared: !row.school_id,
+      mine: Boolean(row.school_id) && (actor.office || String(row.created_by) === userId),
     })),
   };
 }
 
 export async function saveShelfBook(userId: string, input: { classLabel: string; subject: string; title: string; language: string; code: string }) {
   const actor = await shelfActor(userId);
+  if (!actor.classes.length) throw new Error(NO_CLASS);
   const label = classLabel(input.classLabel);
   if (!actor.classes.includes(label)) throw new Error("You can add a book only for your class.");
   const title = clean(input.title, 140);
@@ -284,7 +306,7 @@ export async function addChapter(userId: string, bookId: string, title: string) 
   const name = clean(title, 80);
   if (name.length < 2) throw new Error("Name the chapter.");
   const sql = await getSql();
-  const count = await sql<{ n: number }>`select count(*)::int as n from catalog_chapters where book_id = ${touch.bookId}`;
+  const count = await sql<{ n: number }>`select coalesce(max(sort_order), 0)::int as n from catalog_chapters where book_id = ${touch.bookId}`;
   await sql`
     insert into catalog_chapters (id, book_id, title, sort_order)
     values (${crypto.randomUUID()}, ${touch.bookId}, ${name}, ${Number(count[0]?.n ?? 0) + 1})
@@ -296,9 +318,10 @@ export async function addChapter(userId: string, bookId: string, title: string) 
 export async function addPage(userId: string, chapterId: string, image: string) {
   if (!image.startsWith("data:image/") || image.length > 380000) throw new Error("Use one page photo. It must be a small JPEG.");
   const sql = await getSql();
-  const chapter = (await sql<Row>`select id, book_id from catalog_chapters where id = ${clean(chapterId, 80)}`)[0];
+  const chapter = (await sql<Row>`select id, book_id, file_id from catalog_chapters where id = ${clean(chapterId, 80)}`)[0];
   if (!chapter) throw new Error("Chapter not found.");
   await canTouch(userId, String(chapter.book_id));
+  if (chapter.file_id) throw new Error("This chapter opens from its PDF. Page photos are for a chapter without one.");
   const count = await sql<{ n: number }>`select count(*)::int as n from catalog_pages where chapter_id = ${String(chapter.id)}`;
   if (Number(count[0]?.n ?? 0) >= 40) throw new Error("This chapter already has 40 pages.");
   await sql`
@@ -311,11 +334,16 @@ export async function addPage(userId: string, chapterId: string, image: string) 
 export async function removeShelfBook(userId: string, bookId: string) {
   const touch = await canTouch(userId, bookId);
   const sql = await getSql();
+  const { dropBookFiles } = await import("./books.server");
+  await dropBookFiles(touch.bookId);
   await sql`delete from catalog_books where id = ${touch.bookId}`;
   return { ok: true as const };
 }
 
-async function visibleBook(userId: string, bookId: string) {
+export async function visibleBook(userId: string, bookId: string) {
+  const profile = (await (await getSql())<Row>`select active_role from profiles where user_id = ${userId}`)[0];
+  const role = String(profile?.active_role || "");
+  if (role !== "student" && role !== "parent") return staffBook(userId, bookId, role);
   const learner = await readerClass(userId);
   const sql = await getSql();
   const school = (await sql<Row>`select board_id from schools where id = ${learner.schoolId}`)[0];
@@ -330,18 +358,28 @@ async function visibleBook(userId: string, bookId: string) {
   return { bookId: String(book.id), title: String(book.title) };
 }
 
+/** The platform owner opens a shared book. Staff open their own school's books and the shared books of its board. */
+async function staffBook(userId: string, bookId: string, role: string) {
+  const sql = await getSql();
+  const book = (await sql<Row>`select id, title, class_label, school_id, board_id from catalog_books where id = ${clean(bookId, 80)}`)[0];
+  if (role === "platform" && book && !book.school_id && (await isAdmin(userId))) return { bookId: String(book.id), title: String(book.title) };
+  const actor = await shelfActor(userId);
+  const board = String(book?.board_id ?? "").toLowerCase();
+  const onShelf = book && (book.school_id ? String(book.school_id) === actor.schoolId : board === "both" || board === actor.board);
+  if (!book || !onShelf || !actor.classes.includes(String(book.class_label))) throw new Error("That book is not on this shelf.");
+  return { bookId: String(book.id), title: String(book.title) };
+}
+
 export async function bookChapters(userId: string, bookId: string) {
   const book = await visibleBook(userId, bookId);
   const sql = await getSql();
   const rows = await sql<Row>`
-    select c.id, c.title, c.sort_order, count(p.id)::int as pages
-    from catalog_chapters c
-    left join catalog_pages p on p.chapter_id = c.id
-    where c.book_id = ${book.bookId}
-    group by c.id, c.title, c.sort_order
+    select c.id, c.title, c.file_id, c.page_from, c.page_to,
+      (select count(*)::int from catalog_pages p where p.chapter_id = c.id) as pages
+    from catalog_chapters c where c.book_id = ${book.bookId}
     order by c.sort_order
   `;
-  return { title: book.title, chapters: rows.map((row) => ({ id: String(row.id), title: String(row.title), pages: Number(row.pages ?? 0) })) };
+  return { title: book.title, chapters: rows.map(mapChapter) };
 }
 
 export async function chapterPages(userId: string, chapterId: string) {
@@ -357,11 +395,10 @@ export async function shelfChapters(userId: string, bookId: string) {
   await canTouch(userId, bookId);
   const sql = await getSql();
   const rows = await sql<Row>`
-    select c.id, c.title, count(p.id)::int as pages
-    from catalog_chapters c left join catalog_pages p on p.chapter_id = c.id
-    where c.book_id = ${clean(bookId, 80)}
-    group by c.id, c.title, c.sort_order
+    select c.id, c.title, c.file_id, c.page_from, c.page_to,
+      (select count(*)::int from catalog_pages p where p.chapter_id = c.id) as pages
+    from catalog_chapters c where c.book_id = ${clean(bookId, 80)}
     order by c.sort_order
   `;
-  return rows.map((row) => ({ id: String(row.id), title: String(row.title), pages: Number(row.pages ?? 0) }));
+  return rows.map(mapChapter);
 }

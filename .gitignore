@@ -13,3 +13,6 @@ functions/.env
 *-firebase-adminsdk-*.json
 service-account*.json
 
+
+# Copied from pdfjs-dist by scripts/copy-pdf-assets.mjs
+public/pdfjs

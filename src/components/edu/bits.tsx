@@ -45,6 +45,40 @@ export function Area({ label, ...props }: TextareaHTMLAttributes<HTMLTextAreaEle
   );
 }
 
+export function Pick({ label, items, value, onChange }: { label: string; items: readonly (readonly [string, string])[]; value: string; onChange: (value: string) => void }) {
+  return (
+    <label className="block text-sm">
+      <span className="text-muted">{label}</span>
+      <select value={value} onChange={(event) => onChange(event.target.value)} className={`${field} min-h-11`}>
+        {items.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+      </select>
+    </label>
+  );
+}
+
+export function Check({ label, on, onChange }: { label: ReactNode; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="flex min-h-11 items-center gap-3">
+      <input type="checkbox" checked={on} onChange={(event) => onChange(event.target.checked)} />
+      <span className="leading-tight">{label}</span>
+    </label>
+  );
+}
+
+/** A photo strip with the page's name on it. The photo is decoration, so a slow network still shows the words. */
+export function PhotoHead({ photo, title, children }: { photo: string; title: string; children?: ReactNode }) {
+  return (
+    <header className="relative -mx-4 -mt-4 mb-4 overflow-hidden bg-cover-deep text-white md:mx-0 md:mt-0 md:rounded-card">
+      <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      <span aria-hidden className="absolute inset-0 bg-linear-to-t from-[#0c3a2a] via-[#0c3a2a]/60 to-transparent" />
+      <div className="relative px-4 pt-20 pb-4 md:px-6">
+        <h1 className="text-[1.75rem] leading-tight">{title}</h1>
+        {children ? <div className="mt-1 max-w-xl text-white/95">{children}</div> : null}
+      </div>
+    </header>
+  );
+}
+
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <section className={`rounded-card bg-surface p-4 shadow-lift ${className}`}>{children}</section>;
 }
@@ -207,11 +241,13 @@ export function Monogram({ name }: { name: string }) {
   );
 }
 
-/** The green cover behind the first screen, with a notebook label that says whose desk this is. */
-export function Cover({ lines, children }: { lines: [string, string][]; children?: ReactNode }) {
+/** The first screen: the school's own photo under a green cover, with a notebook label that says whose desk this is. */
+export function Cover({ lines, photo = "/photos/classroom.webp", children }: { lines: [string, string][]; photo?: string; children?: ReactNode }) {
   return (
-    <section className="-mx-4 -mt-4 mb-4 bg-cover px-4 pt-2 pb-5 text-white md:mx-0 md:mt-0 md:rounded-card md:p-6">
-      <dl className="notebook-label mx-auto grid max-w-xl grid-cols-2 gap-x-4 px-6 pt-4 pb-5">
+    <section className="relative -mx-4 -mt-4 mb-4 overflow-hidden bg-cover px-4 pt-14 pb-5 text-white md:mx-0 md:mt-0 md:rounded-card md:px-6">
+      <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      <span aria-hidden className="absolute inset-0 bg-linear-to-t from-cover via-cover/70 to-cover/20" />
+      <dl className="notebook-label relative mx-auto grid max-w-xl grid-cols-2 gap-x-4 px-6 pt-4 pb-5">
         {lines.map(([label, value], index) => (
           <div key={label} className={`flex min-w-0 items-baseline gap-2 border-b border-[#9fb0dd] pt-2 pb-0.5 ${index === 0 || value.length > 14 ? "col-span-2" : ""}`}>
             <dt className="shrink-0 text-sm text-[#56617f]">{label}</dt>
@@ -219,7 +255,7 @@ export function Cover({ lines, children }: { lines: [string, string][]; children
           </div>
         ))}
       </dl>
-      {children}
+      {children ? <div className="relative">{children}</div> : null}
     </section>
   );
 }

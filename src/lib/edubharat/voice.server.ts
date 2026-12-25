@@ -4,6 +4,7 @@ import { getRequestHeader } from "@tanstack/react-start/server";
 import { getSql } from "@/lib/db";
 import { env } from "@/lib/env.server";
 import { dayBillText, fast2smsAccepted } from "./books";
+import { offFeatures, serviceKeys } from "./secrets.server";
 
 type Row = Record<string, unknown>;
 
@@ -26,7 +27,7 @@ async function roleAt(userId: string, schoolId: string) {
 }
 
 async function placeCall(number: string, fileId: string): Promise<{ status: CallStatus; detail: string }> {
-  const key = process.env.FAST2SMS_API_KEY || "";
+  const key = (await serviceKeys(await getSql())).FAST2SMS_API_KEY;
   if (!key || !fileId) return { status: "not_configured", detail: "Fast2SMS key or approved voice file is missing." };
   const response = await fetch("https://www.fast2sms.com/dev/voice/bulk", {
     method: "POST",
@@ -49,7 +50,7 @@ async function voiceGate(): Promise<{ status: CallStatus; fileId: string } | { s
   if (!enabled) return { status: "off", fileId: "" };
   if (pausedUntil && pausedUntil >= today) return { status: "paused", fileId: "" };
   const fileId = (row?.file_id || process.env.FAST2SMS_VOICE_FILE_ID || "").trim();
-  if (!process.env.FAST2SMS_API_KEY || !fileId) return { status: "not_configured", fileId: "" };
+  if (!(await serviceKeys(sql)).FAST2SMS_API_KEY || !fileId) return { status: "not_configured", fileId: "" };
   return { status: "ready", fileId };
 }
 
@@ -58,7 +59,8 @@ async function schoolChoice(schoolId: string) {
   const row = (await sql<{ calls_enabled: boolean; messages_enabled: boolean }>`
     select calls_enabled, messages_enabled from school_notify where school_id = ${schoolId}
   `)[0];
-  return { calls: row?.calls_enabled === true, messages: row?.messages_enabled === true };
+  const off = await offFeatures(sql, schoolId);
+  return { calls: row?.calls_enabled === true && !off.includes("calls"), messages: row?.messages_enabled === true && !off.includes("sms") };
 }
 
 async function ratePaise(kind: "call" | "message") {
@@ -85,6 +87,15 @@ async function addUsage(schoolId: string, day: string, kind: "call" | "message")
   `;
 }
 
+async function onLeave(schoolId: string, learnerId: string, day: string) {
+  const sql = await getSql();
+  const rows = await sql`
+    select 1 as ok from leave_notes
+    where school_id = ${schoolId} and learner_id = ${learnerId} and status = ${"approved"} and ${day}::date between from_day and to_day
+  `;
+  return Boolean(rows[0]);
+}
+
 /** Places one Hindi voice call when a child is marked absent. Attendance still saves if this cannot call. */
 export async function callAbsentParent(schoolId: string, learnerId: string, day: string): Promise<CallStatus> {
   const sql = await getSql();
@@ -108,6 +119,8 @@ export async function callAbsentParent(schoolId: string, learnerId: string, day:
     `;
     return "skipped";
   }
+  // The family already told the school. A call about a leave the school approved would only upset them.
+  if (await onLeave(schoolId, learnerId, day)) return "skipped";
   const phone = tenDigits(String(learner.guardian_phone ?? ""));
   if (!phone) {
     await sql`
@@ -174,14 +187,15 @@ export async function readVoiceSwitch(userId: string) {
   if (!(await isAdmin(userId))) throw new Error("Only the platform owner can see the call switch.");
   const sql = await getSql();
   const row = (await sql<Row>`select enabled, paused_until::text as paused_until, file_id, call_paise, message_paise from voice_switch where id = ${"default"}`)[0];
+  const keys = await serviceKeys(sql);
   return {
     enabled: row?.enabled === true,
     pausedUntil: row?.paused_until ? String(row.paused_until).slice(0, 10) : "",
     fileId: String(row?.file_id ?? ""),
-    keySet: Boolean(process.env.FAST2SMS_API_KEY),
+    keySet: Boolean(keys.FAST2SMS_API_KEY),
     callPaise: Number(row?.call_paise ?? 0),
     messagePaise: Number(row?.message_paise ?? 0),
-    smsReady: Boolean(process.env.FAST2SMS_API_KEY && process.env.FAST2SMS_SENDER_ID && process.env.FAST2SMS_TEMPLATE_ID),
+    smsReady: Boolean(keys.FAST2SMS_API_KEY && keys.FAST2SMS_SENDER_ID && keys.FAST2SMS_TEMPLATE_ID),
   };
 }
 
@@ -211,6 +225,7 @@ export async function textAbsentParent(schoolId: string, learnerId: string, day:
   if (existing[0]) return existing[0].status as CallStatus;
   const choice = await schoolChoice(schoolId);
   if (!choice.messages) return "school_off";
+  if (await onLeave(schoolId, learnerId, day)) return "skipped";
   const gate = await voiceGate();
   if (gate.status === "off" || gate.status === "paused") return gate.status;
   const learner = (await sql<Row>`
@@ -219,9 +234,10 @@ export async function textAbsentParent(schoolId: string, learnerId: string, day:
   if (!learner) return "skipped";
   const phone = tenDigits(String(learner.guardian_phone ?? ""));
   if (!phone) return "no_phone";
-  const sender = process.env.FAST2SMS_SENDER_ID || "";
-  const template = process.env.FAST2SMS_TEMPLATE_ID || "";
-  const key = process.env.FAST2SMS_API_KEY || "";
+  const keys = await serviceKeys(sql);
+  const sender = keys.FAST2SMS_SENDER_ID;
+  const template = keys.FAST2SMS_TEMPLATE_ID;
+  const key = keys.FAST2SMS_API_KEY;
   if (!key || !sender || !template) return "not_configured";
   const id = crypto.randomUUID();
   const locked = await sql`

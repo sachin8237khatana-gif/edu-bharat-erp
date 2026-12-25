@@ -29,6 +29,7 @@ export function AdminCatalog() {
       <PageTitle title="Books and tests" />
       <p className="mb-3 text-sm text-muted">Add a class book or an online test here. It shows for that class in every school of the board you pick. No app update is required. Add the book, then open Pages to upload its PDF.</p>
       <StoreWarning />
+      <p className="mb-3 rounded-card bg-yellow-tint p-3 text-sm">The class-wise NCERT and RBSE names are already here. NCERT does not let any other app hold its books, so upload a PDF only after the publisher gives written permission, or upload your own school’s notes.</p>
       <Tabs items={classes.map((item) => [item, `Class ${item}`] as const)} value={klass} onChange={(item) => { setKlass(item); load(item); }} />
       <Card>
         <h2 className="text-lg">Class {klass}</h2>
@@ -131,7 +132,7 @@ function BookCover({ book, onOpen }: { book: ShelfBook; onOpen: () => void }) {
           <span className="notebook-label block p-3.5">
             <span className="line-clamp-4 text-lg leading-tight font-bold">{book.title}</span>
           </span>
-          <span className="text-sm font-semibold text-white">{book.subject}<span className="block font-normal text-white/90">{book.chapters ? `${book.chapters} chapters` : book.language}</span></span>
+          <span className="text-sm font-semibold text-white">{book.subject}<span className="block font-normal text-white/90">{book.chapters ? `${book.chapters} chapters` : "Learn with AI"}</span></span>
         </span>
       </button>
       {book.body ? <details className="mt-1 text-sm"><summary className="min-h-11 py-2.5 font-semibold text-blue">Short text</summary><p className="whitespace-pre-wrap">{book.body}</p></details> : null}

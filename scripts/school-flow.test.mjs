@@ -67,7 +67,10 @@ test("a class of children ranks, pays, and only sees its board book", async () =
      where b.class_label = '8' and (b.school_id is null or b.school_id = 'sch') and (b.board_id = 'both' or lower(b.board_id) = 'rbse')
      order by title`,
   );
-  assert.deepEqual(books.rows.map((row) => row.title), ["RBSE Maths"]);
+  const titles = books.rows.map((row) => row.title);
+  assert.ok(titles.includes("RBSE Maths"));
+  // The class-wise list adds RBSE names of its own. No CBSE title may come with them.
+  assert.ok(!titles.includes("CBSE Maths") && !titles.includes("Ganita Prakash"));
 
   const teacher = await pg.query(`select assigned_classes from staff where user_id = 'teacher' and school_id = 'sch'`);
   assert.equal(teacher.rows[0].assigned_classes, "8");

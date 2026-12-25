@@ -218,11 +218,34 @@
   }
 }
 
+.print-only {
+  display: none;
+}
+
 @media print {
-  header, nav, aside, .no-print {
+  body > * header.sticky, nav, aside, .no-print {
     display: none !important;
+  }
+  .print-only {
+    display: block !important;
   }
   body {
     background: white;
+    color: black;
+  }
+  main {
+    padding: 0 !important;
+  }
+  article {
+    box-shadow: none !important;
+    break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  /* Two ID cards across an A4 sheet. */
+  .print-cards {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 6mm;
   }
 }

@@ -1,6 +1,7 @@
 import "@tanstack/react-start/server-only";
 import { getSql } from "@/lib/db";
 import { completeChat } from "./gateway";
+import { absenceText, asksWhoIsAbsent } from "./power";
 
 type Row = Record<string, unknown>;
 type Sql = Awaited<ReturnType<typeof getSql>>;
@@ -60,6 +61,11 @@ export async function askCampus(userId: string, question: string, lang: "hi" | "
     await office(sql, userId, schoolId);
   }
   const facts = await loadFacts(sql, userId, schoolId, role, String(profile.active_learner_id || ""), lang);
+  if (role !== "parent" && role !== "student" && asksWhoIsAbsent(question)) {
+    const { absenceReport } = await import("./principal.server");
+    const report = await absenceReport(userId, { schoolId, days: 30, classLabel: "" });
+    return { text: absenceText(report, lang === "hi" || /[\u0900-\u097F]/.test(question)), source: "records" as const, reviewed: false };
+  }
   const creative = /lesson|worksheet|question paper|practice test|prashn|प्रश्न पत्र|पाठ योजना|वर्कशीट|बनाओ/i.test(question);
   let text = answerFromRecords(facts, question);
   let source: "records" | "draft" = "records";
@@ -247,13 +253,8 @@ async function draftWithModel(sql: Sql, userId: string, schoolId: string, questi
     alias: "smart_teacher",
     purpose: "lesson_draft",
     maxTokens: 700,
-    messages: [
-      {
-        role: "system",
-        content: `You draft school material for a teacher in ${lang === "hi" ? "Hindi" : "English"}. Use only this campus summary. Do not invent student names, fees, or government dates. End with: A teacher must check this before it is used. Campus: ${facts.schoolName}. Classes: ${facts.classes.map((row) => row.label).join(", ") || "not listed"}.`,
-      },
-      { role: "user", content: question },
-    ],
+    system: `You draft school material for a teacher in ${lang === "hi" ? "Hindi" : "English"}. Use only this campus summary. Do not invent student names, fees, or government dates. End with: A teacher must check this before it is used. Campus: ${facts.schoolName}. Classes: ${facts.classes.map((row) => row.label).join(", ") || "not listed"}.`,
+    messages: [{ role: "user", content: question }],
   });
   if (!result.ok) {
     const fallback = lang === "hi"

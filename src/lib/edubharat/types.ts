@@ -113,6 +113,7 @@ export type Invoice = {
   referenceNo: string | null;
   receiptNo: string | null;
   paidOn: string | null;
+  dueOn: string | null;
 };
 
 export type Notice = {
@@ -427,6 +428,8 @@ export type Workspace = {
   quizzes: QuizScore[];
   aiUsedToday: number;
   aiDailyCap: number;
+  /** Features Edu Bharat has switched off for the open school. */
+  offFeatures: string[];
   foundingSlotsLeft: number;
   dbSource: string;
   today: string;

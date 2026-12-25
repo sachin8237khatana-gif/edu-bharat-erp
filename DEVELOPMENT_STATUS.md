@@ -24,12 +24,26 @@ Web platform for students, parents, teachers, school offices and the platform te
 - CSV import for students, staff, fees, and marks, with column matching and a skipped-row report. Excel files should be saved as CSV first. There is no separate `.xlsx` reader.
 - CSV export for students, fee defaulters, attendance, and marks. Print or save PDF uses the browser print dialog. That is not a generated Hindi PDF file.
 - Backup JSON of students, attendance, and fee rows. Restore adds rows and does not delete what is already there. Paper files are not inside the backup.
-- Printouts: report card lines, fee note, and a QR student card. The UPI QR is the school's own `upi://` link. Edu Bharat does not collect the money.
+- Printouts: report card, fee receipt, and QR student cards with a photo. The UPI QR is the school's own `upi://` link. Edu Bharat does not collect the money.
 - Fast attendance: mark a whole class present, or scan a card QR. The code is signed for that school.
 - WhatsApp and SMS are one-parent links (`wa.me` and the phone's message app). There is no SMS gateway.
 - Student papers: checklist, camera or file upload, JPG/PNG/PDF up to 1.2 MB, photos reduced on the phone, private database storage (not a public file link), verify or reject, masked Aadhaar-like numbers, download folder as a zip, access log. A file saved while offline is uploaded when the network returns.
 - A parent or student invite can name one child. Accepting that code links the account to that child. Papers and the family desk only open a linked child. The campus owner can still open every child.
 - Platform desk, AI setup: providers, model aliases, prompts, usage counts, and suspend or reopen a campus. API keys are encrypted only when the host sets `EDU_BHARAT_KEY_SECRET`. They are never sent back to the browser. School AI calls go through the server gateway, with a daily cap, and try the next provider on a busy or failed response. If no provider is saved, the built-in teacher uses the platform key.
+
+## Control room, principal's desk and small children (December 2026)
+
+- Platform desk, AI control: add, change, test, order or remove an AI company and its key; ask the company which models the key can use; daily limits; one switch for all AI. Calls: change the Fast2SMS and WhatsApp keys. A key saved in the app is used before the one on the host. Keys are encrypted with `EDU_BHARAT_KEY_SECRET`, or with `BETTER_AUTH_SECRET` where that is not set. If the secret used changes, saved keys must be pasted again.
+- Platform desk, Schools: board, plan, status, trial date, student cap and nine features per school. Changing the board moves that school's children to the new board's books and lessons. The approval page asks for the board.
+- Only the office can mark a fee paid. A parent sends a UPI or bank reference, and the office accepts or refuses it. A receipt has a private link (`/receipt/<token>`), a WhatsApp share, and a direct WhatsApp send that needs a Meta-approved template with six body blanks: school, child, fee, amount, receipt number, link.
+- Who is absent most: ranking, days in a row, class and weekday rates. The AI advice gets student codes, never names, and the ranking itself does not need AI.
+- An approved leave note stops the absence call and SMS for those days.
+- Live classes use the teacher's own Meet, Zoom or YouTube link, or a public meet.jit.si room, where the teacher signs in first. The app does not carry the video itself.
+- Government data makes a UDISE+ student file and a class and category count. The app does not log in to UDISE+ or Shala Darpan. An Aadhaar number is not asked for or stored.
+- New session moves every class up in one step and can be taken back for 7 days. Class 12 stays for its transfer certificates.
+- Little learners (Nursery to class 1) speaks with the phone's own voice. A phone without a Hindi voice shows how to add one.
+- The class-wise book list holds names only. NCERT's notice does not let another website or app host its textbooks, and asks for written permission to link, so no NCERT PDF is in this app and the link button is off until the platform owner turns it on.
+- Photos in `public/photos` are from Unsplash under its free licence: T921iC2fkJk, CoVhe91yY0E, Rd01U0tPmQI, asviIGR3CPE. They show no child.
 
 ## Textbooks and the daily bill
 

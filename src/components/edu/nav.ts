@@ -1,7 +1,7 @@
 import {
-  BookOpen, Bot, BriefcaseBusiness, Building2, Bus, CalendarCheck, ChartNoAxesColumn, ClipboardCheck, ClipboardPen,
-  FileSpreadsheet, FolderOpen, GraduationCap, House, IndianRupee, KeyRound, Landmark, LifeBuoy, LibraryBig, MapPinned,
-  Megaphone, MessagesSquare, NotebookPen, Printer, Shield, Trophy, UserPlus, UserRound, Users, Warehouse, type LucideIcon,
+  Baby, BookOpen, Bot, BriefcaseBusiness, Building2, Bus, CalendarCheck, CalendarX2, ChartNoAxesColumn, ClipboardCheck, ClipboardPen,
+  FileSpreadsheet, FolderOpen, GraduationCap, House, IdCard, Images, IndianRupee, KeyRound, Landmark, LifeBuoy, LibraryBig, MapPinned,
+  Megaphone, MessagesSquare, NotebookPen, NotebookText, PhoneCall, Printer, School, Shield, SlidersHorizontal, Trophy, UserPlus, UserRound, UserX, Users, Video, WalletCards, Warehouse, type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/edubharat/types";
 
@@ -21,9 +21,12 @@ const desks: Record<Role | "school", RawGroup[]> = {
       ["progress", "Progress", "प्रगति", ChartNoAxesColumn],
     ]],
     ["Mine", "मेरा", [
+      ["live", "Live classes", "लाइव कक्षा", Video],
+      ["exams", "Exams and report card", "परीक्षा और रिपोर्ट कार्ड", ClipboardPen],
+      ["photos", "School photos", "स्कूल की तस्वीरें", Images],
       ["papers", "Papers", "काग़ज़ात", FolderOpen],
       ["daily", "Practice and PTM", "अभ्यास और पीटीएम", CalendarCheck],
-      ["more", "Report card and help", "रिपोर्ट कार्ड और मदद", ClipboardCheck],
+      ["more", "Library, bus and help", "पुस्तकालय, बस और मदद", ClipboardCheck],
       ["profile", "Profile", "प्रोफ़ाइल", UserRound],
     ]],
   ],
@@ -35,10 +38,14 @@ const desks: Record<Role | "school", RawGroup[]> = {
       ["messages", "Messages", "संदेश", MessagesSquare],
     ]],
     ["My child", "मेरा बच्चा", [
+      ["leave", "Leave", "छुट्टी", CalendarX2],
+      ["live", "Live classes", "लाइव कक्षा", Video],
+      ["exams", "Exams and report card", "परीक्षा और रिपोर्ट कार्ड", ClipboardPen],
+      ["photos", "School photos", "स्कूल की तस्वीरें", Images],
       ["notices", "Notices", "सूचनाएँ", Megaphone],
       ["papers", "Papers", "काग़ज़ात", FolderOpen],
       ["daily", "Pickup and PTM", "पिकअप और पीटीएम", KeyRound],
-      ["more", "Report card and help", "रिपोर्ट कार्ड और मदद", ClipboardCheck],
+      ["more", "Library, bus and help", "पुस्तकालय, बस और मदद", ClipboardCheck],
       ["ask", "Ask", "पूछें", Bot],
       ["profile", "Profile", "प्रोफ़ाइल", UserRound],
     ]],
@@ -51,6 +58,15 @@ const desks: Record<Role | "school", RawGroup[]> = {
       ["marks", "Marks", "अंक", ClipboardPen],
     ]],
     ["Class work", "कक्षा का काम", [
+      ["live", "Live classes", "लाइव कक्षा", Video],
+      ["qpaper", "Question paper", "प्रश्न पत्र", NotebookText],
+      ["exams", "Exams and report card", "परीक्षा और रिपोर्ट कार्ड", Trophy],
+      ["absence", "Who is absent", "कौन अनुपस्थित", UserX],
+      ["leave", "Leave notes", "छुट्टी के नोट", CalendarX2],
+      ["play", "Little learners", "नन्हे बच्चे", Baby],
+      ["cards", "ID cards", "पहचान पत्र", IdCard],
+      ["batches", "Batches", "बैच", Users],
+      ["photos", "School photos", "स्कूल की तस्वीरें", Images],
       ["books", "Books", "किताबें", LibraryBig],
       ["daily", "Day report", "दिन की रिपोर्ट", ClipboardCheck],
       ["ask", "Ask", "पूछें", Bot],
@@ -61,13 +77,15 @@ const desks: Record<Role | "school", RawGroup[]> = {
     ["Every day", "रोज़", [
       ["overview", "Overview", "झलक", ChartNoAxesColumn],
       ["schools", "Schools", "स्कूल", Building2],
-      ["content", "Books", "किताबें", LibraryBig],
-      ["support", "Support", "सहायता", LifeBuoy],
+      ["ai", "AI control", "एआई कंट्रोल", Bot],
+      ["keys", "Calls", "कॉल", PhoneCall],
     ]],
     ["Platform", "मंच", [
+      ["content", "Books", "किताबें", LibraryBig],
+      ["support", "Support", "सहायता", LifeBuoy],
+      ["prompts", "AI prompts and usage", "एआई प्रॉम्प्ट और उपयोग", SlidersHorizontal],
       ["plans", "Plans", "योजनाएँ", GraduationCap],
       ["district", "Districts", "ज़िले", MapPinned],
-      ["ai", "AI setup", "एआई सेटअप", Bot],
       ["safety", "Safety", "सुरक्षा", Shield],
     ]],
   ],
@@ -78,10 +96,25 @@ const desks: Record<Role | "school", RawGroup[]> = {
       ["academics", "Attendance", "हाज़िरी", CalendarCheck],
       ["fees", "Fees", "फीस", IndianRupee],
     ]],
+    ["Principal", "प्रधानाचार्य", [
+      ["absence", "Who is absent most", "कौन सबसे अनुपस्थित", UserX],
+      ["leave", "Leave notes", "छुट्टी के नोट", CalendarX2],
+      ["exams", "Exams and report card", "परीक्षा और रिपोर्ट कार्ड", ClipboardPen],
+      ["gov", "Government data", "सरकारी डेटा", Landmark],
+      ["cards", "ID cards", "पहचान पत्र", IdCard],
+      ["session", "New session", "नया सत्र", WalletCards],
+    ]],
+    ["Teaching", "पढ़ाई", [
+      ["live", "Live classes", "लाइव कक्षा", Video],
+      ["qpaper", "Question paper", "प्रश्न पत्र", NotebookText],
+      ["books", "Books", "किताबें", LibraryBig],
+      ["batches", "Batches", "बैच", School],
+      ["play", "Little learners", "नन्हे बच्चे", Baby],
+      ["photos", "School photos", "स्कूल की तस्वीरें", Images],
+    ]],
     ["Students", "विद्यार्थी", [
       ["admit", "Admissions", "प्रवेश", UserPlus],
       ["papers", "Papers", "काग़ज़ात", FolderOpen],
-      ["books", "Books", "किताबें", LibraryBig],
       ["results", "Results and duty", "परिणाम और ड्यूटी", Trophy],
       ["records", "Certificates and notices", "प्रमाणपत्र और सूचनाएँ", Megaphone],
     ]],
@@ -91,17 +124,23 @@ const desks: Record<Role | "school", RawGroup[]> = {
       ["more", "Campus tools", "कैंपस के काम", BriefcaseBusiness],
       ["print", "Print", "प्रिंट", Printer],
       ["data", "Import and backup", "डेटा और बैकअप", FileSpreadsheet],
-      ["gov", "UDISE", "यूडाइस", Landmark],
       ["ask", "Ask", "पूछें", Bot],
     ]],
   ],
 };
 
-export function groupsFor(role: Role, lang: "en" | "hi"): Group[] {
-  return (desks[role] ?? desks.school).map(([en, hi, items]) => ({
+/** Which menu item needs which feature. A feature Edu Bharat switched off for a school leaves its menu. */
+const needs: Record<string, string> = { live: "live", play: "play", photos: "photos", qpaper: "papers", batches: "batches" };
+
+export function groupsFor(role: Role, lang: "en" | "hi", options: { off?: string[]; small?: boolean } = {}): Group[] {
+  const off = options.off ?? [];
+  const groups = (desks[role] ?? desks.school).map(([en, hi, items]) => ({
     title: lang === "hi" ? hi : en,
-    items: items.map(([id, itemEn, itemHi, icon]) => ({ id, label: lang === "hi" ? itemHi : itemEn, icon })),
+    items: items.filter(([id]) => !off.includes(needs[id] ?? "")).map(([id, itemEn, itemHi, icon]) => ({ id, label: lang === "hi" ? itemHi : itemEn, icon })),
   }));
+  // A small child gets the listening games in the bottom bar, next to Home.
+  if (options.small && !off.includes("play") && (role === "student" || role === "parent")) groups[0]!.items.splice(1, 0, { id: "play", label: lang === "hi" ? "सुनो-खेलो" : "Play", icon: Baby });
+  return groups.filter((group) => group.items.length);
 }
 
 const roleNames: Record<string, [string, string]> = {

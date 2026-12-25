@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Badge, Btn, Card, Field, Fold, PageTitle, Tabs, toneOf } from "./bits";
+import { Badge, Btn, Card, Field, Fold, PageTitle, Pick, Tabs, toneOf } from "./bits";
 import { useCampus } from "./provider";
 import {
   DOC_CATEGORIES,
@@ -43,11 +43,9 @@ import {
   restoreBackup,
   reviewDocument,
   saveAiPrompt,
-  saveAiProvider,
   saveUpi,
   scanHistory,
   scanRegister,
-  setSchoolState,
   uploadDocument,
 } from "@/lib/edubharat/office-api";
 import { enqueuePaper } from "@/lib/edubharat/paper-queue";
@@ -560,36 +558,16 @@ export function FeeTools() {
 export function AiSettings() {
   const { ws } = useCampus();
   const [desk, setDesk] = useState<Awaited<ReturnType<typeof aiDesk>> | null>(null);
-  const [form, setForm] = useState({ providerName: "openai", baseUrl: "https://api.openai.com/v1", apiKey: "", model: "", alias: "smart_teacher", priority: "10" });
   const [prompt, setPrompt] = useState("");
   const [promptKey, setPromptKey] = useState("smart_teacher");
   useEffect(() => { void aiDesk().then(setDesk).catch(() => setDesk(null)); }, []);
   if (!ws.profile.isPlatformAdmin) return <p>This account is not a platform administrator.</p>;
   return (
     <div>
-      <PageTitle title="AI setup" />
-      <p className="mb-3 max-w-2xl text-sm text-muted">
-        Keys stay on the server. Ask tries the school key first, then Gemini, then OpenRouter, then xAI. If one is down or refuses, the next one answers. Nothing answers until at least one key is set.
-      </p>
+      <PageTitle title="AI prompts and usage" />
       <Card>
-        <p className="text-sm">{desk?.canStoreKeys ? "Key storage is on." : "Key storage is off until EDU_BHARAT_KEY_SECRET is set on the host."}</p>
-        {(desk?.providers ?? []).map((provider) => (
-          <p key={provider.id} className="mt-2 text-sm">{provider.priority}. {provider.name} · {provider.hint} · {provider.baseUrl}</p>
-        ))}
-        {(desk?.models ?? []).map((model) => <p key={`${model.providerId}-${model.alias}`} className="text-sm text-muted">{model.alias} → {model.model}</p>)}
-        <div className="mt-3 grid gap-2 md:grid-cols-2">
-          <Field label="Provider" value={form.providerName} onChange={(event) => setForm({ ...form, providerName: event.target.value })} />
-          <Field label="HTTPS base URL" value={form.baseUrl} onChange={(event) => setForm({ ...form, baseUrl: event.target.value })} />
-          <Field label="API key" type="password" value={form.apiKey} onChange={(event) => setForm({ ...form, apiKey: event.target.value })} />
-          <Field label="Model" value={form.model} onChange={(event) => setForm({ ...form, model: event.target.value })} />
-          <Field label="Alias" value={form.alias} onChange={(event) => setForm({ ...form, alias: event.target.value })} />
-          <Field label="Priority" value={form.priority} onChange={(event) => setForm({ ...form, priority: event.target.value })} />
-        </div>
-        <Btn className="mt-2" onClick={() => void saveAiProvider({ data: { ...form, priority: Number(form.priority) } }).then(() => aiDesk()).then((next) => { setDesk(next); setForm({ ...form, apiKey: "" }); toast("Provider saved"); }).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not save"))}>Save provider</Btn>
-      </Card>
-      <Card className="mt-3">
         <h2 className="text-lg">Prompt</h2>
-        <Field label="Key" value={promptKey} onChange={(event) => setPromptKey(event.target.value)} />
+        <Pick label="Which job" items={[["smart_teacher", "AI teacher"], ["vision_scan", "Reading a register photo"]]} value={promptKey} onChange={setPromptKey} />
         <textarea className="mt-2 min-h-28 w-full rounded-xl border border-line px-3 py-2" value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Use {{classLabel}}, {{stream}}, {{lang}}" />
         <Btn className="mt-2" kind="line" onClick={() => void saveAiPrompt({ data: { promptKey, template: prompt } }).then(() => toast("Prompt saved")).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not save"))}>Save prompt</Btn>
       </Card>
@@ -597,16 +575,6 @@ export function AiSettings() {
         <h2 className="text-lg">Usage</h2>
         <p className="text-xs text-muted">Token counts are what the provider returns. A rupee cost is not invented here.</p>
         {(desk?.usage ?? []).map((row) => <p key={`${row.schoolId}-${row.model}`} className="text-sm">{row.schoolId.slice(0, 8)} · {row.model} · {row.calls} calls · {row.tokens} tokens</p>)}
-      </Card>
-      <Card className="mt-3">
-        <h2 className="text-lg">Campuses</h2>
-        {(ws.directory ?? []).map((row) => (
-          <div key={row.id} className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-            <span>{row.name}</span>
-            <Btn kind="line" onClick={() => void setSchoolState({ data: { schoolId: row.id, status: "suspended", cap: 200 } }).then(() => toast("Suspended"))}>Suspend</Btn>
-            <Btn kind="ghost" onClick={() => void setSchoolState({ data: { schoolId: row.id, status: "trial", cap: 200 } }).then(() => toast("Reopened"))}>Reopen</Btn>
-          </div>
-        ))}
       </Card>
     </div>
   );

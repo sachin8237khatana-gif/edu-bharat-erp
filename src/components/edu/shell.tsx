@@ -6,6 +6,7 @@ import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
 import { markPasswordChanged } from "@/lib/edubharat/platform-api";
 import { formatOrgCode } from "@/lib/edubharat/org-code";
 import { t } from "@/lib/edubharat/i18n";
+import { isSmall } from "@/lib/edubharat/power";
 import type { Role } from "@/lib/edubharat/types";
 import { Empty, Mark } from "./bits";
 import { useCampus } from "./provider";
@@ -15,9 +16,9 @@ import { StudentDesk } from "./student";
 import { DriverDesk, ParentDesk, PlatformDesk, SchoolDesk, TeacherDesk } from "./desks";
 
 export function Shell({ section }: { section: string }) {
-  const { ws, school, sync, queued } = useCampus();
+  const { ws, school, learner, sync, queued } = useCampus();
   const lang = ws.profile.language;
-  const groups = groupsFor(ws.profile.activeRole, lang);
+  const groups = groupsFor(ws.profile.activeRole, lang, { off: ws.offFeatures, small: isSmall(learner?.classLabel ?? "") });
   const items = groups.flatMap((group) => group.items);
   const current = items.some((item) => item.id === section) ? section : (items[0]?.id ?? "home");
   const bar = items.length > 5 ? items.slice(0, 4) : items;

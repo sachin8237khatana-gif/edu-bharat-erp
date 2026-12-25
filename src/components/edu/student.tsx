@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearch } from "@tanstack/react-router";
-import { Camera, ChevronRight, LibraryBig, Mic, SendHorizontal, Volume2 } from "lucide-react";
+import { Bot, Camera, ChevronRight, ClipboardList, Images, LibraryBig, Mic, SendHorizontal, Video, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 import { lessonsFor, stageOf } from "@/lib/edubharat/domain";
 import type { Node, QuizReview } from "@/lib/edubharat/types";
@@ -11,6 +11,11 @@ import { RecentActivity } from "./command-center";
 import { DailyDesk } from "./daily";
 import { MoreDesk } from "./more";
 import { PaperVault } from "./tools";
+import { ExamsDesk, LiveDesk, PhotosDesk } from "./class-desk";
+import { PlayDesk } from "./kids";
+import { Tiles } from "./principal";
+import { useCover } from "./use-cover";
+import { isSmall } from "@/lib/edubharat/power";
 
 export function StudentDesk({ section }: { section: string }) {
   if (section === "learn") return <Learn />;
@@ -20,6 +25,10 @@ export function StudentDesk({ section }: { section: string }) {
   if (section === "papers") return <Papers />;
   if (section === "more") return <MoreDesk />;
   if (section === "daily") return <DailyDesk />;
+  if (section === "live") return <LiveDesk />;
+  if (section === "exams") return <ExamsDesk />;
+  if (section === "photos") return <PhotosDesk />;
+  if (section === "play") return <PlayDesk />;
   return <Home />;
 }
 
@@ -57,31 +66,47 @@ function dueText(days: number, hi: boolean) {
 
 function Home() {
   const { ws, learner, school, setSection, save } = useCampus();
+  const photo = useCover(school?.id);
   const hi = ws.profile.language === "hi";
   if (!learner || !school) return <Empty>This login is not linked to a student yet. Ask the school for an invite that names you.</Empty>;
   const slots = ws.slots.filter((slot) => slot.schoolId === school.id && slot.classLabel === learner.classLabel);
   const homework = ws.homework.filter((item) => item.schoolId === school.id && item.classLabel === learner.classLabel);
   const event = ws.events.find((item) => item.schoolId === school.id && item.day >= ws.today);
   const tasks = ws.planner.filter((task) => task.learnerId === learner.id);
+  const small = isSmall(learner.classLabel) && !(ws.offFeatures ?? []).includes("play");
   return (
     <div>
       <h1 className="sr-only">{hi ? "घर" : "Home"}</h1>
-      <Cover lines={[[hi ? "नाम" : "Name", learner.name], [hi ? "कक्षा" : "Class", `${learner.classLabel} ${learner.section}`], [hi ? "रोल नं." : "Roll no.", learner.rollNo || "—"], [hi ? "बोर्ड" : "Board", learner.boardId.toUpperCase()], [hi ? "सत्र" : "Session", school.academicYear]]} />
+      <Cover photo={photo} lines={[[hi ? "नाम" : "Name", learner.name], [hi ? "कक्षा" : "Class", `${learner.classLabel} ${learner.section}`], [hi ? "रोल नं." : "Roll no.", learner.rollNo || "—"], [hi ? "बोर्ड" : "Board", learner.boardId.toUpperCase()], [hi ? "सत्र" : "Session", school.academicYear]]} />
       {school.sample && !school.sampleAck ? <SampleNote /> : null}
+      {small ? (
+        <button type="button" onClick={() => setSection("play")} className="relative mb-3 block h-40 w-full overflow-hidden rounded-card text-left text-white transition active:scale-[0.99]">
+          <img src="/photos/blocks.webp" alt="" className="absolute inset-0 h-full w-full object-cover object-[60%_55%]" />
+          <span aria-hidden className="absolute inset-0 bg-linear-to-t from-[#17224d] via-[#17224d]/35 to-transparent" />
+          <span className="absolute inset-x-4 bottom-3 flex items-end justify-between gap-3"><span><span className="block text-2xl leading-tight font-bold">{hi ? "सुनो और खेलो" : "Listen and play"}</span><span className="text-white/90">{hi ? "अ आ इ, ए बी सी, गिनती, कविता" : "ABC, अ आ इ, counting, rhymes"}</span></span><Volume2 aria-hidden className="h-8 w-8 shrink-0" /></span>
+        </button>
+      ) : null}
 
       <Card>
         <h2 className="mb-2 text-lg">{hi ? "हाज़िरी" : "Attendance"}</h2>
         <AttendanceStrip learnerId={learner.id} />
       </Card>
 
-      <button type="button" onClick={() => setSection("learn", { module: "books" })} className="mt-3 flex min-h-16 w-full items-center gap-3 rounded-card bg-navy p-4 text-left text-white transition active:scale-[0.99]">
+      {stageOf(learner.classLabel) === "early" ? null : <button type="button" onClick={() => setSection("learn", { module: "books" })} className="mt-3 flex min-h-16 w-full items-center gap-3 rounded-card bg-navy p-4 text-left text-white transition active:scale-[0.99]">
         <LibraryBig aria-hidden className="h-7 w-7 shrink-0" />
         <span className="min-w-0 flex-1">
           <span className="block text-lg leading-tight font-semibold">{hi ? "मेरी किताबें" : "My textbooks"}</span>
           <span className="block text-sm text-white/85">{hi ? "अध्याय चुनें और यहीं पढ़ें" : "Pick a chapter and read it here"}</span>
         </span>
         <ChevronRight aria-hidden className="h-5 w-5 shrink-0" />
-      </button>
+      </button>}
+
+      <Tiles items={[
+        { id: "live", label: hi ? "लाइव कक्षा" : "Live classes", icon: Video, tone: "blue" as const, feature: "live" },
+        { id: "exams", label: hi ? "परीक्षा और रिपोर्ट" : "Exams and report", icon: ClipboardList, tone: "green" as const, feature: "" },
+        { id: "ai", label: hi ? "एआई शिक्षक" : "AI teacher", icon: Bot, tone: "yellow" as const, feature: "ai" },
+        { id: "photos", label: hi ? "स्कूल की तस्वीरें" : "School photos", icon: Images, tone: "red" as const, feature: "photos" },
+      ].filter((item) => !(ws.offFeatures ?? []).includes(item.feature))} />
 
       <SectionTitle title={hi ? "आज की घंटियाँ" : "Today's periods"} />
       {slots.length ? (

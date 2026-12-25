@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getSql, type Sql } from "@/lib/db";
 import { authMiddleware } from "@/lib/auth/middleware";
-import { canStoreKeys, encryptSecret, keyHint } from "./crypto";
+import { canStoreKeys } from "./crypto";
 import { writesAllowed } from "./domain";
 import { noteEvent } from "./events";
 import { attendanceCode, completeChat, readAttendanceCode } from "./gateway";
@@ -666,40 +666,6 @@ export const restoreBackup = createServerFn({ method: "POST" })
     return { ok: true as const, saved, attendance, invoices };
   });
 
-export const saveAiProvider = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator((input: unknown) => {
-    const body = input as { providerName?: string; baseUrl?: string; apiKey?: string; model?: string; alias?: string; priority?: number };
-    const baseUrl = String(body?.baseUrl ?? "").trim();
-    if (!baseUrl.startsWith("https://")) throw new Error("The address must start with https://");
-    return {
-      providerName: String(body?.providerName ?? "openai").slice(0, 40),
-      baseUrl: baseUrl.replace(/\/$/, "").slice(0, 160),
-      apiKey: String(body?.apiKey ?? "").trim(),
-      model: String(body?.model ?? "").trim().slice(0, 80),
-      alias: String(body?.alias ?? "smart_teacher").trim().slice(0, 40),
-      priority: Math.max(1, Math.min(99, Number(body?.priority) || 10)),
-    };
-  })
-  .handler(async ({ context, data }) => {
-    const sql = await getSql();
-    if (!(await admin(sql, context.userId))) throw new Error("Only a platform admin can change AI settings");
-    if (!canStoreKeys()) throw new Error("The host has not set EDU_BHARAT_KEY_SECRET, so a new API key cannot be saved.");
-    if (data.apiKey.length < 8) throw new Error("Paste the provider key once. It is encrypted and not shown again.");
-    const id = crypto.randomUUID();
-    await sql`
-      insert into ai_providers (id, school_id, provider_name, key_ciphertext, key_hint, base_url, is_active, priority)
-      values (${id}, ${null}, ${data.providerName}, ${encryptSecret(data.apiKey)}, ${keyHint(data.apiKey)}, ${data.baseUrl}, ${true}, ${data.priority})
-    `;
-    if (data.model) {
-      await sql`
-        insert into ai_models (id, provider_id, model_name, alias, priority, is_active)
-        values (${crypto.randomUUID()}, ${id}, ${data.model}, ${data.alias}, ${data.priority}, ${true})
-      `;
-    }
-    return { ok: true as const, hint: keyHint(data.apiKey) };
-  });
-
 export const saveAiPrompt = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
@@ -715,32 +681,6 @@ export const saveAiPrompt = createServerFn({ method: "POST" })
     await sql`
       insert into ai_prompts (id, school_id, prompt_key, template_text, version, is_active)
       values (${crypto.randomUUID()}, ${null}, ${data.promptKey}, ${data.template}, ${1}, ${true})
-    `;
-    return { ok: true as const };
-  });
-
-export const setSchoolState = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator((input: unknown) => {
-    const body = input as { schoolId?: string; status?: string; cap?: number };
-    return {
-      schoolId: String(body?.schoolId ?? "").slice(0, 80),
-      status: body?.status === "suspended" ? "suspended" : "trial",
-      cap: Math.max(1, Math.min(5000, Number(body?.cap) || 200)),
-    };
-  })
-  .handler(async ({ context, data }) => {
-    const sql = await getSql();
-    if (!(await admin(sql, context.userId))) throw new Error("Only a platform admin can change a campus");
-    await sql`
-      update schools
-      set student_cap = ${data.cap},
-          status = case
-            when ${data.status === "suspended"} then 'suspended'
-            when status = 'suspended' then 'trial'
-            else status
-          end
-      where id = ${data.schoolId}
     `;
     return { ok: true as const };
   });

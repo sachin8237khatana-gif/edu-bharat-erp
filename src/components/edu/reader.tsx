@@ -6,7 +6,9 @@ import { toast } from "sonner";
 import { openChapter } from "@/lib/edubharat/books-api";
 import { bookChapters, chapterPages } from "@/lib/edubharat/catalog-api";
 import { openPdf } from "@/lib/edubharat/pdf-client";
-import { Btn, Empty, Waiting } from "./bits";
+import { bookLinks } from "@/lib/edubharat/power-api";
+import { Btn, Field, Waiting } from "./bits";
+import { useCampus } from "./provider";
 
 type Book = Awaited<ReturnType<typeof bookChapters>>;
 type Chapter = { title: string; from: number; to: number; doc: PDFDocumentProxy | null; photos: string[] };
@@ -38,6 +40,34 @@ function savedPage(chapterId: string) {
   } catch {
     return 1;
   }
+}
+
+/** A listed book whose pages are not in the app. The child can still learn the chapter with the AI teacher. */
+function BookHelp({ book }: { book: Book }) {
+  const { ws, ask, busy } = useCampus();
+  const hi = ws.profile.language === "hi";
+  const [chapter, setChapter] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [links, setLinks] = useState(false);
+  useEffect(() => { void bookLinks().then((row) => setLinks(row.ncert)).catch(() => undefined); }, []);
+  const family = ws.profile.activeRole === "student" || ws.profile.activeRole === "parent";
+  const send = (kind: string) => void ask(`${kind} Book: ${book.title}, ${book.subject}, class ${book.classLabel} (${book.code || "school"}). Chapter: ${chapter}. Explain in your own words. If you are not sure what this chapter contains, say so.`).then((text) => { if (text) setAnswer(text); });
+  return (
+    <div>
+      <p className="rounded-card bg-blue-tint p-4">{hi ? "इस किताब के पन्ने अभी ऐप में नहीं हैं। अपनी किताब खोलकर अध्याय का नाम लिखें, एआई शिक्षक समझाएगा।" : "The pages of this book are not in the app yet. Open your own book, write the chapter's name, and the AI teacher will explain it."}</p>
+      {family ? (
+        <div className="mt-3 rounded-card bg-surface p-4 shadow-lift">
+          <Field label={hi ? "अध्याय का नाम" : "Chapter name"} value={chapter} onChange={(event) => setChapter(event.target.value)} />
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <Btn disabled={busy || chapter.trim().length < 2} onClick={() => send(hi ? "सरल हिंदी में समझाओ।" : "Explain this chapter simply.")}>{busy ? (hi ? "सोच रहा है…" : "Thinking…") : hi ? "समझाओ" : "Explain it"}</Btn>
+            <Btn kind="line" disabled={busy || chapter.trim().length < 2} onClick={() => send(hi ? "अभ्यास के 5 सवाल दो, जवाब मत बताओ।" : "Give me 5 practice questions without answers.")}>{hi ? "5 सवाल दो" : "Give 5 questions"}</Btn>
+          </div>
+          {answer ? <p role="status" className="mt-3 rounded-xl bg-sunk p-3 whitespace-pre-wrap">{answer}</p> : null}
+        </div>
+      ) : null}
+      {links && book.code === "NCERT" ? <a className="mt-3 flex min-h-12 items-center justify-center rounded-xl border border-line bg-surface font-semibold text-blue" href="https://ncert.nic.in/textbook.php" target="_blank" rel="noreferrer">{hi ? "NCERT की साइट पर पढ़ें" : "Read on the NCERT site"}</a> : null}
+    </div>
+  );
 }
 
 /** Chapter grid, then full-screen pages. Used by a student, a parent, and by staff who check a book. */
@@ -76,7 +106,7 @@ export function BookReader() {
           );
         })}
       </div>
-      {!book.chapters.length ? <Empty>The school has not added pages to this book yet.</Empty> : null}
+      {!book.chapters.length ? <BookHelp book={book} /> : null}
       {place.chapterId ? <ChapterReader key={place.chapterId} chapterId={place.chapterId} bookTitle={book.title} onClose={place.closeChapter} /> : null}
     </div>
   );

@@ -1,68 +1,60 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { decideAdmission, officeAdmissions, saveAdmissionSettings } from "@/lib/edubharat/platform-api";
 import { platformBills, readVoiceSwitch, saveVoiceSwitch } from "@/lib/edubharat/voice-api";
 import { toast } from "sonner";
-import { Phone } from "lucide-react";
+import { CalendarX2, Images, NotebookText, Phone, Trophy, Video } from "lucide-react";
 import { Area, Badge, Btn, Card, Cover, Empty, Field, Fold, Monogram, PageTitle, rupees, shortDay, SectionTitle, Stat, Tabs, toneOf } from "./bits";
 import { RecentActivity } from "./command-center";
 import { AttendanceStrip, LearnerSwitch, SampleBanner } from "./student";
 import { useCampus } from "./provider";
 import { AiSettings, AllPresent, AttendanceExtra, DataDesk, FeeTools, PaperVault, PhoneAlerts, PrintCenter, RegisterScan, SchoolPapers } from "./tools";
-import { CampusAsk, DistrictPulse, GovernmentDesk } from "./intelligence";
+import { CampusAsk, DistrictPulse } from "./intelligence";
 import { AdminCatalog, ClassBooks } from "./catalog";
 import { AdvanceDesk } from "./advance";
 import { ShelfDesk } from "./shelf";
 import { DailyDesk } from "./daily";
 import { OfficeNotices } from "./office-notices";
 import { MoreDesk } from "./more";
+import { AbsenceDesk, BatchDesk, PrincipalHome, SessionDesk, Tiles } from "./principal";
+import { ExamsDesk, LeaveDesk, LiveDesk, PaperDesk, PhotosDesk } from "./class-desk";
+import { CardsDesk, GovDesk } from "./gov";
+import { AiControl, SchoolControls, ServiceKeys } from "./control";
+import { FeesDesk, ParentFees } from "./money";
+import { PlayDesk } from "./kids";
+import { useCover } from "./use-cover";
 import { formatOrgCode } from "@/lib/edubharat/org-code";
+
+/** Desks that the office and the teachers share. The server decides which classes each login may open. */
+function sharedDesk(section: string) {
+  if (section === "absence") return <AbsenceDesk />;
+  if (section === "live") return <LiveDesk />;
+  if (section === "leave") return <LeaveDesk />;
+  if (section === "exams") return <ExamsDesk />;
+  if (section === "qpaper") return <PaperDesk />;
+  if (section === "cards") return <CardsDesk />;
+  if (section === "batches") return <BatchDesk />;
+  if (section === "photos") return <PhotosDesk />;
+  if (section === "play") return <PlayDesk />;
+  return null;
+}
 
 export function ParentDesk({ section }: { section: string }) {
   const { ws, learner, school, save, setSection } = useCampus();
   const hi = ws.profile.language === "hi";
   const [body, setBody] = useState("");
-  const [method, setMethod] = useState("cash");
-  const [refNo, setRefNo] = useState("");
+  const photo = useCover(school?.id);
   if (!school) return null;
   const child = learner;
   const invoices = ws.invoices.filter((row) => row.learnerId === child?.id);
   const scores = ws.scores.filter((row) => row.learnerId === child?.id);
   const notices = ws.notices.filter((row) => row.schoolId === school.id && (row.audience === "all" || row.audience === "parents"));
   const messages = ws.messages.filter((row) => row.schoolId === school.id && row.learnerId === child?.id);
-  if (section === "fees") {
-    return (
-      <div>
-        <PageTitle title="Fees" />
-        <p className="mb-3 max-w-xl text-sm text-muted">
-          Recording a receipt does not charge a card. Edu Bharat is not collecting a payment-gateway fee. A future bank partner would have to show their own charges before any online payment.
-        </p>
-        {invoices.map((invoice) => (
-          <Card key={invoice.id} className="mb-3">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg">{invoice.title}</h2>
-                {invoice.receiptNo ? <p className="text-sm text-muted">Receipt {invoice.receiptNo}</p> : null}
-              </div>
-              <div className="text-right">
-                <p className="text-xl font-bold tabular-nums">{rupees(invoice.amountPaise)}</p>
-                <Badge tone={toneOf(invoice.status)}>{invoice.status}</Badge>
-              </div>
-            </div>
-            {invoice.status !== "paid" ? (
-              <div className="mt-3 grid gap-2 md:grid-cols-3">
-                <Field label="Method" value={method} onChange={(event) => setMethod(event.target.value)} />
-                <Field label="Reference" value={refNo} onChange={(event) => setRefNo(event.target.value)} />
-                <Btn className="self-end" onClick={() => void save({ type: "fee.pay", schoolId: school.id, invoiceId: invoice.id, method, referenceNo: refNo })}>
-                  Record receipt
-                </Btn>
-              </div>
-            ) : null}
-          </Card>
-        ))}
-        {!invoices.length ? <Empty>No fee is recorded for this child.</Empty> : null}
-      </div>
-    );
-  }
+  if (section === "fees") return <ParentFees />;
+  if (section === "leave") return <LeaveDesk />;
+  if (section === "live") return <LiveDesk />;
+  if (section === "exams") return <ExamsDesk />;
+  if (section === "photos") return <PhotosDesk />;
+  if (section === "play") return <PlayDesk />;
   if (section === "messages") {
     return (
       <div>
@@ -136,7 +128,7 @@ export function ParentDesk({ section }: { section: string }) {
   return (
     <div>
       <h1 className="sr-only">{hi ? "घर" : "Home"}</h1>
-      <Cover lines={[[hi ? "नाम" : "Name", child.name], [hi ? "कक्षा" : "Class", `${child.classLabel} ${child.section}`], [hi ? "रोल नं." : "Roll no.", child.rollNo || "—"], [hi ? "बोर्ड" : "Board", child.boardId.toUpperCase()], [hi ? "सत्र" : "Session", school.academicYear]]} />
+      <Cover photo={photo} lines={[[hi ? "नाम" : "Name", child.name], [hi ? "कक्षा" : "Class", `${child.classLabel} ${child.section}`], [hi ? "रोल नं." : "Roll no.", child.rollNo || "—"], [hi ? "बोर्ड" : "Board", child.boardId.toUpperCase()], [hi ? "सत्र" : "Session", school.academicYear]]} />
       <div className="mb-3 empty:hidden"><LearnerSwitch /></div>
       <Card>
         <h2 className="mb-2 text-lg">{hi ? "हाज़िरी" : "Attendance"}</h2>
@@ -149,6 +141,12 @@ export function ParentDesk({ section }: { section: string }) {
         </div>
         <Btn kind={due.length ? "primary" : "line"} onClick={() => setSection("fees")}>{hi ? "फीस देखें" : "See fees"}</Btn>
       </div>
+      <Tiles items={[
+        { id: "leave", label: hi ? "छुट्टी भेजें" : "Send leave", icon: CalendarX2, tone: "red" as const, feature: "" },
+        { id: "live", label: hi ? "लाइव कक्षा" : "Live classes", icon: Video, tone: "blue" as const, feature: "live" },
+        { id: "exams", label: hi ? "रिपोर्ट कार्ड" : "Report card", icon: Trophy, tone: "green" as const, feature: "" },
+        { id: "photos", label: hi ? "स्कूल की तस्वीरें" : "School photos", icon: Images, tone: "yellow" as const, feature: "photos" },
+      ].filter((item) => !(ws.offFeatures ?? []).includes(item.feature))} />
       {homework.length ? <SectionTitle title={hi ? "गृहकार्य" : "Homework"} /> : null}
       {homework.length ? (
         <Card>
@@ -220,6 +218,7 @@ export function TeacherDesk({ section }: { section: string }) {
   const [instructions, setInstructions] = useState("");
   const [feedback, setFeedback] = useState("");
   const [material, setMaterial] = useState("");
+  const photo = useCover(school?.id);
   useEffect(() => {
     if (!school) return;
     const key = "eb-attendance-queue";
@@ -243,6 +242,8 @@ export function TeacherDesk({ section }: { section: string }) {
   if (section === "ask") return <CampusAsk />;
   if (section === "daily") return <DailyDesk />;
   if (section === "books") return <ShelfDesk />;
+  const shared = sharedDesk(section);
+  if (shared) return shared;
   const learners = ws.learners.filter((learner) => learner.schoolId === school.id && learner.classLabel === classLabel);
   const todayRows = ws.attendance.filter((row) => row.day === ws.today);
   if (section === "class") {
@@ -373,7 +374,7 @@ export function TeacherDesk({ section }: { section: string }) {
   return (
     <div>
       <h1 className="sr-only">{hi ? "घर" : "Home"}</h1>
-      <Cover lines={[[hi ? "शिक्षक" : "Teacher", ws.profile.displayName], [hi ? "स्कूल" : "School", school.appDisplayName || school.name], [hi ? "सत्र" : "Session", school.academicYear]]} />
+      <Cover photo={photo} lines={[[hi ? "शिक्षक" : "Teacher", ws.profile.displayName], [hi ? "स्कूल" : "School", school.appDisplayName || school.name], [hi ? "सत्र" : "Session", school.academicYear]]} />
       <button type="button" onClick={() => setSection("class")} className="block w-full rounded-card bg-navy p-4 text-left text-white transition active:scale-[0.99]">
         <span className="flex items-baseline justify-between gap-3">
           <span className="text-xl font-semibold">{marked >= mine.length && mine.length ? (hi ? "हाज़िरी पूरी हुई" : "Attendance is done") : hi ? "हाज़िरी लगाएँ" : "Take attendance"}</span>
@@ -386,6 +387,12 @@ export function TeacherDesk({ section }: { section: string }) {
         <Stat label={hi ? "जाँचना बाक़ी" : "Work to check"} value={waiting} tone={waiting ? "yellow" : "plain"} onClick={() => setSection("homework")} />
         <Stat label={hi ? "दिया गृहकार्य" : "Homework given"} value={ws.homework.filter((item) => item.schoolId === school.id).length} onClick={() => setSection("homework")} />
       </div>
+      <Tiles items={[
+        { id: "live", label: hi ? "लाइव कक्षा" : "Live classes", icon: Video, tone: "blue" as const, feature: "live" },
+        { id: "qpaper", label: hi ? "प्रश्न पत्र" : "Question paper", icon: NotebookText, tone: "yellow" as const, feature: "papers" },
+        { id: "exams", label: hi ? "रिपोर्ट कार्ड" : "Report cards", icon: Trophy, tone: "green" as const, feature: "" },
+        { id: "leave", label: hi ? "छुट्टी के नोट" : "Leave notes", icon: CalendarX2, tone: "red" as const, feature: "" },
+      ].filter((item) => !(ws.offFeatures ?? []).includes(item.feature))} />
       <SectionTitle title={hi ? "कक्षा के लिए नोट" : "Notes for the class"} />
       <Card>
         <ClassPick value={classLabel} onChange={setClassLabel} />
@@ -477,34 +484,25 @@ function ClassPick({ value, onChange }: { value: string; onChange: (value: strin
 export function SchoolDesk({ section }: { section: string }) {
   const { ws, school, setSection } = useCampus();
   const hi = ws.profile.language === "hi";
-  const byClass = useMemo(() => classLabels(ws, school?.id).map((label) => {
-    const ids = new Set(ws.learners.filter((learner) => learner.schoolId === school?.id && learner.classLabel === label).map((learner) => learner.id));
-    const rows = ws.attendance.filter((row) => row.day === ws.today && ids.has(row.learnerId));
-    return {
-      label,
-      total: ids.size,
-      present: rows.filter((row) => row.status === "present").length,
-      late: rows.filter((row) => row.status === "late").length,
-      absent: rows.filter((row) => row.status === "absent").length,
-    };
-  }), [school?.id, ws]);
+  const photo = useCover(school?.id);
   if (!school) return null;
   const learners = ws.learners.filter((learner) => learner.schoolId === school.id);
   const invoices = ws.invoices.filter((row) => row.schoolId === school.id);
   const collected = invoices.filter((row) => row.status === "paid").reduce((sum, row) => sum + row.amountPaise, 0);
   const pending = invoices.filter((row) => row.status !== "paid").reduce((sum, row) => sum + row.amountPaise, 0);
-  const sum = (key: "present" | "late" | "absent") => byClass.reduce((total, row) => total + row[key], 0);
-  const marked = sum("present") + sum("late") + sum("absent");
   if (section === "people") return <People />;
   if (section === "admit") return <Admissions />;
   if (section === "ask") return <CampusAsk />;
-  if (section === "gov") return <GovernmentDesk />;
+  if (section === "gov") return <GovDesk />;
+  if (section === "session") return <SessionDesk />;
+  const shared = sharedDesk(section);
+  if (shared) return shared;
   if (section === "more") return <MoreDesk />;
   if (section === "daily") return <DailyDesk />;
   if (section === "books") return <ShelfDesk />;
   if (section === "results") return <AdvanceDesk />;
   if (section === "academics") return <TeacherDesk section="class" />;
-  if (section === "fees") return <Fees collected={collected} pending={pending} />;
+  if (section === "fees") return <FeesDesk collected={collected} pending={pending} />;
   if (section === "ops") return <Ops />;
   if (section === "records") return <Records />;
   if (section === "data") return <DataDesk />;
@@ -513,40 +511,13 @@ export function SchoolDesk({ section }: { section: string }) {
   return (
     <div>
       <h1 className="sr-only">{hi ? "घर" : "Home"}</h1>
-      <Cover lines={[[hi ? "स्कूल" : "School", school.name], [hi ? "ऑर्ग. आईडी" : "Org. ID", formatOrgCode(school.orgCode) || "—"], [hi ? "सत्र" : "Session", school.academicYear], [hi ? "बोर्ड" : "Board", school.boardId.toUpperCase()], [hi ? "ज़िला" : "District", school.district]]} />
+      <Cover photo={photo} lines={[[hi ? "स्कूल" : "School", school.name], [hi ? "ऑर्ग. आईडी" : "Org. ID", formatOrgCode(school.orgCode) || "—"], [hi ? "सत्र" : "Session", school.academicYear], [hi ? "बोर्ड" : "Board", school.boardId.toUpperCase()], [hi ? "ज़िला" : "District", school.district]]} />
       {school.sample && !school.sampleAck ? <SampleBanner /> : null}
       <OfficeNotices schoolId={school.id} unreadOnly />
-      <Card>
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-lg">{hi ? "आज की हाज़िरी" : "Attendance today"}</h2>
-          <p className="text-sm text-muted tabular-nums">{hi ? `${learners.length} में से ${marked}` : `${marked} of ${learners.length} marked`}</p>
-        </div>
-        <ul className="mt-3 grid gap-2.5 md:grid-cols-2 md:gap-x-6">
-          {byClass.map((row) => (
-            <li key={row.label} className="flex items-center gap-3" aria-label={`Class ${row.label}: ${row.present} present, ${row.late} late, ${row.absent} absent, of ${row.total}`}>
-              <span className="w-16 shrink-0 text-sm font-semibold">{hi ? `कक्षा ${row.label}` : `Class ${row.label}`}</span>
-              <span className="flex h-4 flex-1 overflow-hidden rounded-md bg-sunk">
-                <span className="bg-green" style={{ width: `${(row.present / row.total) * 100}%` }} />
-                <span className="bg-yellow" style={{ width: `${(row.late / row.total) * 100}%` }} />
-                <span className="bg-[#c0273a]" style={{ width: `${(row.absent / row.total) * 100}%` }} />
-              </span>
-              <span className="w-12 shrink-0 text-right text-sm text-muted tabular-nums">{row.present}/{row.total}</span>
-            </li>
-          ))}
-        </ul>
-        {!byClass.length ? <p className="mt-2 text-sm text-muted">Add the first student under People. Attendance starts from there.</p> : null}
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
-          <span className="flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded-sm bg-green" />{hi ? "उपस्थित" : "Present"}</span>
-          <span className="flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded-sm bg-yellow" />{hi ? "देर से" : "Late"}</span>
-          <span className="flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded-sm bg-[#c0273a]" />{hi ? "अनुपस्थित" : "Absent"}</span>
-        </div>
-        <Btn className="mt-3 w-full" kind={marked < learners.length ? "primary" : "line"} onClick={() => setSection("academics")}>{marked < learners.length ? (hi ? "हाज़िरी लगाएँ" : "Take attendance") : hi ? "हाज़िरी देखें" : "See attendance"}</Btn>
-      </Card>
-      <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4">
-        <Stat label={hi ? "विद्यार्थी" : "Students"} value={learners.length} onClick={() => setSection("people")} />
-        <Stat label={hi ? "स्टाफ़" : "Staff"} value={ws.staff.filter((person) => person.schoolId === school.id).length} onClick={() => setSection("people")} />
-        <Stat label={hi ? "बाक़ी फीस" : "Fees pending"} value={rupees(pending)} tone={pending ? "yellow" : "plain"} onClick={() => setSection("fees")} />
-        <Stat label={hi ? "जमा फीस" : "Fees collected"} value={rupees(collected)} tone="green" onClick={() => setSection("fees")} />
+      <PrincipalHome />
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Btn onClick={() => setSection("academics")}>{hi ? "हाज़िरी लगाएँ" : "Take attendance"}</Btn>
+        <Btn kind="line" onClick={() => setSection("people")}>{hi ? `${learners.length} विद्यार्थी` : `${learners.length} students`}</Btn>
       </div>
       {ws.openScans ? (
         <button type="button" onClick={() => setSection("people")} className="mt-3 flex min-h-12 w-full items-center justify-between rounded-card bg-yellow-tint px-4 text-left font-semibold text-marigold">
@@ -734,50 +705,6 @@ function People() {
         <Field label="Join with a code" value={join} onChange={(event) => setJoin(event.target.value)} />
         <Btn className="mt-2" kind="ghost" onClick={() => void save({ type: "invite.accept", code: join })}>Accept invite</Btn>
       </Card> : null}
-    </div>
-  );
-}
-
-function Fees({ collected, pending }: { collected: number; pending: number }) {
-  const { ws, school, save } = useCampus();
-  const [title, setTitle] = useState("January fee");
-  const [amount, setAmount] = useState("500");
-  const [learnerId, setLearnerId] = useState("");
-  const [query, setQuery] = useState("");
-  if (!school) return null;
-  const matches = ws.learners.filter((learner) => learner.schoolId === school.id && `${learner.name} ${learner.classLabel}`.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8);
-  const chosen = ws.learners.find((learner) => learner.id === learnerId);
-  return (
-    <div>
-      <PageTitle title="Fees" />
-      <div className="grid grid-cols-2 gap-2">
-        <Stat label="Pending" value={rupees(pending)} tone={pending ? "yellow" : "plain"} />
-        <Stat label="Collected" value={rupees(collected)} tone="green" />
-      </div>
-      <p className="mt-2 text-sm text-muted">Receipts are school records, not a card charge.</p>
-      <Card className="mt-3">
-        <h2 className="mb-2 text-lg">New invoice</h2>
-        <div className="grid gap-2 md:grid-cols-2">
-          <Field label="Title" value={title} onChange={(event) => setTitle(event.target.value)} />
-          <Field label="Rupees" value={amount} onChange={(event) => setAmount(event.target.value)} />
-          <Field label="Find student" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name or class" />
-        </div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {matches.map((learner) => (
-            <button key={learner.id} type="button" className={`min-h-11 rounded-xl border px-3 text-sm ${learnerId === learner.id ? "border-green bg-mint font-semibold" : "border-line"}`} onClick={() => setLearnerId(learner.id)}>
-              {learner.name} {learner.classLabel}-{learner.section}
-            </button>
-          ))}
-        </div>
-        <Btn className="mt-2" onClick={() => {
-          if (!chosen) {
-            toast.error("Choose the student first.");
-            return;
-          }
-          void save({ type: "fee.create", schoolId: school.id, learnerId, title, amountRupees: Number(amount) || 1 });
-        }}>Create invoice{chosen ? ` for ${chosen.name}` : ""}</Btn>
-      </Card>
-      <FeeTools />
     </div>
   );
 }
@@ -992,24 +919,10 @@ export function PlatformDesk({ section }: { section: string }) {
       </div>
     );
   }
-  if (section === "schools") {
-    return (
-      <div>
-        <PageTitle title="Schools" />
-        <p className="mb-3 text-sm">Founding seats left: {ws.foundingSlotsLeft}. Names below are campuses, not student lists.</p>
-        {(ws.directory ?? []).map((row) => (
-          <Card key={row.id} className="mb-2">
-            <div className="flex items-start justify-between gap-3">
-              <h2 className="text-lg">{row.name}</h2>
-              <Badge tone={toneOf(row.status)}>{row.status}</Badge>
-            </div>
-            <p className="text-sm text-muted">{row.district}, {row.stateName}. {row.students} students on the {row.planId} plan.</p>
-          </Card>
-        ))}
-      </div>
-    );
-  }
-  if (section === "ai") return <AiSettings />;
+  if (section === "schools") return <SchoolControls />;
+  if (section === "ai") return <AiControl />;
+  if (section === "keys") return <ServiceKeys />;
+  if (section === "prompts") return <AiSettings />;
   if (section === "district") return <DistrictPulse />;
   if (section === "support") return <DailyDesk />;
   if (section === "content") return <AdminCatalog />;

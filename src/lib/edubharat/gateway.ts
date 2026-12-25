@@ -16,7 +16,7 @@ export type GatewayMessage = {
   content: string | ChatPart[];
 };
 
-type Route = {
+export type Route = {
   providerName: string;
   baseUrl: string;
   apiKey: string;
@@ -46,7 +46,7 @@ async function promptFor(sql: Sql, schoolId: string | null, key: string, vars: R
   return fill(template, vars);
 }
 
-async function routesFor(sql: Sql, schoolId: string | null, alias: string): Promise<Route[]> {
+export async function routesFor(sql: Sql, schoolId: string | null, alias: string): Promise<Route[]> {
   const rows = await sql<{
     provider_name: string;
     key_ciphertext: string;
@@ -144,7 +144,7 @@ export function anthropicBody(route: Route, messages: GatewayMessage[], maxToken
   };
 }
 
-function readText(providerName: string, payload: unknown): { text: string; tokens: number } {
+export function readText(providerName: string, payload: unknown): { text: string; tokens: number } {
   const body = payload as {
     choices?: { message?: { content?: string } }[];
     content?: { text?: string }[];
@@ -171,13 +171,20 @@ export async function completeChat(
     messages: GatewayMessage[];
     vars?: Record<string, string>;
     maxTokens?: number;
+    /** Replaces the saved prompt for this one job. */
+    system?: string;
+    timeoutMs?: number;
   },
 ): Promise<{ ok: true; text: string; model: string } | { ok: false; error: string }> {
+  const { aiLimits, offFeatures } = await import("./secrets.server");
+  const limits = await aiLimits(sql, AI_DAILY_CAP, SCHOOL_AI_CAP);
+  if (!limits.enabled) return { ok: false, error: "AI is switched off by Edu Bharat for now." };
+  if (input.schoolId && (await offFeatures(sql, input.schoolId)).includes("ai")) return { ok: false, error: "AI is switched off for this school." };
   const usedUser = await sql<{ n: number }>`
     select count(*)::int as n from ai_usage_logs
     where user_id = ${input.userId} and created_at::date = current_date
   `;
-  if (Number(usedUser[0]?.n ?? 0) >= AI_DAILY_CAP) {
+  if (Number(usedUser[0]?.n ?? 0) >= limits.user) {
     return { ok: false, error: "Daily AI limit reached. It resets tomorrow." };
   }
   if (input.schoolId) {
@@ -185,11 +192,11 @@ export async function completeChat(
       select count(*)::int as n from ai_usage_logs
       where school_id = ${input.schoolId} and created_at::date = current_date
     `;
-    if (Number(usedSchool[0]?.n ?? 0) >= SCHOOL_AI_CAP) {
+    if (Number(usedSchool[0]?.n ?? 0) >= limits.school) {
       return { ok: false, error: "This school has reached today's AI limit." };
     }
   }
-  const system = await promptFor(sql, input.schoolId, input.alias, input.vars ?? {});
+  const system = input.system ?? await promptFor(sql, input.schoolId, input.alias, input.vars ?? {});
   const messages: GatewayMessage[] = [{ role: "system", content: system }, ...input.messages.filter((message) => message.role !== "system")];
   const routes = await routesFor(sql, input.schoolId, input.alias);
   if (!routes.length) return { ok: false, error: "AI is not available in this environment yet." };
@@ -200,7 +207,7 @@ export async function completeChat(
     try {
       response = await fetch(spec.url, {
         method: "POST",
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(input.timeoutMs ?? 20000),
         headers: spec.headers,
         body: JSON.stringify(spec.body),
       });

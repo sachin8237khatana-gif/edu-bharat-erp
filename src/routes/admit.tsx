@@ -81,8 +81,10 @@ function Admit() {
 
   return (
     <main className="min-h-dvh bg-bg text-ink">
-      <div className="bg-cover text-white">
-        <Link to="/" className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4">
+      <div className="relative h-36 overflow-hidden bg-cover text-white">
+        <img src="/photos/classroom.webp" alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <span aria-hidden className="absolute inset-0 bg-linear-to-b from-[#0c3a2a]/90 to-[#0c3a2a]/20" />
+        <Link to="/" className="relative mx-auto flex h-14 max-w-3xl items-center gap-3 px-4">
           <Mark className="h-8 w-8 rounded-lg ring-1 ring-white/30" />
           <span className="text-lg font-bold">Edu Bharat</span>
         </Link>

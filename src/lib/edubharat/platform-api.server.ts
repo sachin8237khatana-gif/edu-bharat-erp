@@ -10,7 +10,7 @@ import { PRINCE_DEMO, princeRoster } from "./prince";
 type Row = Record<string, unknown>;
 type Sql = Awaited<ReturnType<typeof getSql>>;
 
-const COVER = "https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=1400&q=80";
+const COVER = "/photos/classroom.webp";
 
 function logoValue(value: string): string {
   if (value.startsWith("https://") && value.length < 500) return value;
@@ -83,6 +83,7 @@ async function openSchool(
     logoUrl: string;
     coverUrl: string;
     color: string;
+    board: string;
     teacher: boolean;
     parent: boolean;
     student: boolean;
@@ -107,7 +108,7 @@ async function openSchool(
       role_teacher, role_parent, role_student, driver_enabled
     ) values (
       ${schoolId}, ${account.userId}, ${input.name}, ${"Main campus"}, ${input.city}, ${"Rajasthan"},
-      ${"rbse"}, ${"Hindi"}, ${"2026-27"}, ${"starter"}, ${"trial"}, ${200}, ${false}, ${false},
+      ${input.board === "cbse" ? "cbse" : "rbse"}, ${"Hindi"}, ${"2026-27"}, ${"starter"}, ${"trial"}, ${200}, ${false}, ${false},
       ${input.mobile}, ${trial.toISOString().slice(0, 10)},
       ${true}, ${input.city}, ${input.logoUrl}, ${input.coverUrl || COVER}, ${input.color || "#145A41"}, ${input.name},
       ${input.teacher}, ${input.parent}, ${input.student}, ${input.driver}
@@ -233,7 +234,7 @@ export async function superAdminHome(userId: string) {
 
 export async function approveSchool(
   userId: string,
-  data: { requestId: string; color: string; coverUrl: string; teacher: boolean; parent: boolean; student: boolean; driver: boolean },
+  data: { requestId: string; board: string; color: string; coverUrl: string; teacher: boolean; parent: boolean; student: boolean; driver: boolean },
 ) {
   const sql = await getSql();
   await assertSuper(sql, userId);
@@ -249,6 +250,7 @@ export async function approveSchool(
     logoUrl: logoValue(String(request.logo_url ?? "")),
     coverUrl: data.coverUrl,
     color: data.color,
+    board: data.board,
     teacher: data.teacher,
     parent: data.parent,
     student: data.student,
@@ -269,7 +271,7 @@ export async function rejectSchool(userId: string, requestId: string) {
 
 export async function addSchool(
   userId: string,
-  data: { name: string; principal: string; email: string; mobile: string; city: string; color: string; coverUrl: string; logoUrl: string },
+  data: { name: string; principal: string; email: string; mobile: string; city: string; board: string; color: string; coverUrl: string; logoUrl: string },
 ) {
   const sql = await getSql();
   await assertSuper(sql, userId);

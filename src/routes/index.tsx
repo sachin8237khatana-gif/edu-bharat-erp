@@ -11,17 +11,17 @@ export const Route = createFileRoute("/")({
 type LiveSchool = Awaited<ReturnType<typeof listLiveSchools>>[number];
 
 const people = [
-  { icon: BriefcaseBusiness, title: "School office", body: "Admissions, attendance by class, fees, certificates, papers and UDISE preparation, from one student list." },
+  { icon: BriefcaseBusiness, title: "School office", body: "See who came today, who is absent most, and which fee is due. Receipts, report cards and the UDISE+ file come from the same list." },
   { icon: NotebookPen, title: "Teacher", body: "Mark a class in a minute, give homework, check the work that comes back, and save marks." },
-  { icon: Users, title: "Parent", body: "One child’s attendance, homework, marks, fee and bus. Nothing about any other child." },
-  { icon: UserRound, title: "Student", body: "Textbooks to read in the app, today’s periods, homework, practice, and an AI teacher at class level." },
+  { icon: Users, title: "Parent", body: "One child’s attendance, homework, marks, fee and bus. Send a leave note from home. Nothing about any other child." },
+  { icon: UserRound, title: "Student", body: "Live classes, homework and an AI teacher at class level. Nursery to class 1 learn by listening and playing." },
   { icon: Bus, title: "Driver", body: "One button to share the bus location with that school’s parents." },
 ];
 
 const lanes = [
-  { id: "academic", title: "Academic", items: [["Lessons and practice", "Live"], ["Documents and papers", "Live"], ["Library books", "Live"], ["Register scanner", "Live"], ["OMR answer sheets", "Coming soon"], ["Slides workspace", "Coming soon"], ["Smart whiteboard", "Coming soon"]] },
-  { id: "operations", title: "Operations", items: [["Admissions", "Live"], ["Students", "Live"], ["Fees and UPI note", "Live"], ["Attendance", "Live"], ["Timetable", "Live"], ["Bus routes", "Live"], ["Live bus map", "Live"], ["Staff and payroll", "Live"], ["Library, hostel, stock", "Live"], ["Expenses and leave", "Live"], ["In-app notices", "Live"]] },
-  { id: "publish", title: "Create and publish", items: [["Notices and results", "Live"], ["Print centre", "Live"], ["WhatsApp share link", "Live"], ["School website", "Coming soon"], ["Poster studio", "Coming soon"], ["Photo gallery", "Coming soon"]] },
+  { id: "academic", title: "Academic", items: [["Lessons and practice", "Live"], ["Documents and papers", "Live"], ["Live classes", "Live"], ["Question paper maker with AI", "Live"], ["Listening games for LKG and UKG", "Live"], ["Exam dates and report cards", "Live"], ["Library books", "Live"], ["Register scanner", "Live"], ["OMR answer sheets", "Coming soon"], ["Slides workspace", "Coming soon"], ["Smart whiteboard", "Coming soon"]] },
+  { id: "operations", title: "Operations", items: [["Admissions", "Live"], ["Students", "Live"], ["Fees and receipts", "Live"], ["Attendance", "Live"], ["Who is absent most", "Live"], ["UDISE+ data file", "Live"], ["ID cards", "Live"], ["New session", "Live"], ["Batches for coaching", "Live"], ["Timetable", "Live"], ["Bus routes", "Live"], ["Live bus map", "Live"], ["Staff and payroll", "Live"], ["Library, hostel, stock", "Live"], ["Expenses and leave", "Live"], ["In-app notices", "Live"]] },
+  { id: "publish", title: "Create and publish", items: [["Notices and results", "Live"], ["Print centre", "Live"], ["WhatsApp share link", "Live"], ["School website", "Coming soon"], ["Poster studio", "Coming soon"], ["Photo gallery", "Live"]] },
 ] as const;
 
 type Lane = (typeof lanes)[number]["id"];
@@ -39,13 +39,15 @@ function Home() {
 
   return (
     <main className="min-h-dvh bg-bg text-ink">
-      <div className="bg-cover text-white">
-        <header className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
+      <div className="relative overflow-hidden bg-cover text-white">
+        <img src="/photos/classroom.webp" alt="" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />
+        <span aria-hidden className="absolute inset-0 bg-linear-to-b from-[#0c3a2a]/85 via-[#0c3a2a]/70 to-[#0c3a2a]/90" />
+        <header className="relative mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
           <Mark className="h-9 w-9 rounded-[0.6rem] ring-1 ring-white/30" />
           <p className="text-xl font-bold">Edu Bharat</p>
           <Link to="/login" search={{ org: "" }} className="ml-auto inline-flex min-h-11 items-center rounded-xl bg-white px-4 font-semibold text-[#145a41]">Sign in</Link>
         </header>
-        <section className="mx-auto grid max-w-6xl gap-8 px-4 pt-8 pb-12 md:grid-cols-[1.1fr_0.9fr] md:items-center md:pt-14 md:pb-20">
+        <section className="relative mx-auto grid max-w-6xl gap-8 px-4 pt-8 pb-12 md:grid-cols-[1.1fr_0.9fr] md:items-center md:pt-14 md:pb-20">
           <div>
             <h1 className="max-w-xl text-[2.6rem] leading-[1.05] font-bold md:text-6xl">The whole school in one app</h1>
             <p className="mt-4 max-w-lg text-lg text-white/90">Attendance, homework, fees, textbooks and notices. The office, teachers, parents and students all work from the same record.</p>
@@ -138,6 +140,6 @@ function Home() {
 
 function Photo({ src, alt, className }: { src: string; alt: string; className?: string }) {
   const [failed, setFailed] = useState(false);
-  if (failed || !src) return <div className={`${className ?? ""} bg-cover`} />;
+  if (failed || !src) return <img src="/photos/classroom.webp" alt={alt} className={className} />;
   return <img src={src} alt={alt} className={className} onError={() => setFailed(true)} />;
 }

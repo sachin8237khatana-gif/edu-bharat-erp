@@ -69,6 +69,7 @@ export const approveSchool = createServerFn({ method: "POST" })
     const body = input as Record<string, unknown>;
     return {
       requestId: clean(body.requestId, 80),
+      board: body.board === "cbse" ? "cbse" : "rbse",
       color: clean(body.color, 20) || "#145A41",
       coverUrl: clean(body.coverUrl, 400),
       teacher: body.teacher !== false,
@@ -100,6 +101,7 @@ export const addSchool = createServerFn({ method: "POST" })
       email: clean(body.email, 120).toLowerCase(),
       mobile: clean(body.mobile, 15),
       city: clean(body.city, 60),
+      board: body.board === "cbse" ? "cbse" : "rbse",
       color: clean(body.color, 20) || "#145A41",
       coverUrl: clean(body.coverUrl, 400),
       logoUrl: logoValue(String(body.logoUrl ?? "")),

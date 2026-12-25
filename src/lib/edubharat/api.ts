@@ -26,7 +26,7 @@ import {
   type ScoreQuestion,
 } from "./domain";
 import { seedSampleCampus } from "./seed";
-import { completeChat } from "./gateway";
+import { completeChat, SCHOOL_AI_CAP } from "./gateway";
 import { noteEvent } from "./events";
 import { assignOrg } from "./identity-api";
 import type {
@@ -494,6 +494,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         referenceNo: asNull(row.reference_no),
         receiptNo: asNull(row.receipt_no),
         paidOn: row.paid_on ? asDate(row.paid_on) : null,
+        dueOn: row.due_on ? asDate(row.due_on) : null,
       }),
     )
     .filter((row) => learnerIds.has(row.learnerId));
@@ -915,6 +916,9 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
     }
   }
   activity.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  const { aiLimits, offFeatures } = await import("./secrets.server");
+  const limits = await aiLimits(sql, AI_DAILY_CAP, SCHOOL_AI_CAP);
+  const off = profile.activeSchoolId ? await offFeatures(sql, profile.activeSchoolId) : [];
 
   return {
     profile,
@@ -956,7 +960,8 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
     progress,
     quizzes,
     aiUsedToday: asNum(used[0]?.n),
-    aiDailyCap: AI_DAILY_CAP,
+    aiDailyCap: limits.user,
+    offFeatures: off,
     foundingSlotsLeft: Math.max(0, FOUNDING_LIMIT - asNum(founding[0]?.n)),
     dbSource,
     today: asDate(todayRow[0]?.today),
@@ -1305,18 +1310,19 @@ async function runAction(
       return { ok: true };
     }
     case "fee.pay": {
-      const learnerIdRow = await sql<Row>`select learner_id from fee_invoices where id = ${action.invoiceId} and school_id = ${schoolId}`;
+      // Only the office can say money arrived. A parent sends a payment reference, and the office checks it.
+      assertCan(role, desk);
+      const learnerIdRow = await sql<Row>`select learner_id, status from fee_invoices where id = ${action.invoiceId} and school_id = ${schoolId}`;
       if (!learnerIdRow[0]) throw new Error("Invoice not found");
-      const learner = await learnerRow(sql, String(learnerIdRow[0].learner_id), schoolId);
-      const parentOk = role === "parent" && canActAsLearner(role, learner, userId);
-      if (!parentOk) assertCan(role, desk);
+      if (String(learnerIdRow[0].status) === "paid") throw new Error("This fee already has a receipt.");
       const receipt = `R-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
       await sql`
         update fee_invoices set
           status = ${"paid"}, method = ${action.method}, reference_no = ${action.referenceNo || null},
           receipt_no = ${receipt}, paid_on = current_date
-        where id = ${action.invoiceId} and school_id = ${schoolId}
+        where id = ${action.invoiceId} and school_id = ${schoolId} and status <> ${"paid"}
       `;
+      await sql`update payment_claims set status = ${"accepted"}, decided_at = now() where invoice_id = ${action.invoiceId} and status = ${"pending"}`;
       await audit(sql, userId, schoolId, "fee.pay", receipt);
       await noteEvent(sql, {
         schoolId,
@@ -1849,6 +1855,8 @@ export const askTeacher = createServerFn({ method: "POST" })
         throw new Error("You cannot use AI for this student");
       }
     }
+    const { aiLimits } = await import("./secrets.server");
+    const cap = (await aiLimits(sql, AI_DAILY_CAP, SCHOOL_AI_CAP)).user;
     const blocked = safetyReply(data.message, data.lang);
     const storedUser = data.message || "Photo question";
     await sql`
@@ -1860,14 +1868,14 @@ export const askTeacher = createServerFn({ method: "POST" })
         insert into ai_messages (id, user_id, learner_id, role, content)
         values (${crypto.randomUUID()}, ${userId}, ${data.learnerId || null}, ${"assistant"}, ${blocked})
       `;
-      return { ok: true as const, text: blocked, used: 0, cap: AI_DAILY_CAP };
+      return { ok: true as const, text: blocked, used: 0, cap };
     }
     const usedRow = await sql<{ n: number }>`
       select count(*)::int as n from ai_logs where user_id = ${userId} and created_at::date = current_date
     `;
     const used = asNum(usedRow[0]?.n);
-    if (used >= AI_DAILY_CAP) {
-      return { ok: false as const, error: "Daily AI limit reached. It resets tomorrow.", used, cap: AI_DAILY_CAP };
+    if (used >= cap) {
+      return { ok: false as const, error: "Daily AI limit reached. It resets tomorrow.", used, cap };
     }
     const history = await sql<Row>`
       select role, content from ai_messages
@@ -1897,10 +1905,10 @@ export const askTeacher = createServerFn({ method: "POST" })
       },
       messages: [...prior, { role: "user", content: userContent }],
     });
-    if (!result.ok) return { ok: false as const, error: result.error, used, cap: AI_DAILY_CAP };
+    if (!result.ok) return { ok: false as const, error: result.error, used, cap };
     await sql`
       insert into ai_messages (id, user_id, learner_id, role, content)
       values (${crypto.randomUUID()}, ${userId}, ${data.learnerId || null}, ${"assistant"}, ${result.text})
     `;
-    return { ok: true as const, text: result.text, used: used + 1, cap: AI_DAILY_CAP };
+    return { ok: true as const, text: result.text, used: used + 1, cap };
   });

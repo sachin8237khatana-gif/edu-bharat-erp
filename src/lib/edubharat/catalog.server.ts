@@ -158,7 +158,7 @@ export async function myBooks(userId: string) {
     where b.class_label = ${learner.classLabel}
       and (b.school_id is null or b.school_id = ${learner.schoolId})
       and (b.board_id = ${"both"} or lower(b.board_id) = ${board})
-    order by b.subject, b.title
+    order by (select count(*) from catalog_chapters c where c.book_id = b.id) = 0, b.subject, b.title
   `;
   return { classLabel: learner.classLabel, board, books: rows.map((row) => ({ ...mapBook(row), board: String(row.board_id), chapters: Number(row.chapters ?? 0) })) };
 }
@@ -382,7 +382,8 @@ export async function bookChapters(userId: string, bookId: string) {
     from catalog_chapters c where c.book_id = ${book.bookId}
     order by c.sort_order
   `;
-  return { title: book.title, chapters: rows.map(mapChapter) };
+  const info = (await sql<Row>`select subject, class_label, code, language from catalog_books where id = ${book.bookId}`)[0];
+  return { title: book.title, subject: String(info?.subject ?? ""), classLabel: String(info?.class_label ?? ""), code: String(info?.code ?? ""), language: String(info?.language ?? ""), chapters: rows.map(mapChapter) };
 }
 
 export async function chapterPages(userId: string, chapterId: string) {

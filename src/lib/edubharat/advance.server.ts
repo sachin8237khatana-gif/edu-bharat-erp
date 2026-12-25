@@ -1,5 +1,6 @@
 import "@tanstack/react-start/server-only";
 import { getSql } from "@/lib/db";
+import { serviceKeys } from "./secrets.server";
 
 type Row = Record<string, unknown>;
 
@@ -216,8 +217,9 @@ export async function postBillNotice(userId: string, schoolId: string) {
 
 export async function sendWhatsApp(userId: string, schoolId: string, phone: string, text: string) {
   if (await memberRole(userId, schoolId) !== "school") throw new Error("Only the school office can send WhatsApp.");
-  const token = process.env.WHATSAPP_TOKEN || "";
-  const phoneId = process.env.WHATSAPP_PHONE_ID || "";
+  const keys = await serviceKeys(await getSql());
+  const token = keys.WHATSAPP_TOKEN;
+  const phoneId = keys.WHATSAPP_PHONE_ID;
   const digits = phone.replace(/\D/g, "").slice(-10);
   if (!token || !phoneId) return { status: "not_configured" as const };
   if (digits.length !== 10) return { status: "no_phone" as const };

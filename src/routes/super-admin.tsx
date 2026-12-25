@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { authClient, signOut } from "@/lib/auth/client";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Mark } from "@/components/edu/bits";
+import { perform } from "@/lib/edubharat/api";
 import { addSchool, approveSchool, openOwnerAccount, rejectSchool, seedPrinceSchool, setSchoolLive, superAdminHome } from "@/lib/edubharat/platform-api";
 
 export const Route = createFileRoute("/super-admin")({
@@ -43,7 +44,8 @@ function SuperAdmin() {
           <h1 className="text-3xl">Platform owner</h1>
           <button type="button" className="ml-auto text-sm font-semibold text-blue" onClick={() => void signOut().then(() => window.location.assign("/super-admin"))}>Sign out</button>
         </div>
-        <p className="mt-2 text-sm text-muted">Approve a school, issue its Organization ID, and turn the public card on or off. WhatsApp delivery is not switched on.</p>
+        <p className="mt-2 text-sm text-muted">Approve a school, issue its Organization ID, and turn the public card on or off.</p>
+        {home ? <button type="button" className="mt-4 flex min-h-16 w-full items-center justify-between gap-3 rounded-card bg-navy px-4 text-left font-semibold text-white" onClick={() => void perform({ data: { type: "profile", activeRole: "platform" } }).then(() => window.location.assign("/app?section=ai")).catch((openError: unknown) => toast.error(openError instanceof Error ? openError.message : "Could not open"))}><span><span className="block text-lg">Open the control room</span><span className="text-sm font-normal text-white/85">AI, calling and WhatsApp keys, school boards, features and notices</span></span><span aria-hidden>›</span></button> : null}
         {error ? <p className="mt-4 rounded-xl bg-yellow-tint p-4 text-sm">{error} Set SUPER_ADMIN_EMAIL on the host to the owner’s email, then sign in again.</p> : null}
         {opened ? <Slip opened={opened} /> : null}
         {home ? (
@@ -148,6 +150,7 @@ function RequestCard({ item, onDone }: { item: Home["requests"][number]; onDone:
       const opened = await approveSchool({
         data: {
           requestId: item.id,
+          board: String(form.get("board") ?? "rbse"),
           color: String(form.get("color") ?? "#145A41"),
           coverUrl: String(form.get("cover") ?? ""),
           teacher: form.get("teacher") === "on",
@@ -169,6 +172,7 @@ function RequestCard({ item, onDone }: { item: Home["requests"][number]; onDone:
       <p className="text-sm text-muted">{item.principalName} · {item.city} · {item.mobile} · {item.email}</p>
       {item.message ? <p className="mt-2 text-sm">{item.message}</p> : null}
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <BoardPick />
         <input name="color" defaultValue="#145A41" className="min-h-11 rounded-xl border border-line px-3" aria-label="Primary color" />
         <input name="cover" placeholder="Cover photo URL, optional" className="min-h-11 rounded-xl border border-line px-3" />
       </div>
@@ -190,7 +194,8 @@ function ManualAdd({ onDone }: { onDone: (opened: Opened) => void }) {
   const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formEl = event.currentTarget;
+    const form = new FormData(formEl);
     setBusy(true);
     try {
       const opened = await addSchool({
@@ -200,13 +205,14 @@ function ManualAdd({ onDone }: { onDone: (opened: Opened) => void }) {
           email: String(form.get("email") ?? ""),
           mobile: String(form.get("mobile") ?? ""),
           city: String(form.get("city") ?? ""),
+          board: String(form.get("board") ?? "rbse"),
           color: "#145A41",
           coverUrl: "",
           logoUrl: "",
         },
       });
       onDone(opened);
-      event.currentTarget.reset();
+      formEl.reset();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not add the school");
     } finally {
@@ -219,10 +225,21 @@ function ManualAdd({ onDone }: { onDone: (opened: Opened) => void }) {
       <input name="name" required placeholder="School name" className="min-h-11 rounded-xl border border-line px-3" />
       <input name="principal" required placeholder="Principal name" className="min-h-11 rounded-xl border border-line px-3" />
       <input name="city" required placeholder="City" className="min-h-11 rounded-xl border border-line px-3" />
+      <BoardPick />
       <input name="mobile" required placeholder="Mobile" className="min-h-11 rounded-xl border border-line px-3" />
       <input name="email" type="email" required placeholder="Office email" className="min-h-11 rounded-xl border border-line px-3" />
       <button type="submit" disabled={busy} className="min-h-12 rounded-xl bg-green font-semibold text-green-ink">Create and issue ID</button>
     </form>
+  );
+}
+
+/** The board decides which books and lessons the school's children see. */
+function BoardPick() {
+  return (
+    <select name="board" aria-label="Board" className="min-h-11 rounded-xl border border-line px-3" defaultValue="rbse">
+      <option value="rbse">RBSE board</option>
+      <option value="cbse">CBSE board</option>
+    </select>
   );
 }
 

@@ -43,7 +43,7 @@ function OfficeMore({ schoolId }: { schoolId: string }) {
   return (
     <div>
       <PageTitle title="Campus tools" />
-      <p className="mb-3 text-sm text-muted">Recognition number is what the school typed. It is not a government verification. Payment gateway, live class video, and WhatsApp API are not connected.</p>
+      <p className="mb-3 text-sm text-muted">Recognition number is what the school typed. It is not a government verification.</p>
       <Fold title="Recognition">
         <form className="mt-2 grid gap-2" onSubmit={(event) => {
           event.preventDefault();
@@ -173,7 +173,7 @@ function FamilyMore({ schoolId, learnerId }: { schoolId: string; learnerId: stri
   if (!home.linked) return <p className="text-sm">This login is not linked to a child.</p>;
   return (
     <div>
-      <PageTitle title="Report card and help" eyebrow={home.name} />
+      <PageTitle title="Library, bus and help" eyebrow={home.name} />
       <Fold title="Report card" open>
         {home.report.map((row) => <p key={row.title} className="text-sm">{row.subject}: {row.title} {row.marks}/{row.max}</p>)}
         {!home.report.length ? <p className="text-sm text-muted">No marks saved yet.</p> : null}

@@ -15,6 +15,7 @@ import { Route as AppRouteImport } from './routes/app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SuperAdminRouteImport } from './routes/super-admin'
+import { Route as ReceiptTokenRouteImport } from './routes/receipt.$token'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronDayBillRouteImport } from './routes/api/cron/day-bill'
 import { Route as SSlugDeskRouteImport } from './routes/s/$slug/$desk'
@@ -51,6 +52,11 @@ const SuperAdminRoute = SuperAdminRouteImport.update({
   path: '/super-admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReceiptTokenRoute = ReceiptTokenRouteImport.update({
+  id: '/receipt/$token',
+  path: '/receipt/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -85,6 +91,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/super-admin': typeof SuperAdminRoute
+  '/receipt/$token': typeof ReceiptTokenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/day-bill': typeof ApiCronDayBillRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
@@ -98,6 +105,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/super-admin': typeof SuperAdminRoute
+  '/receipt/$token': typeof ReceiptTokenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/day-bill': typeof ApiCronDayBillRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
@@ -112,6 +120,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/super-admin': typeof SuperAdminRoute
+  '/receipt/$token': typeof ReceiptTokenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/day-bill': typeof ApiCronDayBillRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
@@ -127,6 +136,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/super-admin'
+    | '/receipt/$token'
     | '/api/auth/$'
     | '/api/cron/day-bill'
     | '/s/$slug/$desk'
@@ -140,6 +150,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/super-admin'
+    | '/receipt/$token'
     | '/api/auth/$'
     | '/api/cron/day-bill'
     | '/s/$slug/$desk'
@@ -153,6 +164,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/super-admin'
+    | '/receipt/$token'
     | '/api/auth/$'
     | '/api/cron/day-bill'
     | '/s/$slug/$desk'
@@ -167,6 +179,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   RegisterRoute: typeof RegisterRoute
   SuperAdminRoute: typeof SuperAdminRoute
+  ReceiptTokenRoute: typeof ReceiptTokenRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronDayBillRoute: typeof ApiCronDayBillRoute
   SSlugDeskRoute: typeof SSlugDeskRouteWithChildren
@@ -215,6 +228,13 @@ declare module '@tanstack/react-router' {
       path: '/super-admin'
       fullPath: '/super-admin'
       preLoaderRoute: typeof SuperAdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/receipt/$token': {
+      id: '/receipt/$token'
+      path: '/receipt/$token'
+      fullPath: '/receipt/$token'
+      preLoaderRoute: typeof ReceiptTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
@@ -274,6 +294,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
   SuperAdminRoute: SuperAdminRoute,
+  ReceiptTokenRoute: ReceiptTokenRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronDayBillRoute: ApiCronDayBillRoute,
   SSlugDeskRoute: SSlugDeskRouteWithChildren,

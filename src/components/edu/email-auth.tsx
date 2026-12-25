@@ -76,7 +76,7 @@ export function EmailAuth({ next }: { next: string }) {
       </form>
       <button
         type="button"
-        className="mt-3 min-h-11 text-sm text-muted underline"
+        className="mt-3 min-h-11 text-sm font-semibold text-blue"
         onClick={() => setMode(mode === "up" ? "in" : "up")}
       >
         {mode === "up" ? "I already have an account" : "Create a new account"}
@@ -88,7 +88,7 @@ export function EmailAuth({ next }: { next: string }) {
               key={provider.providerId}
               type="button"
               onClick={() => signIn(provider.providerId, { callbackURL: next })}
-              className="min-h-11 rounded-full border border-line bg-surface px-4 text-sm"
+              className="min-h-11 rounded-xl border border-line bg-surface px-4 font-semibold"
             >
               Continue with {provider.label}
             </button>

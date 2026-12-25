@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Btn, Card, Field, PageTitle } from "./bits";
+import { Badge, Btn, Card, Field, Fold, PageTitle, Tabs, toneOf } from "./bits";
 import { useCampus } from "./provider";
 import {
   DOC_CATEGORIES,
@@ -123,11 +123,11 @@ export function RegisterScan() {
 
   return (
     <Card className="mt-3">
-      <h2 className="font-display text-2xl">Register scanner</h2>
+      <h2 className="text-lg">Register scanner</h2>
       <p className="mt-1 text-sm text-muted">
         Photograph a paper admission form or a register page. Check every name before it is saved. Nothing is added to the student list until you confirm.
       </p>
-      <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-full bg-green px-4 text-sm text-green-ink">
+      <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-green px-4 font-semibold text-green-ink">
         {busy ? "Reading…" : "Camera or files"}
         <input className="sr-only" type="file" accept="image/*" capture="environment" multiple disabled={busy} onChange={(event) => void onFiles(event.target.files)} />
       </label>
@@ -228,19 +228,19 @@ export function DataDesk() {
 
   return (
     <div>
-      <PageTitle title="Data on this computer" />
+      <PageTitle title="Import and backup" />
       <p className="mb-3 max-w-2xl text-sm text-muted">
         CSV files open in Excel. Map the columns, read the skipped rows, then save. A backup file moves the register between a phone and a computer without a network. Paper files are not inside the backup.
       </p>
       <Card>
-        <h2 className="font-display text-2xl">Import students</h2>
+        <h2 className="text-lg">Import students</h2>
         <input className="mt-2 block text-sm" type="file" accept=".csv,text/csv" onChange={(event) => loadCsv(event.target.files?.[0])} />
         {headers.length ? (
           <div className="mt-3 grid gap-2 md:grid-cols-2">
             {headers.map((header, index) => (
               <label key={`${header}-${index}`} className="text-sm">
                 <span className="text-muted">{header || `Column ${index + 1}`}</span>
-                <select className="mt-1 min-h-11 w-full rounded-2xl border border-line bg-bg px-3" value={mapping[index] ?? ""} onChange={(event) => setMapping((prev) => ({ ...prev, [index]: event.target.value as StudentField | "" }))}>
+                <select className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" value={mapping[index] ?? ""} onChange={(event) => setMapping((prev) => ({ ...prev, [index]: event.target.value as StudentField | "" }))}>
                   <option value="">Skip</option>
                   {STUDENT_FIELDS.map((field) => <option key={field} value={field}>{field}</option>)}
                 </select>
@@ -266,7 +266,7 @@ export function DataDesk() {
       </Card>
       <DeskImport schoolId={school.id} />
       <Card className="mt-3">
-        <h2 className="font-display text-2xl">Export and print</h2>
+        <h2 className="text-lg">Export and print</h2>
         <div className="mt-2 flex flex-wrap gap-2">
           <Btn kind="line" onClick={exportStudents}>Student list</Btn>
           <Btn kind="line" onClick={exportFees}>Fee defaulters</Btn>
@@ -283,7 +283,7 @@ export function DataDesk() {
         </div>
       </Card>
       <Card className="mt-3">
-        <h2 className="font-display text-2xl">Backup and restore</h2>
+        <h2 className="text-lg">Backup and restore</h2>
         <div className="mt-2 flex flex-wrap gap-2">
           <Btn kind="line" onClick={() => void exportBackup({ data: { schoolId: school.id } }).then((file) => download("edu-bharat-backup.json", new Blob([JSON.stringify(file)], { type: "application/json" }))).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Backup failed"))}>Download backup</Btn>
         </div>
@@ -347,11 +347,11 @@ export function PaperVault({ learnerId }: { learnerId: string }) {
       <Card>
         <label className="text-sm">
           <span className="text-muted">Type</span>
-          <select className="mt-1 min-h-11 w-full rounded-2xl border border-line bg-bg px-3" value={category} onChange={(event) => setCategory(event.target.value as (typeof DOC_CATEGORIES)[number])}>
+          <select className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" value={category} onChange={(event) => setCategory(event.target.value as (typeof DOC_CATEGORIES)[number])}>
             {DOC_CATEGORIES.map((item) => <option key={item} value={item}>{item.replaceAll("_", " ")}</option>)}
           </select>
         </label>
-        <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-full border border-line px-4 text-sm">
+        <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-line px-4 font-semibold">
           Camera or file
           <input className="sr-only" type="file" accept="image/*,application/pdf" capture="environment" onChange={(event) => {
             const file = event.target.files?.[0];
@@ -366,10 +366,10 @@ export function PaperVault({ learnerId }: { learnerId: string }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="font-medium">{doc.category.replaceAll("_", " ")}</p>
-              <p className="text-sm text-muted">{maskSensitive(doc.fileName)} · {doc.status}</p>
+              <p className="text-sm text-muted">{maskSensitive(doc.fileName)}</p>
               {doc.rejectionReason ? <p className="text-sm text-marigold">{doc.rejectionReason}</p> : null}
             </div>
-            <span className={`rounded-full px-3 py-1 text-xs ${doc.status === "verified" ? "bg-green text-green-ink" : "border border-line"}`}>{doc.status}</span>
+            <Badge tone={toneOf(doc.status)}>{doc.status}</Badge>
           </div>
           <div className="mt-2 flex flex-wrap gap-2">
             <Btn kind="line" onClick={() => void openDocument({ data: { schoolId: school.id, documentId: doc.id } }).then((opened) => {
@@ -421,7 +421,7 @@ export function PrintCenter() {
     <div>
       <PageTitle title="Printouts" />
       <div className="mb-3 flex flex-wrap items-center gap-2 no-print">
-        <select className="min-h-11 rounded-2xl border border-line bg-bg px-3" value={child.id} onChange={(event) => {
+        <select className="min-h-11 rounded-xl border border-line px-3" value={child.id} onChange={(event) => {
           setPicked(event.target.value);
           void save({ type: "profile", activeLearnerId: event.target.value });
         }}>
@@ -430,8 +430,8 @@ export function PrintCenter() {
         <Btn onClick={() => window.print()}>Print or save PDF</Btn>
       </div>
       <Card>
-        <p className="text-xs tracking-wide text-marigold uppercase">{school.name}</p>
-        <h2 className="font-display text-3xl">{child.name}</h2>
+        <p className="font-semibold text-muted">{school.name}</p>
+        <h2 className="text-2xl">{child.name}</h2>
         <p className="text-sm">Class {child.classLabel}-{child.section} · Roll {child.rollNo}</p>
         <p className="text-sm text-muted">{child.guardianName}{child.motherName ? ` · ${child.motherName}` : ""}{child.address ? ` · ${child.address}` : ""}</p>
         <p className="mt-2 text-sm">Attendance marked present {present} of {total || 0} recorded days.</p>
@@ -445,7 +445,7 @@ export function PrintCenter() {
       </Card>
       {invoice ? (
         <Card className="mt-3">
-          <h2 className="font-display text-2xl">Fee note</h2>
+          <h2 className="text-lg">Fee note</h2>
           <p>{invoice.title} · ₹{invoice.amountPaise / 100}</p>
           <p className="text-sm text-muted">Edu Bharat does not collect this money. {pay ? "The QR opens the school's own UPI app." : "Add the school UPI id before a payment QR can be printed."}</p>
           {pay ? <PayQr uri={pay} /> : null}
@@ -462,22 +462,27 @@ function PayQr({ uri }: { uri: string }) {
   return <img src={src} alt="UPI QR" className="mt-3 h-36 w-36" />;
 }
 
-export function AttendanceExtra({ learnerIds }: { learnerIds: string[] }) {
+export function AllPresent({ learnerIds }: { learnerIds: string[] }) {
+  const { school } = useCampus();
+  const qc = useQueryClient();
+  if (!school) return null;
+  return (
+    <Btn className="mb-3 w-full" kind="line" onClick={() => void markBulk({ data: { schoolId: school.id, learnerIds, status: "present" } }).then(() => qc.invalidateQueries({ queryKey: ["ws"] })).then(() => toast.success("The whole class is marked present.")).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not mark"))}>Mark the whole class present</Btn>
+  );
+}
+
+export function AttendanceExtra() {
   const { school } = useCampus();
   const qc = useQueryClient();
   const [code, setCode] = useState("");
   if (!school) return null;
   return (
-    <Card className="mt-3">
-      <h2 className="font-display text-2xl">Fast attendance</h2>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <Btn kind="line" onClick={() => void markBulk({ data: { schoolId: school.id, learnerIds, status: "present" } }).then(() => qc.invalidateQueries({ queryKey: ["ws"] })).then(() => toast("Marked present")).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not mark"))}>All present</Btn>
-      </div>
+    <Fold title="Scan student cards" hint="Mark present from the QR on a printed card">
       <Field label="QR code text" value={code} onChange={(event) => setCode(event.target.value)} />
       <Btn className="mt-2" kind="line" onClick={() => void markQr({ data: { schoolId: school.id, code } }).then(() => qc.invalidateQueries({ queryKey: ["ws"] })).then(() => toast("Present")).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "QR was not accepted"))}>Mark this QR</Btn>
       <p className="mt-2 text-xs text-muted">Point the phone at a printed card if the browser can read QR, or type the code under the card. The code is signed and only works for this school.</p>
       <QrCamera onCode={(value) => { setCode(value); void markQr({ data: { schoolId: school.id, code: value } }).then(() => toast("Present")).catch(() => undefined); }} />
-    </Card>
+    </Fold>
   );
 }
 
@@ -515,7 +520,7 @@ function QrCamera({ onCode }: { onCode: (value: string) => void }) {
   return (
     <div className="mt-2">
       <Btn kind="ghost" onClick={() => setOn((value) => !value)}>{on ? "Stop camera" : "Open camera"}</Btn>
-      {on ? <video ref={videoRef} className="mt-2 max-h-48 w-full rounded-2xl bg-ink" muted playsInline /> : null}
+      {on ? <video ref={videoRef} className="mt-2 max-h-48 w-full rounded-xl bg-ink" muted playsInline /> : null}
     </div>
   );
 }
@@ -529,7 +534,7 @@ export function FeeTools() {
   const pending = ws.invoices.filter((row) => row.schoolId === school.id && row.status !== "paid");
   return (
     <Card className="mt-3">
-      <h2 className="font-display text-2xl">Parent alerts</h2>
+      <h2 className="text-lg">Parent alerts</h2>
       <p className="text-sm text-muted">These open WhatsApp or the phone's message app. Edu Bharat does not send SMS from a gateway.</p>
       <div className="mt-2 grid gap-2 md:grid-cols-2">
         <Field label="School UPI id" value={upi} onChange={(event) => setUpi(event.target.value)} />
@@ -562,7 +567,7 @@ export function AiSettings() {
   if (!ws.profile.isPlatformAdmin) return <p>This account is not a platform administrator.</p>;
   return (
     <div>
-      <PageTitle title="AI gateway" />
+      <PageTitle title="AI setup" />
       <p className="mb-3 max-w-2xl text-sm text-muted">
         Keys stay on the server. The AI teacher uses a school key if one is saved, otherwise the host key in GEMINI_API_KEY, then OPENROUTER_API_KEY, then XAI_API_KEY. Nothing answers until one of those is set.
       </p>
@@ -583,18 +588,18 @@ export function AiSettings() {
         <Btn className="mt-2" onClick={() => void saveAiProvider({ data: { ...form, priority: Number(form.priority) } }).then(() => aiDesk()).then((next) => { setDesk(next); setForm({ ...form, apiKey: "" }); toast("Provider saved"); }).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not save"))}>Save provider</Btn>
       </Card>
       <Card className="mt-3">
-        <h2 className="font-display text-2xl">Prompt</h2>
+        <h2 className="text-lg">Prompt</h2>
         <Field label="Key" value={promptKey} onChange={(event) => setPromptKey(event.target.value)} />
-        <textarea className="mt-2 min-h-28 w-full rounded-2xl border border-line bg-bg px-3 py-2" value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Use {{classLabel}}, {{stream}}, {{lang}}" />
+        <textarea className="mt-2 min-h-28 w-full rounded-xl border border-line px-3 py-2" value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Use {{classLabel}}, {{stream}}, {{lang}}" />
         <Btn className="mt-2" kind="line" onClick={() => void saveAiPrompt({ data: { promptKey, template: prompt } }).then(() => toast("Prompt saved")).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not save"))}>Save prompt</Btn>
       </Card>
       <Card className="mt-3">
-        <h2 className="font-display text-2xl">Usage</h2>
+        <h2 className="text-lg">Usage</h2>
         <p className="text-xs text-muted">Token counts are what the provider returns. A rupee cost is not invented here.</p>
         {(desk?.usage ?? []).map((row) => <p key={`${row.schoolId}-${row.model}`} className="text-sm">{row.schoolId.slice(0, 8)} · {row.model} · {row.calls} calls · {row.tokens} tokens</p>)}
       </Card>
       <Card className="mt-3">
-        <h2 className="font-display text-2xl">Campuses</h2>
+        <h2 className="text-lg">Campuses</h2>
         {(ws.directory ?? []).map((row) => (
           <div key={row.id} className="mt-2 flex flex-wrap items-center gap-2 text-sm">
             <span>{row.name}</span>
@@ -637,20 +642,16 @@ function DeskImport({ schoolId }: { schoolId: string }) {
 
   return (
     <Card className="mt-3">
-      <h2 className="font-display text-2xl">Staff, fees, and marks</h2>
+      <h2 className="text-lg">Staff, fees, and marks</h2>
       <p className="mt-1 text-sm text-muted">Save the Excel sheet as CSV. Match each column, then read the skipped rows before saving. A student is matched by roll number or full name.</p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {(["staff", "fees", "marks"] as const).map((item) => (
-          <button key={item} type="button" className={`min-h-11 rounded-full px-3 text-sm ${kind === item ? "bg-green text-green-ink" : "border border-line"}`} onClick={() => { setKind(item); setTable([]); setHeaders([]); setReport(""); }}>{item}</button>
-        ))}
-      </div>
+      <div className="mt-2"><Tabs items={[["staff", "Staff"], ["fees", "Fees"], ["marks", "Marks"]] as const} value={kind} onChange={(item) => { setKind(item); setTable([]); setHeaders([]); setReport(""); }} /></div>
       <input className="mt-2 block text-sm" type="file" accept=".csv,text/csv" onChange={(event) => load(event.target.files?.[0])} />
       {headers.length ? (
         <div className="mt-3 grid gap-2 md:grid-cols-2">
           {headers.map((header, index) => (
             <label key={`${header}-${index}`} className="text-sm">
               <span className="text-muted">{header || `Column ${index + 1}`}</span>
-              <select className="mt-1 min-h-11 w-full rounded-2xl border border-line bg-bg px-3" value={mapping[index] ?? ""} onChange={(event) => setMapping((prev) => ({ ...prev, [index]: event.target.value }))}>
+              <select className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" value={mapping[index] ?? ""} onChange={(event) => setMapping((prev) => ({ ...prev, [index]: event.target.value }))}>
                 <option value="">Skip</option>
                 {fields.map((field) => <option key={field} value={field}>{field}</option>)}
               </select>
@@ -690,7 +691,7 @@ export function SchoolPapers() {
     <div>
       <label className="mb-3 block max-w-md text-sm">
         <span className="text-muted">Student</span>
-        <select className="mt-1 min-h-11 w-full rounded-2xl border border-line bg-bg px-3" value={id} onChange={(event) => setId(event.target.value)}>
+        <select className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" value={id} onChange={(event) => setId(event.target.value)}>
           {learners.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.classLabel}-{item.section}</option>)}
         </select>
       </label>
@@ -704,7 +705,7 @@ export function PhoneAlerts({ lines }: { lines: { id: string; label: string; pho
   if (!ready.length) return null;
   return (
     <Card className="mt-3">
-      <h2 className="font-display text-2xl">Parent alerts</h2>
+      <h2 className="text-lg">Parent alerts</h2>
       <p className="text-sm text-muted">Each link opens WhatsApp or the phone's message app for one parent. Edu Bharat does not send the message itself.</p>
       {ready.slice(0, 8).map((line) => {
         const wa = whatsAppLink(line.phone, line.text);

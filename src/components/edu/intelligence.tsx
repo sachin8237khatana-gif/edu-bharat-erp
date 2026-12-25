@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { askCampus, districtPulse, governmentPack, recordGovernmentExport, saveUdiseCode } from "@/lib/edubharat/intelligence-api";
-import { Btn, Card, Field, PageTitle } from "./bits";
+import { Btn, Card, Field, PageTitle, Waiting } from "./bits";
 import { useCampus } from "./provider";
 
 export function CampusAsk() {
@@ -36,7 +36,7 @@ export function CampusAsk() {
             .finally(() => setBusy(false));
         }}>{busy ? "Reading the record…" : "Ask"}</Btn>
         </div>
-        {answer ? <pre className="mt-3 whitespace-pre-wrap text-sm">{answer}</pre> : null}
+        {answer ? <p className="mt-3 rounded-xl bg-blue-tint p-3 whitespace-pre-wrap">{answer}</p> : null}
       </Card>
     </div>
   );
@@ -53,7 +53,7 @@ export function GovernmentDesk() {
       setCode(data.udiseCode);
     }).catch((error) => toast.error(error instanceof Error ? error.message : "Could not open the government file."));
   }, [school]);
-  if (!school || !pack) return <p className="text-sm text-muted">Opening the government file…</p>;
+  if (!school || !pack) return <Waiting label="Opening the government file" />;
   return (
     <div>
       <PageTitle title="UDISE+ preparation" />
@@ -81,7 +81,7 @@ export function GovernmentDesk() {
         </div>
       </Card>
       <Card className="mt-3">
-        <h2 className="font-display text-2xl">Preparation history</h2>
+        <h2 className="text-lg">Preparation history</h2>
         {pack.history.map((row) => <p key={row.at} className="text-sm">{row.kind} · {row.status} · {row.rows} rows</p>)}
         {!pack.history.length ? <p className="text-sm text-muted">No file has been prepared yet.</p> : null}
       </Card>
@@ -100,7 +100,7 @@ export function DistrictPulse() {
       <p className="mb-3 text-sm text-muted">Only school and student counts. No child name, phone, or marks.</p>
       {rows.map((row) => (
         <Card key={row.district} className="mb-2">
-          <p className="font-display text-2xl">{row.district}</p>
+          <p className="text-lg">{row.district}</p>
           <p className="text-sm">{row.schools} schools · {row.students} students</p>
         </Card>
       ))}

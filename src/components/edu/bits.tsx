@@ -1,9 +1,12 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { inr } from "@/lib/edubharat/domain";
 
 export function rupees(paise: number) {
   return inr(paise);
 }
+
+const field = "mt-1 w-full rounded-xl border border-line bg-sunk px-3 text-ink";
 
 export function Btn({
   kind = "primary",
@@ -15,11 +18,11 @@ export function Btn({
       ? "bg-green text-green-ink"
       : kind === "line"
         ? "border border-line bg-surface text-ink"
-        : "text-ink";
+        : "text-blue";
   return (
     <button
       {...props}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium transition hover:opacity-90 disabled:opacity-50 ${look} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[0.95rem] font-semibold transition active:scale-[0.97] disabled:opacity-45 disabled:active:scale-100 ${look} ${className}`}
     />
   );
 }
@@ -28,10 +31,7 @@ export function Field({ label, ...props }: InputHTMLAttributes<HTMLInputElement>
   return (
     <label className="block text-sm">
       <span className="text-muted">{label}</span>
-      <input
-        {...props}
-        className="mt-1 w-full min-h-11 rounded-2xl border border-line bg-bg px-3 text-ink outline-none focus-visible:outline-2 focus-visible:outline-green"
-      />
+      <input {...props} className={`${field} min-h-11`} />
     </label>
   );
 }
@@ -40,28 +40,156 @@ export function Area({ label, ...props }: TextareaHTMLAttributes<HTMLTextAreaEle
   return (
     <label className="block text-sm">
       <span className="text-muted">{label}</span>
-      <textarea
-        {...props}
-        className="mt-1 min-h-24 w-full rounded-2xl border border-line bg-bg px-3 py-2 text-ink outline-none focus-visible:outline-2 focus-visible:outline-green"
-      />
+      <textarea {...props} className={`${field} min-h-24 py-2`} />
     </label>
   );
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-card border border-line bg-surface p-4 ${className}`}>{children}</section>;
+  return <section className={`rounded-card bg-surface p-4 shadow-lift ${className}`}>{children}</section>;
+}
+
+/** A section that opens in place, so a long desk reads as a short list first. Its form keeps what was typed when closed. */
+export function Fold({ title, hint, open = false, children }: { title: string; hint?: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details open={open} className="group mt-3 rounded-card bg-surface shadow-lift">
+      <summary className="flex min-h-14 items-center gap-3 rounded-card px-4 py-3">
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg leading-tight font-semibold">{title}</span>
+          {hint ? <span className="block text-sm text-muted">{hint}</span> : null}
+        </span>
+        <ChevronDown aria-hidden className="h-5 w-5 shrink-0 text-muted transition group-open:rotate-180" />
+      </summary>
+      <div className="px-4 pb-4">{children}</div>
+    </details>
+  );
 }
 
 export function PageTitle({ eyebrow, title, children }: { eyebrow?: string; title: string; children?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
       <div>
-        {eyebrow ? <p className="text-xs tracking-wide text-marigold uppercase">{eyebrow}</p> : null}
-        <h1 className="font-display text-4xl">{title}</h1>
+        <h1 className="text-[1.75rem] leading-tight">{title}</h1>
+        {eyebrow ? <p className="text-sm text-muted">{eyebrow}</p> : null}
       </div>
       {children}
     </div>
   );
+}
+
+export function SectionTitle({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="mt-6 mb-2 flex min-h-8 items-center justify-between gap-3">
+      <h2 className="text-lg">{title}</h2>
+      {children}
+    </div>
+  );
+}
+
+export type Tone = "green" | "red" | "yellow" | "blue" | "plain";
+
+const tones: Record<Tone, string> = {
+  green: "bg-mint text-green",
+  red: "bg-red-tint text-berry",
+  yellow: "bg-yellow-tint text-marigold",
+  blue: "bg-blue-tint text-blue",
+  plain: "bg-sunk text-muted",
+};
+
+/** One ink per meaning. Anything not listed stays plain. */
+export function toneOf(status: string): Tone {
+  const value = status.toLowerCase();
+  if (["present", "paid", "accepted", "verified", "approved", "sent", "active", "live", "done"].includes(value)) return "green";
+  if (["absent", "rejected", "failed", "suspended", "overdue", "due"].includes(value)) return "red";
+  if (["late", "pending", "submitted", "waiting", "returned", "trial", "open", "documents"].includes(value)) return "yellow";
+  return "plain";
+}
+
+export function Badge({ children, tone = "plain" }: { children: ReactNode; tone?: Tone }) {
+  return <span className={`inline-block shrink-0 rounded-md px-2 py-0.5 text-sm font-semibold first-letter:uppercase ${tones[tone]}`}>{children}</span>;
+}
+
+export function Stat({ label, value, tone = "plain", onClick }: { label: string; value: ReactNode; tone?: Tone; onClick?: () => void }) {
+  const text = { green: "text-green", red: "text-berry", yellow: "text-marigold", blue: "text-blue", plain: "text-ink" }[tone];
+  const body = (
+    <>
+      <span className={`block text-[1.6rem] leading-none font-bold tabular-nums ${text}`}>{value}</span>
+      <span className="mt-1 block text-sm leading-tight text-muted">{label}</span>
+    </>
+  );
+  const look = "flex flex-col items-start rounded-card bg-surface p-3 text-left shadow-lift";
+  return onClick ? <button type="button" onClick={onClick} className={`${look} transition active:scale-[0.98]`}>{body}</button> : <div className={look}>{body}</div>;
+}
+
+export function Tabs<T extends string>({ items, value, onChange }: { items: readonly (readonly [T, string])[]; value: T; onChange: (value: T) => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  // Class 10 starts off screen on a phone. Bring the chosen tab to the middle of the row.
+  useEffect(() => {
+    const picked = row.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (row.current && picked) row.current.scrollLeft = picked.offsetLeft - (row.current.clientWidth - picked.clientWidth) / 2;
+  }, [value, items.length]);
+  return (
+    <div ref={row} className="no-bar relative -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 py-1" role="tablist">
+      {items.map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={value === id}
+          onClick={() => onChange(id)}
+          className={`min-h-11 shrink-0 rounded-xl px-4 text-[0.95rem] font-semibold transition active:scale-[0.97] ${value === id ? "border border-navy bg-navy text-white" : "border border-line bg-surface text-muted"}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="rounded-card border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
+      <p>{children}</p>
+      {action ? <div className="mt-3">{action}</div> : null}
+    </div>
+  );
+}
+
+export function Waiting({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label} className="animate-pulse space-y-3">
+      <div className="h-8 w-40 rounded-lg bg-line" />
+      <div className="h-28 rounded-card bg-line/70" />
+      <div className="h-28 rounded-card bg-line/70" />
+    </div>
+  );
+}
+
+const subjectColors: [RegExp, string][] = [
+  [/math|ganit|गणित/i, "#2549c9"],
+  [/science|vigyan|physics|विज्ञान/i, "#14694b"],
+  [/hindi|हिंदी|हिन्दी/i, "#b4491a"],
+  [/english|अंग्रेज/i, "#6a37b0"],
+  [/social|history|geography|sst|civics|सामाजिक/i, "#8a5a00"],
+  [/sanskrit|संस्कृत/i, "#a3245f"],
+  [/chem/i, "#0b7285"],
+  [/bio|environment|evs/i, "#3b7a1a"],
+];
+const spare = ["#2549c9", "#14694b", "#b4491a", "#6a37b0", "#0b7285", "#a3245f"];
+
+/** Every subject keeps one cover colour, the way a child covers notebooks. White text is readable on all of them. */
+export function subjectColor(subject: string) {
+  const known = subjectColors.find(([pattern]) => pattern.test(subject));
+  if (known) return known[1];
+  let sum = 0;
+  for (const char of subject) sum += char.codePointAt(0) ?? 0;
+  return spare[sum % spare.length] ?? spare[0]!;
+}
+
+/** "2026-12-27" reads as "27 Dec" on a phone. */
+export function shortDay(day: string, hi = false) {
+  const date = new Date(`${day.slice(0, 10)}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? day : date.toLocaleDateString(hi ? "hi-IN" : "en-IN", { day: "numeric", month: "short" });
 }
 
 export function Monogram({ name }: { name: string }) {
@@ -73,9 +201,26 @@ export function Monogram({ name }: { name: string }) {
     .join("")
     .toUpperCase();
   return (
-    <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-green/15 font-display text-lg text-green">
+    <div aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-blue-tint font-semibold text-blue">
       {letters}
     </div>
+  );
+}
+
+/** The green cover behind the first screen, with a notebook label that says whose desk this is. */
+export function Cover({ lines, children }: { lines: [string, string][]; children?: ReactNode }) {
+  return (
+    <section className="-mx-4 -mt-4 mb-4 bg-cover px-4 pt-2 pb-5 text-white md:mx-0 md:mt-0 md:rounded-card md:p-6">
+      <dl className="notebook-label mx-auto grid max-w-xl grid-cols-2 gap-x-4 px-6 pt-4 pb-5">
+        {lines.map(([label, value], index) => (
+          <div key={label} className={`flex min-w-0 items-baseline gap-2 border-b border-[#9fb0dd] pt-2 pb-0.5 ${index === 0 || value.length > 14 ? "col-span-2" : ""}`}>
+            <dt className="shrink-0 text-sm text-[#56617f]">{label}</dt>
+            <dd className={`min-w-0 flex-1 truncate font-semibold ${index === 0 ? "text-xl" : ""}`}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {children}
+    </section>
   );
 }
 

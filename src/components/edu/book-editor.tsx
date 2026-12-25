@@ -8,7 +8,7 @@ import { Btn, Card } from "./bits";
 
 type Chapter = Awaited<ReturnType<typeof shelfChapters>>[number];
 
-const input = "min-h-11 rounded-2xl border border-line bg-bg px-3";
+const input = "min-h-11 rounded-xl border border-line px-3";
 const say = (error: unknown, fallback: string) => toast.error(error instanceof Error ? error.message : fallback);
 
 async function shrink(file: File): Promise<string> {
@@ -78,7 +78,7 @@ export function BookEditor({ book, onChanged }: { book: { id: string; title: str
       </form>
       <PdfUpload bookId={book.id} onDone={changed} />
       {chapters.map((chapter) => (
-        <div key={chapter.id} className="rounded-2xl border border-line p-3">
+        <div key={chapter.id} className="rounded-xl border border-line px-3 py-1">
           <button type="button" className="block min-h-11 w-full text-left text-sm" aria-expanded={openId === chapter.id} onClick={() => setOpenId((current) => (current === chapter.id ? "" : chapter.id))}>
             {chapter.title} · {chapter.pdf ? `PDF pages ${chapter.from} to ${chapter.to}` : `${chapter.pages} page photos`}
           </button>

@@ -1,11 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearch } from "@tanstack/react-router";
+import { Camera, ChevronRight, LibraryBig, Mic, SendHorizontal, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 import { lessonsFor, stageOf } from "@/lib/edubharat/domain";
 import type { Node, QuizReview } from "@/lib/edubharat/types";
-import { Area, Btn, Card, Monogram, PageTitle } from "./bits";
+import { Area, Badge, Btn, Card, Cover, Empty, Monogram, PageTitle, SectionTitle, shortDay, subjectColor, Tabs, toneOf } from "./bits";
 import { useCampus } from "./provider";
 import { ClassBooks } from "./catalog";
+import { RecentActivity } from "./command-center";
 import { DailyDesk } from "./daily";
 import { MoreDesk } from "./more";
 import { PaperVault } from "./tools";
@@ -27,68 +29,113 @@ function Papers() {
   return <PaperVault learnerId={learner.id} />;
 }
 
+/** The last recorded days, one box a day, the way a register shows them. */
+export function AttendanceStrip({ learnerId }: { learnerId: string }) {
+  const { ws } = useCampus();
+  const hi = ws.profile.language === "hi";
+  const rows = ws.attendance.filter((row) => row.learnerId === learnerId).sort((a, b) => (a.day < b.day ? -1 : 1)).slice(-7);
+  if (!rows.length) return <p className="text-sm text-muted">{hi ? "इस सप्ताह हाज़िरी नहीं लगी।" : "No attendance marked this week yet."}</p>;
+  const ink = { present: "bg-mint text-green", absent: "bg-red-tint text-berry", late: "bg-yellow-tint text-marigold" } as const;
+  return (
+    <ul className="grid grid-cols-7 gap-1.5">
+      {rows.map((row) => (
+        <li key={row.id} aria-label={`${row.day} ${row.status}`} className={`rounded-lg py-1.5 text-center ${ink[row.status]}`}>
+          <span className="block text-lg leading-tight font-bold">{row.status[0]?.toUpperCase()}</span>
+          <span className="block text-xs">{new Date(`${row.day}T00:00:00`).toLocaleDateString(hi ? "hi-IN" : "en-IN", { weekday: "short" })}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function dueText(days: number, hi: boolean) {
+  if (days < 0) return hi ? "देर हो गई" : "Overdue";
+  if (days === 0) return hi ? "आज" : "Today";
+  if (days === 1) return hi ? "कल" : "Tomorrow";
+  return hi ? `${days} दिन` : `${days} days`;
+}
+
 function Home() {
   const { ws, learner, school, setSection, save } = useCampus();
-  const lang = ws.profile.language;
-  if (!learner || !school) return <p>Choose a student from the school desk.</p>;
+  const hi = ws.profile.language === "hi";
+  if (!learner || !school) return <Empty>This login is not linked to a student yet. Ask the school for an invite that names you.</Empty>;
   const slots = ws.slots.filter((slot) => slot.schoolId === school.id && slot.classLabel === learner.classLabel);
   const homework = ws.homework.filter((item) => item.schoolId === school.id && item.classLabel === learner.classLabel);
-  const event = ws.events.find((item) => item.schoolId === school.id);
+  const event = ws.events.find((item) => item.schoolId === school.id && item.day >= ws.today);
   const tasks = ws.planner.filter((task) => task.learnerId === learner.id);
-  const days = event ? daysUntil(event.day, ws.today) : null;
   return (
     <div>
-      <PageTitle eyebrow={school.district} title={lang === "hi" ? `नमस्ते, ${learner.name.split(" ")[0]}` : `Hello, ${learner.name.split(" ")[0]}`} />
+      <h1 className="sr-only">{hi ? "घर" : "Home"}</h1>
+      <Cover lines={[[hi ? "नाम" : "Name", learner.name], [hi ? "कक्षा" : "Class", `${learner.classLabel} ${learner.section}`], [hi ? "रोल नं." : "Roll no.", learner.rollNo || "—"], [hi ? "बोर्ड" : "Board", learner.boardId.toUpperCase()], [hi ? "सत्र" : "Session", school.academicYear]]} />
       {school.sample && !school.sampleAck ? <SampleNote /> : null}
-      <div className="grid gap-3 md:grid-cols-2">
-        <Card>
-          <p className="text-sm text-muted">Class {learner.classLabel}-{learner.section} · Roll {learner.rollNo}</p>
-          <h2 className="mt-1 font-display text-2xl">{stageLabel(stageOf(learner.classLabel), lang)}</h2>
-          <button type="button" className="mt-4 min-h-11 text-sm text-green" onClick={() => setSection("learn")}>
-            {lang === "hi" ? "आज का पाठ खोलें" : "Open today’s lesson"}
-          </button>
-        </Card>
-        <Card>
-          <p className="text-sm text-muted">{lang === "hi" ? "अवधि" : "Periods"}</p>
-          <ul className="mt-2 space-y-2">
-            {slots.map((slot) => (
-              <li key={slot.id} className="flex justify-between text-sm">
-                <span>{slot.periodNo}. {slot.subject}</span>
-                <span className="text-muted">{slot.teacherName}</span>
-              </li>
-            ))}
-            {!slots.length ? <li className="text-sm text-muted">No periods yet.</li> : null}
-          </ul>
-        </Card>
-        <Card>
-          <p className="text-sm text-muted">{lang === "hi" ? "गृहकार्य" : "Homework"}</p>
-          {homework.map((item) => (
-            <p key={item.id} className="mt-2 text-sm">
-              {item.subject}: {item.title}
-              <span className="text-muted"> · due {item.dueOn}</span>
-            </p>
+
+      <Card>
+        <h2 className="mb-2 text-lg">{hi ? "हाज़िरी" : "Attendance"}</h2>
+        <AttendanceStrip learnerId={learner.id} />
+      </Card>
+
+      <button type="button" onClick={() => setSection("learn", { module: "books" })} className="mt-3 flex min-h-16 w-full items-center gap-3 rounded-card bg-navy p-4 text-left text-white transition active:scale-[0.99]">
+        <LibraryBig aria-hidden className="h-7 w-7 shrink-0" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg leading-tight font-semibold">{hi ? "मेरी किताबें" : "My textbooks"}</span>
+          <span className="block text-sm text-white/85">{hi ? "अध्याय चुनें और यहीं पढ़ें" : "Pick a chapter and read it here"}</span>
+        </span>
+        <ChevronRight aria-hidden className="h-5 w-5 shrink-0" />
+      </button>
+
+      <SectionTitle title={hi ? "आज की घंटियाँ" : "Today's periods"} />
+      {slots.length ? (
+        <ol className="no-bar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          {slots.map((slot) => (
+            <li key={slot.id} className="w-36 shrink-0 overflow-hidden rounded-card bg-surface shadow-lift">
+              <p className="px-3 py-1.5 font-semibold text-white" style={{ background: subjectColor(slot.subject) }}>{hi ? `घंटी ${slot.periodNo}` : `Period ${slot.periodNo}`}</p>
+              <div className="p-3">
+                <p className="leading-tight font-semibold">{slot.subject}</p>
+                <p className="mt-0.5 truncate text-sm text-muted">{slot.teacherName}</p>
+              </div>
+            </li>
           ))}
-          {!homework.length ? <p className="mt-2 text-sm text-muted">Nothing due.</p> : null}
-        </Card>
+        </ol>
+      ) : <Empty>{hi ? "स्कूल ने अभी समय-सारणी नहीं जोड़ी।" : "The school has not added a timetable yet."}</Empty>}
+
+      <SectionTitle title={hi ? "गृहकार्य" : "Homework"} />
+      {homework.length ? (
+        <div className="overflow-hidden rounded-card bg-surface shadow-lift">
+          {homework.slice(0, 5).map((item) => {
+            const sub = ws.submissions.find((entry) => entry.homeworkId === item.id && entry.learnerId === learner.id);
+            const days = daysUntil(item.dueOn, ws.today);
+            return (
+              <button key={item.id} type="button" onClick={() => setSection("learn", { module: "homework" })} className="flex min-h-16 w-full items-center gap-3 border-b border-line px-4 py-2 text-left last:border-0 active:bg-sunk">
+                <span aria-hidden className="h-10 w-1.5 shrink-0 rounded-full" style={{ background: subjectColor(item.subject) }} />
+                <span className="min-w-0 flex-1">
+                  <span className="block leading-tight font-semibold">{item.title}</span>
+                  <span className="block text-sm text-muted">{item.subject}</span>
+                </span>
+                {sub ? <Badge tone={toneOf(sub.status)}>{sub.status}</Badge> : <Badge tone={days < 0 ? "red" : days <= 1 ? "yellow" : "blue"}>{dueText(days, hi)}</Badge>}
+              </button>
+            );
+          })}
+        </div>
+      ) : <Empty>{hi ? "अभी कोई गृहकार्य नहीं है।" : "No homework right now."}</Empty>}
+
+      {tasks.length || event ? <SectionTitle title={hi ? "मेरी योजना" : "My plan"} /> : null}
+      {tasks.length || event ? (
         <Card>
-          <p className="text-sm text-muted">{lang === "hi" ? "योजना" : "Planner"}</p>
-          {tasks.map((task) => (
-            <label key={task.id} className="mt-2 flex min-h-11 items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={task.done}
-                onChange={() => void save({ type: "planner.toggle", schoolId: school.id, taskId: task.id })}
-              />
-              {task.title}
-            </label>
-          ))}
           {event ? (
-            <p className="mt-3 text-sm tabular-nums">
-              {event.title}: {days != null && days >= 0 ? `${days} days` : event.day}
+            <p className="flex items-center justify-between gap-3 pb-1">
+              <span className="font-semibold">{event.title}</span>
+              <Badge tone="blue">{dueText(daysUntil(event.day, ws.today), hi)}</Badge>
             </p>
           ) : null}
+          {tasks.map((task) => (
+            <label key={task.id} className="flex min-h-11 items-center gap-3">
+              <input type="checkbox" checked={task.done} onChange={() => void save({ type: "planner.toggle", schoolId: school.id, taskId: task.id })} />
+              <span className={task.done ? "text-muted line-through" : ""}>{task.title}</span>
+            </label>
+          ))}
         </Card>
-      </div>
+      ) : null}
+      <RecentActivity />
     </div>
   );
 }
@@ -113,41 +160,50 @@ function SampleNote() {
   );
 }
 
+type LearnTab = "lessons" | "homework" | "planner" | "future" | "books";
+const learnTabs: [LearnTab, string, string][] = [
+  ["lessons", "Lessons", "पाठ"],
+  ["books", "Books", "किताबें"],
+  ["homework", "Homework", "गृहकार्य"],
+  ["planner", "Planner", "योजना"],
+  ["future", "Scholarships", "छात्रवृत्ति"],
+];
+
 function Learn() {
   const { ws, learner, school, setSection } = useCampus();
   const search = useSearch({ from: "/app" });
-  const [tab, setTab] = useState<"lessons" | "homework" | "planner" | "future" | "books">("lessons");
-  const lang = ws.profile.language;
+  const hi = ws.profile.language === "hi";
   if (!learner || !school) return null;
+  const tab = learnTabs.find(([id]) => id === search.module)?.[0] ?? "lessons";
   const nodes = lessonsFor(ws.nodes, learner);
   const open = nodes.find((node) => node.id === search.node) ?? null;
+  if (tab === "lessons" && open) return <Lesson node={open} />;
+  if (tab === "books" && search.book) return <ClassBooks />;
   return (
     <div>
-      <PageTitle eyebrow={`Class ${learner.classLabel}`} title={lang === "hi" ? "पढ़ाई" : "Learn"} />
-      <div className="mb-4 flex gap-2 overflow-x-auto">
-        {(["lessons", "books", "homework", "planner", "future"] as const).map((item) => (
-          <button
-            key={item}
-            type="button"
-            onClick={() => setTab(item)}
-            className={`min-h-11 shrink-0 rounded-full px-4 text-sm ${tab === item ? "bg-green text-green-ink" : "border border-line"}`}
-          >
-            {item}
-          </button>
-        ))}
-      </div>
-      {tab === "lessons" && !open ? (
-        <div className="grid gap-3">
-          {nodes.map((node) => (
-            <button key={node.id} type="button" onClick={() => setSection("learn", { node: node.id })} className="rounded-card border border-line bg-surface p-4 text-left">
-              <p className="text-xs text-marigold">{node.subject}</p>
-              <h2 className="font-display text-2xl">{node.chapterTitle}</h2>
-              <p className="text-sm text-muted">{lang === "hi" ? node.summaryHi : node.summaryEn}</p>
-            </button>
-          ))}
+      <PageTitle eyebrow={hi ? `कक्षा ${learner.classLabel}` : `Class ${learner.classLabel}`} title={hi ? "पढ़ाई" : "Learn"} />
+      <Tabs items={learnTabs.map(([id, en, hindi]) => [id, hi ? hindi : en] as const)} value={tab} onChange={(next) => setSection("learn", { module: next })} />
+      {tab === "lessons" ? (
+        <div className="grid gap-3 md:grid-cols-2">
+          {nodes.map((node) => {
+            const done = ws.progress.some((item) => item.learnerId === learner.id && item.nodeId === node.id);
+            return (
+              <button key={node.id} type="button" onClick={() => setSection("learn", { node: node.id })} className="flex overflow-hidden rounded-card bg-surface text-left shadow-lift transition active:scale-[0.99]">
+                <span aria-hidden className="w-2.5 shrink-0" style={{ background: subjectColor(node.subject) }} />
+                <span className="min-w-0 flex-1 p-4">
+                  <span className="flex items-center justify-between gap-2 text-sm font-semibold" style={{ color: ws.profile.theme === "dark" ? undefined : subjectColor(node.subject) }}>
+                    {node.subject}
+                    {done ? <Badge tone="green">{hi ? "पूरा" : "Done"}</Badge> : null}
+                  </span>
+                  <span className="mt-0.5 block text-lg leading-tight font-semibold">{node.chapterTitle}</span>
+                  <span className="mt-1 block text-sm text-muted">{hi ? node.summaryHi : node.summaryEn}</span>
+                </span>
+              </button>
+            );
+          })}
+          {!nodes.length ? <Empty>{hi ? "इस कक्षा के पाठ अभी नहीं हैं। किताबें खोलकर पढ़ें।" : "No lessons for this class yet. Open Books to read your textbook."}</Empty> : null}
         </div>
       ) : null}
-      {tab === "lessons" && open ? <Lesson node={open} /> : null}
       {tab === "books" ? <ClassBooks /> : null}
       {tab === "homework" ? <HomeworkBox /> : null}
       {tab === "planner" ? <PlannerBox /> : null}
@@ -168,11 +224,11 @@ function Lesson({ node }: { node: Node }) {
   const offlineKey = `eb-lesson-${node.id}`;
   return (
     <article>
-      <button type="button" className="text-sm text-green" onClick={() => setSection("learn")}>
+      <button type="button" className="min-h-11 font-semibold text-blue" onClick={() => setSection("learn")}>
         {lang === "hi" ? "सभी पाठ" : "All lessons"}
       </button>
-      <h2 className="mt-2 font-display text-3xl">{node.chapterTitle}</h2>
-      <p className="mt-3 whitespace-pre-wrap leading-relaxed">{lang === "hi" ? node.bodyHi : node.bodyEn}</p>
+      <h1 className="mt-1 text-[1.75rem]">{node.chapterTitle}</h1>
+      <p className="mt-3 max-w-prose text-[1.08rem] leading-relaxed whitespace-pre-wrap">{lang === "hi" ? node.bodyHi : node.bodyEn}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <Btn
           onClick={() => void save({ type: "progress.toggle", schoolId: school.id, learnerId: learner.id, nodeId: node.id })}
@@ -191,13 +247,13 @@ function Lesson({ node }: { node: Node }) {
       </div>
       {questions.length ? (
         <div className="mt-6 space-y-4">
-          <h3 className="font-display text-2xl">{lang === "hi" ? "अभ्यास" : "Practice"}</h3>
+          <h3 className="text-lg">{lang === "hi" ? "अभ्यास" : "Practice"}</h3>
           {questions.map((question) => (
             <Card key={question.id}>
               <p>{lang === "hi" ? question.promptHi : question.promptEn}</p>
               <div className="mt-2 grid gap-2">
                 {question.options.map((option, index) => (
-                  <label key={option} className="flex min-h-11 items-center gap-2 text-sm">
+                  <label key={option} className="flex min-h-12 items-center gap-3 rounded-xl border border-line px-3 has-checked:border-blue has-checked:bg-blue-tint">
                     <input
                       type="radio"
                       name={question.id}
@@ -208,7 +264,7 @@ function Lesson({ node }: { node: Node }) {
                   </label>
                 ))}
               </div>
-              <button type="button" className="mt-2 text-sm text-marigold" onClick={() => setHints((prev) => ({ ...prev, [question.id]: true }))}>
+              <button type="button" className="mt-1 min-h-11 font-semibold text-blue" onClick={() => setHints((prev) => ({ ...prev, [question.id]: true }))}>
                 {lang === "hi" ? "संकेत" : "Hint"}
               </button>
               {hints[question.id] ? <p className="text-sm text-muted">{lang === "hi" ? question.hintHi : question.hintEn}</p> : null}
@@ -233,8 +289,8 @@ function Lesson({ node }: { node: Node }) {
             {lang === "hi" ? "जाँचें" : "Check"}
           </Btn>
           {review?.map((item) => (
-            <p key={item.id} className="text-sm">
-              {item.correct ? "Correct. " : "Not yet. "}
+            <p key={item.id} className={`rounded-xl p-3 ${item.correct ? "bg-mint" : "bg-red-tint"}`}>
+              <strong className={item.correct ? "text-green" : "text-berry"}>{item.correct ? "Correct. " : "Not yet. "}</strong>
               {lang === "hi" ? item.explanationHi : item.explanationEn}
             </p>
           ))}
@@ -258,9 +314,12 @@ function HomeworkBox() {
         const sub = ws.submissions.find((entry) => entry.homeworkId === item.id && entry.learnerId === learner.id);
         return (
           <Card key={item.id}>
-            <h3 className="font-display text-2xl">{item.title}</h3>
-            <p className="text-sm text-muted">{item.subject} · due {item.dueOn}</p>
-            <p className="mt-2 text-sm">{item.instructions}</p>
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="text-lg">{item.title}</h3>
+              {sub ? <Badge tone={toneOf(sub.status)}>{sub.status}</Badge> : <Badge tone="yellow">Not sent</Badge>}
+            </div>
+            <p className="text-sm text-muted">{item.subject}, due {shortDay(item.dueOn)}</p>
+            <p className="mt-2 mb-3">{item.instructions}</p>
             <Area label="Your answer" value={notes[item.id] ?? sub?.note ?? ""} onChange={(event) => setNotes((prev) => ({ ...prev, [item.id]: event.target.value }))} />
             <input
               type="file"
@@ -294,10 +353,11 @@ function HomeworkBox() {
             >
               Submit
             </Btn>
-            {sub ? <p className="mt-2 text-sm text-muted">Status: {sub.status}{sub.feedback ? ` · ${sub.feedback}` : ""}</p> : null}
+            {sub?.feedback ? <p className="mt-3 rounded-xl bg-blue-tint p-3 text-sm"><strong>Teacher:</strong> {sub.feedback}</p> : null}
           </Card>
         );
       })}
+      {!list.length ? <Empty>No homework for class {learner.classLabel} right now.</Empty> : null}
     </div>
   );
 }
@@ -316,7 +376,7 @@ function PlannerBox() {
         </label>
       ))}
       <div className="mt-3 flex gap-2">
-        <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Add a study block" className="min-h-11 flex-1 rounded-full border border-line bg-bg px-3" />
+        <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Add a study block" className="min-h-11 flex-1 rounded-xl border border-line px-3" />
         <Btn
           onClick={() => {
             if (!title.trim()) return;
@@ -340,13 +400,13 @@ function FutureBox() {
     <div className="space-y-3">
       {note ? (
         <Card>
-          <h2 className="font-display text-2xl">{lang === "hi" ? note.titleHi : note.titleEn}</h2>
+          <h2 className="text-lg">{lang === "hi" ? note.titleHi : note.titleEn}</h2>
           <p className="mt-2 text-sm">{lang === "hi" ? note.bodyHi : note.bodyEn}</p>
         </Card>
       ) : null}
       {ws.scholarships.map((item) => (
         <Card key={item.id}>
-          <h3 className="font-display text-xl">{item.title}</h3>
+          <h3 className="text-lg">{item.title}</h3>
           <p className="text-sm text-muted">{item.forClasses}</p>
           <p className="mt-2 text-sm">{item.eligibility}</p>
           <p className="mt-2 text-sm">{item.timingNote}</p>
@@ -375,89 +435,88 @@ function AiTeacher() {
     setText("");
     await ask(message, image);
   }
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [turns.length, busy]);
+
+  function listen() {
+    const host = window as unknown as {
+      SpeechRecognition?: new () => SpeechRec;
+      webkitSpeechRecognition?: new () => SpeechRec;
+    };
+    const Ctor = host.SpeechRecognition || host.webkitSpeechRecognition;
+    if (!Ctor) {
+      toast.error("Voice input is not available in this browser.");
+      return;
+    }
+    const rec = new Ctor();
+    rec.lang = lang === "hi" ? "hi-IN" : "en-IN";
+    rec.onresult = (event) => {
+      const said = event.results[0]?.[0]?.transcript ?? "";
+      setText(said);
+      setListening(false);
+    };
+    rec.onend = () => setListening(false);
+    setListening(true);
+    rec.start();
+  }
+
+  function speak(content: string) {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(content);
+    utterance.lang = lang === "hi" ? "hi-IN" : "en-IN";
+    window.speechSynthesis.speak(utterance);
+  }
+
+  const round = "grid h-11 w-11 shrink-0 place-items-center rounded-full disabled:opacity-45";
   return (
-    <div>
-      <PageTitle eyebrow={`${ws.aiUsedToday}/${ws.aiDailyCap} today`} title={lang === "hi" ? "एआई शिक्षक" : "AI teacher"} />
-      <p className="mb-4 max-w-xl text-sm text-muted">
-        {learner ? `${learner.name}, class ${learner.classLabel}. ` : ""}
-        Answers stay at your class level. Hints come before finished solutions. Spoken playback uses this device, not a server voice.
-      </p>
-      <div className="space-y-3">
-        {turns.map((turn) => (
-          <Card key={turn.id} className={turn.role === "assistant" ? "" : "bg-green/10"}>
-            <p className="whitespace-pre-wrap text-sm">{turn.content}</p>
-            {turn.role === "assistant" ? (
-              <button
-                type="button"
-                className="mt-2 text-sm text-green"
-                onClick={() => {
-                  if (!window.speechSynthesis) return;
-                  window.speechSynthesis.cancel();
-                  const utterance = new SpeechSynthesisUtterance(turn.content);
-                  utterance.lang = lang === "hi" ? "hi-IN" : "en-IN";
-                  window.speechSynthesis.speak(utterance);
-                }}
-              >
-                Listen
-              </button>
-            ) : null}
-          </Card>
+    <div className="mx-auto flex min-h-[calc(100dvh-11rem)] max-w-3xl flex-col">
+      <PageTitle eyebrow={lang === "hi" ? `आज ${ws.aiUsedToday} / ${ws.aiDailyCap} सवाल` : `${ws.aiUsedToday} of ${ws.aiDailyCap} questions used today`} title={lang === "hi" ? "एआई शिक्षक" : "AI teacher"} />
+      <div className="flex-1 space-y-3">
+        {!turns.length ? (
+          <Empty>{lang === "hi" ? "कोई भी सवाल पूछें। पहले संकेत मिलेगा, फिर पूरा हल।" : `Ask anything from your books. Answers stay at class ${learner?.classLabel ?? ""} level, and a hint comes before the full solution.`}</Empty>
+        ) : null}
+        {turns.map((turn) => turn.role === "assistant" ? (
+          <div key={turn.id} className="mr-8 rounded-2xl rounded-bl-md bg-surface p-3 shadow-lift">
+            <p className="whitespace-pre-wrap">{turn.content}</p>
+            <button type="button" className="mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue" onClick={() => speak(turn.content)}>
+              <Volume2 aria-hidden className="h-4 w-4" />
+              {lang === "hi" ? "सुनें" : "Listen"}
+            </button>
+          </div>
+        ) : (
+          <p key={turn.id} className="ml-10 rounded-2xl rounded-br-md bg-green p-3 whitespace-pre-wrap text-green-ink">{turn.content}</p>
         ))}
+        {busy ? <p role="status" className="mr-8 animate-pulse rounded-2xl rounded-bl-md bg-surface p-3 text-muted">{lang === "hi" ? "सोच रहा है…" : "Thinking…"}</p> : null}
+        <div ref={end} className="scroll-mb-40" />
       </div>
-      <div className="mt-4 flex flex-col gap-2">
-        <Area label={lang === "hi" ? "सवाल" : "Question"} value={text} onChange={(event) => setText(event.target.value)} />
-        <div className="flex flex-wrap gap-2">
-          <Btn disabled={busy} onClick={() => void send()}>Ask</Btn>
-          <Btn
-            kind="line"
-            disabled={busy}
-            onClick={() => {
-              const host = window as unknown as {
-                SpeechRecognition?: new () => SpeechRec;
-                webkitSpeechRecognition?: new () => SpeechRec;
-              };
-              const Ctor = host.SpeechRecognition || host.webkitSpeechRecognition;
-              if (!Ctor) {
-                toast.error("Voice input is not available in this browser.");
-                return;
-              }
-              const rec = new Ctor();
-              rec.lang = lang === "hi" ? "hi-IN" : "en-IN";
-              rec.onresult = (event) => {
-                const said = event.results[0]?.[0]?.transcript ?? "";
-                setText(said);
-                setListening(false);
-              };
-              rec.onend = () => setListening(false);
-              setListening(true);
-              rec.start();
-            }}
-          >
-            {listening ? "Listening…" : "Speak"}
-          </Btn>
-          {!ws.profile.lowData ? (
-            <label className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-line px-4 text-sm">
-              Photo
-              <input
-                type="file"
-                accept="image/*"
-                className="sr-only"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (!file) return;
-                  if (file.size > 900_000) {
-                    toast.error("Use a smaller photo.");
-                    return;
-                  }
-                  const reader = new FileReader();
-                  reader.onload = () => void send(text || "Explain this question.", String(reader.result));
-                  reader.readAsDataURL(file);
-                }}
-              />
-            </label>
-          ) : null}
-        </div>
-      </div>
+      <form className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] mt-4 flex items-end gap-1 rounded-3xl border border-line bg-surface p-1.5 shadow-lift md:bottom-4" onSubmit={(event) => { event.preventDefault(); void send(); }}>
+        {!ws.profile.lowData ? (
+          <label className={`${round} cursor-pointer text-muted`}>
+            <Camera aria-hidden className="h-5 w-5" />
+            <span className="sr-only">Photo of a question</span>
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                if (file.size > 900_000) {
+                  toast.error("Use a smaller photo.");
+                  return;
+                }
+                const reader = new FileReader();
+                reader.onload = () => void send(text || "Explain this question.", String(reader.result));
+                reader.readAsDataURL(file);
+              }}
+            />
+          </label>
+        ) : null}
+        <textarea rows={1} value={text} onChange={(event) => setText(event.target.value)} aria-label={lang === "hi" ? "सवाल" : "Question"} placeholder={listening ? "Listening…" : lang === "hi" ? "सवाल लिखें" : "Type your question"} className="field-sizing-content max-h-32 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 outline-none" />
+        <button type="button" aria-label="Speak the question" disabled={busy} onClick={listen} className={`${round} ${listening ? "bg-red-tint text-berry" : "text-muted"}`}><Mic aria-hidden className="h-5 w-5" /></button>
+        <button type="submit" aria-label="Ask" disabled={busy || !text.trim()} className={`${round} bg-green text-green-ink`}><SendHorizontal aria-hidden className="h-5 w-5" /></button>
+      </form>
     </div>
   );
 }
@@ -488,21 +547,25 @@ function Progress() {
       <div className="grid gap-3">
         {stats.map((item) => (
           <Card key={item.subject}>
-            <div className="flex justify-between text-sm">
-              <span>{item.subject}</span>
-              <span className="tabular-nums">{item.done}/{item.total}</span>
+            <div className="flex justify-between">
+              <span className="font-semibold">{item.subject}</span>
+              <span className="text-muted tabular-nums">{item.done} of {item.total} lessons</span>
             </div>
-            <div className="mt-2 h-2 rounded-full bg-line">
-              <div className="h-2 rounded-full bg-green" style={{ width: `${item.total ? (item.done / item.total) * 100 : 0}%` }} />
+            <div className="mt-2 h-3 overflow-hidden rounded-full bg-sunk">
+              <div className="h-full rounded-full" style={{ width: `${item.total ? (item.done / item.total) * 100 : 0}%`, background: subjectColor(item.subject) }} />
             </div>
           </Card>
         ))}
       </div>
       <Card className="mt-3">
-        <h2 className="font-display text-2xl">{lang === "hi" ? "अभ्यास अंक" : "Practice scores"}</h2>
+        <h2 className="text-lg">{lang === "hi" ? "अभ्यास अंक" : "Practice scores"}</h2>
         {ws.quizzes.filter((item) => item.learnerId === learner?.id).slice(0, 6).map((item) => (
-          <p key={`${item.nodeId}-${item.score}`} className="text-sm tabular-nums">{item.nodeId}: {item.score}/{item.total}</p>
+          <p key={`${item.nodeId}-${item.score}`} className="mt-2 flex justify-between gap-3 border-t border-line pt-2">
+            <span>{ws.nodes.find((node) => node.id === item.nodeId)?.chapterTitle ?? item.nodeId}</span>
+            <strong className="tabular-nums">{item.score}/{item.total}</strong>
+          </p>
         ))}
+        {!ws.quizzes.some((item) => item.learnerId === learner?.id) ? <p className="mt-1 text-sm text-muted">{lang === "hi" ? "पाठ के बाद का अभ्यास करें, अंक यहाँ दिखेंगे।" : "Finish the practice after a lesson and the score shows here."}</p> : null}
       </Card>
     </div>
   );
@@ -544,7 +607,7 @@ export function LearnerSwitch() {
     <label className="mt-3 block text-sm">
       <span className="text-muted">Student</span>
       <select
-        className="mt-1 min-h-11 w-full rounded-2xl border border-line bg-surface px-3"
+        className="mt-1 min-h-11 w-full rounded-xl border border-line px-3"
         value={ws.profile.activeLearnerId ?? ""}
         onChange={(event) => void save({ type: "profile", activeLearnerId: event.target.value })}
       >

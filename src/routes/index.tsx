@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Mark } from "@/components/edu/bits";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { BriefcaseBusiness, Bus, ChevronRight, NotebookPen, UserRound, Users } from "lucide-react";
+import { Badge, Empty, Mark, Tabs, Waiting } from "@/components/edu/bits";
 import { listLiveSchools } from "@/lib/edubharat/platform-api";
 
 export const Route = createFileRoute("/")({
@@ -9,27 +10,12 @@ export const Route = createFileRoute("/")({
 
 type LiveSchool = Awaited<ReturnType<typeof listLiveSchools>>[number];
 
-const PHOTOS = {
-  operate: "https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=1400&q=80",
-  teach: "https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1400&q=80",
-  reach: "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=1400&q=80",
-  hero: "https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&w=1600&q=80",
-};
-
-const surfaces = [
-  { id: "records", kicker: "The trusted core", title: "Institute records", rows: ["1 Students", "2 People", "3 Academics"], receives: "Admissions, people, classes, fees and attendance stay in one school record.", returns: "A confirmed row is what every other desk reads." },
-  { id: "teacher", kicker: "Teach", title: "Teacher app", rows: ["Class", "Homework", "Marks"], receives: "The class list and the open lesson.", returns: "Homework, attendance and marks go back to that class only." },
-  { id: "family", kicker: "Family", title: "Parent and student app", rows: ["One child", "Fees", "Papers"], receives: "Only the child linked to that login.", returns: "A paper or a fee note returns to that child's record." },
-  { id: "website", kicker: "Public", title: "Institute website", rows: ["Live card", "Org ID", "App hub"], receives: "The public name, city and Organization ID.", returns: "A tap opens that school's own sign-in. No student list is public." },
-  { id: "scan", kicker: "Capture", title: "OMR / Register scanner", rows: ["Photo", "Draft", "Confirm"], receives: "A staff photo of a register page.", returns: "Names stay editable until the office confirms them." },
-  { id: "follow", kicker: "Follow-up", title: "Follow-up analysis", rows: ["Absent", "Fee due", "Link"], receives: "An absence or a pending fee for one child.", returns: "The office can open a parent link. There is no SMS gateway yet." },
-  { id: "content", kicker: "Reach", title: "Content network", rows: ["Notice", "Print", "Share"], receives: "A notice written for parents, students, or everyone.", returns: "It lands on the right desks, and the timeline records it." },
-] as const;
-
-const loops = [
-  { n: "01", title: "Operate", photo: PHOTOS.operate, steps: ["Enquiry and admission", "Student record", "Batch, fees and attendance", "Parent communication"] },
-  { n: "02", title: "Teach and evaluate", photo: PHOTOS.teach, steps: ["Prepare and teach", "Capture the work", "Scan and review", "Assign the next action"] },
-  { n: "03", title: "Create and reach", photo: PHOTOS.reach, steps: ["Start with the school", "Create the note", "Review and share", "Reach the right audience"] },
+const people = [
+  { icon: BriefcaseBusiness, title: "School office", body: "Admissions, attendance by class, fees, certificates, papers and UDISE preparation, from one student list." },
+  { icon: NotebookPen, title: "Teacher", body: "Mark a class in a minute, give homework, check the work that comes back, and save marks." },
+  { icon: Users, title: "Parent", body: "One child’s attendance, homework, marks, fee and bus. Nothing about any other child." },
+  { icon: UserRound, title: "Student", body: "Textbooks to read in the app, today’s periods, homework, practice, and an AI teacher at class level." },
+  { icon: Bus, title: "Driver", body: "One button to share the bus location with that school’s parents." },
 ];
 
 const lanes = [
@@ -38,21 +24,13 @@ const lanes = [
   { id: "publish", title: "Create and publish", items: [["Notices and results", "Live"], ["Print centre", "Live"], ["WhatsApp share link", "Live"], ["School website", "Coming soon"], ["Poster studio", "Coming soon"], ["Photo gallery", "Coming soon"]] },
 ] as const;
 
-const orbit = [
-  { id: "records", top: "4%", left: "33%" },
-  { id: "teacher", top: "18%", left: "68%" },
-  { id: "family", top: "48%", left: "74%" },
-  { id: "website", top: "72%", left: "58%" },
-  { id: "scan", top: "72%", left: "12%" },
-  { id: "follow", top: "48%", left: "0%" },
-  { id: "content", top: "18%", left: "6%" },
-] as const;
+type Lane = (typeof lanes)[number]["id"];
 
 function Home() {
+  const navigate = useNavigate();
   const [schools, setSchools] = useState<LiveSchool[] | null>(null);
-  const [surfaceId, setSurfaceId] = useState<(typeof surfaces)[number]["id"]>("records");
-  const [lane, setLane] = useState<(typeof lanes)[number]["id"]>("academic");
-  const surface = surfaces.find((item) => item.id === surfaceId) ?? surfaces[0];
+  const [lane, setLane] = useState<Lane>("academic");
+  const [org, setOrg] = useState("");
   const laneItems = lanes.find((item) => item.id === lane) ?? lanes[0];
 
   useEffect(() => {
@@ -60,157 +38,99 @@ function Home() {
   }, []);
 
   return (
-    <main className="min-h-screen bg-bg text-ink">
-      <header className="sticky top-0 z-20 border-b border-line/80 bg-bg/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
-          <Mark />
-          <p className="font-display text-2xl leading-none">Edu Bharat</p>
-          <Link to="/login" search={{ org: "" }} className="ml-auto inline-flex min-h-11 items-center rounded-full bg-navy px-4 text-sm text-white">Open the platform →</Link>
-        </div>
-      </header>
-
-      <section className="mx-auto grid max-w-6xl gap-8 px-4 py-10 md:grid-cols-[1.15fr_0.85fr] md:items-center">
-        <div>
-          <p className="font-mono text-[11px] tracking-[0.22em] text-marigold uppercase">Built for connected education</p>
-          <h1 className="mt-3 font-display text-5xl leading-[1.02] md:text-7xl">One connected system. Every school. Every student.</h1>
-          <p className="mt-5 max-w-xl text-lg text-muted">Students, parents, teachers and management share one school record. A campus opens only after the platform admin issues an Organization ID.</p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link to="/login" search={{ org: "" }} className="inline-flex min-h-11 items-center rounded-full bg-green px-5 text-green-ink">Enter a school</Link>
-            <Link to="/admit" className="inline-flex min-h-11 items-center rounded-full border border-ink/20 bg-surface px-5">Online admission</Link>
-            <Link to="/register" className="inline-flex min-h-11 items-center rounded-full border border-ink/20 bg-surface px-5">Register a school</Link>
+    <main className="min-h-dvh bg-bg text-ink">
+      <div className="bg-cover text-white">
+        <header className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
+          <Mark className="h-9 w-9 rounded-[0.6rem] ring-1 ring-white/30" />
+          <p className="text-xl font-bold">Edu Bharat</p>
+          <Link to="/login" search={{ org: "" }} className="ml-auto inline-flex min-h-11 items-center rounded-xl bg-white px-4 font-semibold text-[#145a41]">Sign in</Link>
+        </header>
+        <section className="mx-auto grid max-w-6xl gap-8 px-4 pt-8 pb-12 md:grid-cols-[1.1fr_0.9fr] md:items-center md:pt-14 md:pb-20">
+          <div>
+            <h1 className="max-w-xl text-[2.6rem] leading-[1.05] font-bold md:text-6xl">The whole school in one app</h1>
+            <p className="mt-4 max-w-lg text-lg text-white/90">Attendance, homework, fees, textbooks and notices. The office, teachers, parents and students all work from the same record.</p>
           </div>
+          <form
+            className="notebook-label w-full max-w-md px-7 pt-6 pb-7 md:justify-self-end"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void navigate({ to: "/login", search: { org: org.replace(/\D/g, "").slice(0, 6) } });
+            }}
+          >
+            <h2 className="text-xl">Open your school</h2>
+            <label className="mt-3 block text-sm text-[#56617f]">
+              Organization ID
+              <input value={org} onChange={(event) => setOrg(event.target.value.toUpperCase())} autoComplete="off" placeholder="EB-482931" className="mt-1 block min-h-12 w-full border-b-2 border-[#9fb0dd] bg-transparent text-2xl font-bold tracking-wide text-[#17224d] outline-none focus:border-[#2549c9]" />
+            </label>
+            <button type="submit" className="mt-5 min-h-12 w-full rounded-xl bg-[#145a41] px-4 font-semibold text-white">Continue</button>
+            <p className="mt-3 text-sm text-[#56617f]">Your school office gives you this ID.</p>
+          </form>
+        </section>
+      </div>
+
+      <div className="mx-auto grid max-w-6xl gap-3 px-4 py-6 sm:grid-cols-2">
+        <Link to="/admit" className="flex min-h-20 items-center justify-between gap-3 rounded-card bg-surface p-4 shadow-lift">
+          <span><span className="block text-lg font-semibold">Apply for admission</span><span className="text-sm text-muted">One form, up to five schools</span></span>
+          <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-muted" />
+        </Link>
+        <Link to="/register" className="flex min-h-20 items-center justify-between gap-3 rounded-card bg-surface p-4 shadow-lift">
+          <span><span className="block text-lg font-semibold">Bring your school</span><span className="text-sm text-muted">Send a request. We review it and issue your ID</span></span>
+          <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-muted" />
+        </Link>
+      </div>
+
+      <section className="mx-auto max-w-6xl px-4 py-8">
+        <h2 className="text-3xl">Schools on Edu Bharat</h2>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {(schools ?? []).map((school) => (
+            <Link key={school.orgCode} to="/login" search={{ org: school.orgCode }} className="overflow-hidden rounded-card bg-surface shadow-lift">
+              <Photo src={school.coverUrl} alt="" className="h-32 w-full object-cover" />
+              <div className="flex items-center gap-3 p-4">
+                <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl text-lg font-bold text-white" style={{ background: school.color }}>
+                  {school.logoUrl ? <img src={school.logoUrl} alt="" className="h-full w-full object-cover" /> : school.displayName.slice(0, 1)}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-lg leading-tight font-semibold">{school.displayName}</p>
+                  <p className="text-sm text-muted">{school.city}, ID {school.orgCode}</p>
+                </div>
+              </div>
+            </Link>
+          ))}
         </div>
-        <Photo src={PHOTOS.hero} alt="A classroom" className="h-72 w-full rounded-3xl object-cover shadow-sm md:h-96" />
+        {!schools ? <Waiting label="Loading schools" /> : null}
+        {schools && schools.length === 0 ? <Empty>No school is public yet. A school shows here after its request is approved.</Empty> : null}
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-8">
-        <p className="font-mono text-[11px] tracking-[0.22em] text-marigold uppercase">The connected architecture</p>
-        <h2 className="mt-2 max-w-2xl font-display text-4xl md:text-5xl">Command Center. One shared context.</h2>
-        <div className="mt-6 md:hidden">
-          <div className="grid gap-2">
-            {surfaces.map((item) => (
-              <button key={item.id} type="button" onClick={() => setSurfaceId(item.id)} className={`min-h-14 rounded-2xl border px-4 text-left ${surfaceId === item.id ? "border-green bg-mint" : "border-line bg-surface"}`}>{item.title}</button>
-            ))}
-          </div>
-        </div>
-        <div className="relative mx-auto mt-8 hidden h-[560px] max-w-3xl md:block">
-          <div className="absolute inset-10 rounded-full border border-line" />
-          <div className="absolute inset-24 rounded-full border border-line" />
-          <div className="absolute top-1/2 left-1/2 grid h-40 w-40 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-navy p-4 text-center text-white shadow-sm">
-            <div>
-              <p className="font-mono text-[10px] tracking-[0.16em] text-white/70 uppercase">Command Center</p>
-              <p className="font-display text-xl leading-tight">One shared context</p>
-            </div>
-          </div>
-          {orbit.map((spot) => {
-            const item = surfaces.find((entry) => entry.id === spot.id)!;
-            return (
-              <button key={spot.id} type="button" onClick={() => setSurfaceId(spot.id)} style={{ top: spot.top, left: spot.left }} className={`absolute w-40 rounded-2xl border p-3 text-left shadow-sm ${surfaceId === spot.id ? "border-green bg-mint" : "border-line bg-surface"}`}>
-                <p className="font-mono text-[10px] tracking-[0.14em] text-muted uppercase">{item.kicker}</p>
-                <p className="font-display text-lg leading-tight">{item.title}</p>
-              </button>
-            );
-          })}
-        </div>
-        <article className="mt-4 rounded-3xl border border-line bg-surface p-5 shadow-sm">
-          <p className="font-mono text-[11px] tracking-[0.18em] text-marigold uppercase">{surface.kicker}</p>
-          <h3 className="mt-1 font-display text-3xl">{surface.title}</h3>
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
-            <div>
-              <p className="text-sm font-medium">What it receives</p>
-              <ul className="mt-2 space-y-1 text-sm text-muted">{surface.rows.map((row) => <li key={row}>{row}</li>)}</ul>
-              <p className="mt-3 text-sm">{surface.receives}</p>
-            </div>
-            <div className="rounded-2xl bg-mint p-4">
-              <p className="font-mono text-[11px] tracking-[0.16em] text-green uppercase">Context returns</p>
-              <p className="mt-2 text-sm">{surface.returns}</p>
-              <p className="mt-3 text-xs text-muted">Command Center updated</p>
-            </div>
-          </div>
-        </article>
-      </section>
-
-      <section className="border-y border-line bg-surface/50">
-        <div className="mx-auto max-w-6xl px-4 py-14">
-          <p className="font-mono text-[11px] tracking-[0.22em] text-marigold uppercase">Three connected loops</p>
-          <div className="mt-6 grid gap-4 lg:grid-cols-3">
-            {loops.map((loop) => (
-              <article key={loop.n} className="overflow-hidden rounded-3xl border border-line bg-bg shadow-sm">
-                <div className="relative h-48">
-                  <Photo src={loop.photo} alt="" className="h-full w-full object-cover" />
-                  <p className="absolute top-3 left-3 font-display text-4xl text-white drop-shadow">{loop.n}</p>
-                  <p className="absolute right-3 bottom-3 max-w-44 rounded-full bg-navy px-3 py-1 text-[10px] tracking-wide text-white uppercase">Context returns — Command Center updated</p>
-                </div>
-                <div className="p-5">
-                  <h3 className="font-display text-3xl">{loop.title}</h3>
-                  <ol className="mt-3 space-y-2 text-sm">{loop.steps.map((step, index) => <li key={step}><span className="mr-2 font-mono text-xs text-marigold">{index + 1}</span>{step}</li>)}</ol>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-6xl px-4 py-14">
-        <p className="font-mono text-[11px] tracking-[0.22em] text-marigold uppercase">A day on Edu Bharat</p>
-        <ol className="mt-6 grid gap-3 md:grid-cols-4">
-          {[["07:45", "Shared plan", "The office and the first class open the same school."], ["11:30", "Teaching creates reusable knowledge", "A lesson or homework stays on that class."], ["16:00", "Results trigger follow-up", "An absence or a fee due can open a parent link."], ["20:15", "The story returns", "The Command Center shows what changed today."]].map(([time, title, body]) => (
-            <li key={time} className="rounded-3xl border border-line bg-surface p-4">
-              <p className="font-mono text-xs text-marigold">{time}</p>
-              <p className="mt-2 font-display text-2xl">{title}</p>
-              <p className="mt-2 text-sm text-muted">{body}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section className="border-y border-line">
-        <div className="mx-auto max-w-6xl px-4 py-14">
-          <p className="font-mono text-[11px] tracking-[0.22em] text-marigold uppercase">Live schools</p>
-          <h2 className="mt-2 font-display text-4xl md:text-5xl">{schools ? `${schools.length} Schools Live` : "Schools live"}</h2>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {(schools ?? []).map((school) => (
-              <Link key={school.orgCode} to="/login" search={{ org: school.orgCode }} className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
-                <Photo src={school.coverUrl} alt="" className="h-36 w-full object-cover" />
-                <div className="flex items-center gap-3 p-4">
-                  <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl text-white" style={{ background: school.color }}>
-                    {school.logoUrl ? <img src={school.logoUrl} alt="" className="h-full w-full object-cover" /> : school.displayName.slice(0, 1)}
-                  </span>
-                  <div>
-                    <p className="font-display text-2xl leading-tight">{school.displayName}</p>
-                    <p className="text-sm text-muted">{school.city}</p>
-                  </div>
-                  <span className="ml-auto rounded-full bg-navy px-2 py-1 font-mono text-[11px] text-white">{school.orgCode}</span>
-                </div>
-              </Link>
-            ))}
-          </div>
-          {schools && schools.length === 0 ? <p className="mt-4 text-sm text-muted">No school is public yet. A request is reviewed before an Organization ID is issued.</p> : null}
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-6xl px-4 py-14">
-        <p className="font-mono text-[11px] tracking-[0.22em] text-marigold uppercase">The complete ecosystem</p>
-        <div className="mt-5 flex gap-2 overflow-x-auto">
-          {lanes.map((item) => (
-            <button key={item.id} type="button" onClick={() => setLane(item.id)} className={`min-h-11 shrink-0 rounded-full px-4 text-sm ${lane === item.id ? "bg-navy text-white" : "border border-line bg-surface"}`}>{item.title}</button>
-          ))}
-        </div>
-        <ul className="mt-5 grid gap-2 sm:grid-cols-2">
-          {laneItems.items.map(([name, state]) => (
-            <li key={name} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
-              <span>{name}</span>
-              <span className={`rounded-full px-2 py-1 text-[11px] tracking-wide uppercase ${state === "Live" ? "bg-mint text-green" : "bg-bg text-muted"}`}>{state}</span>
+        <h2 className="text-3xl">What each person can do</h2>
+        <ul className="mt-4 grid gap-x-10 md:grid-cols-2">
+          {people.map(({ icon: Icon, title, body }) => (
+            <li key={title} className="flex gap-4 border-b border-line py-4">
+              <Icon aria-hidden className="mt-0.5 h-7 w-7 shrink-0 text-blue" />
+              <div>
+                <h3 className="text-lg">{title}</h3>
+                <p className="mt-0.5 text-muted">{body}</p>
+              </div>
             </li>
           ))}
         </ul>
       </section>
 
-      <footer className="border-t border-line px-4 py-8 text-sm text-muted">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-          <p>Edu Bharat</p>
-          <p>Schools are activated by the platform admin. Payroll and salary stay off the family desks.</p>
-        </div>
+      <section className="mx-auto max-w-6xl px-4 pt-8 pb-14">
+        <h2 className="mb-4 text-3xl">What works today</h2>
+        <Tabs items={lanes.map((item) => [item.id, item.title] as const)} value={lane} onChange={setLane} />
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {laneItems.items.map(([name, state]) => (
+            <li key={name} className="flex min-h-12 items-center justify-between gap-3 rounded-xl bg-surface px-4 shadow-lift">
+              <span>{name}</span>
+              <Badge tone={state === "Live" ? "green" : "plain"}>{state}</Badge>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <footer className="border-t border-line px-4 py-6 text-sm text-muted">
+        <p className="mx-auto max-w-6xl">Edu Bharat. A school opens only after its request is approved. Salary and office records never show to parents or students.</p>
       </footer>
     </main>
   );
@@ -218,6 +138,6 @@ function Home() {
 
 function Photo({ src, alt, className }: { src: string; alt: string; className?: string }) {
   const [failed, setFailed] = useState(false);
-  if (failed || !src) return <div className={`${className ?? ""} bg-gradient-to-br from-[#145A41] to-[#111C36]`} />;
+  if (failed || !src) return <div className={`${className ?? ""} bg-cover`} />;
   return <img src={src} alt={alt} className={className} onError={() => setFailed(true)} />;
 }

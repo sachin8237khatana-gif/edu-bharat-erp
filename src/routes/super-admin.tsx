@@ -33,23 +33,23 @@ function SuperAdmin() {
     if (user) void load();
   }, [user]);
 
-  if (isPending) return <main className="grid min-h-screen place-items-center bg-bg">Opening…</main>;
+  if (isPending) return <main className="grid min-h-dvh place-items-center bg-bg">Opening…</main>;
   if (!user) return <Gate />;
   return (
-    <main className="min-h-screen bg-bg px-4 py-6 text-ink">
+    <main className="min-h-dvh bg-bg px-4 py-6 text-ink">
       <div className="mx-auto max-w-3xl">
         <div className="flex items-center gap-3">
           <Mark />
-          <h1 className="font-display text-4xl">Platform owner</h1>
-          <button type="button" className="ml-auto text-sm text-muted underline" onClick={() => void signOut().then(() => window.location.assign("/super-admin"))}>Sign out</button>
+          <h1 className="text-3xl">Platform owner</h1>
+          <button type="button" className="ml-auto text-sm font-semibold text-blue" onClick={() => void signOut().then(() => window.location.assign("/super-admin"))}>Sign out</button>
         </div>
         <p className="mt-2 text-sm text-muted">Approve a school, issue its Organization ID, and turn the public card on or off. WhatsApp delivery is not switched on.</p>
-        {error ? <p className="mt-4 rounded-2xl bg-[#f3e6dc] p-4 text-sm">{error} Set SUPER_ADMIN_EMAIL on the host to the owner’s email, then sign in again.</p> : null}
+        {error ? <p className="mt-4 rounded-xl bg-yellow-tint p-4 text-sm">{error} Set SUPER_ADMIN_EMAIL on the host to the owner’s email, then sign in again.</p> : null}
         {opened ? <Slip opened={opened} /> : null}
         {home ? (
           <>
             <section className="mt-6">
-              <h2 className="font-display text-3xl">Pending requests</h2>
+              <h2 className="text-2xl">Pending requests</h2>
               <div className="mt-3 grid gap-3">
                 {home.requests.filter((item) => item.status === "pending").map((item) => (
                   <RequestCard key={item.id} item={item} onDone={(next) => { setOpened(next); void load(); }} />
@@ -60,18 +60,18 @@ function SuperAdmin() {
             <ManualAdd onDone={(next) => { setOpened(next); void load(); }} />
             <PrinceDemo onDone={() => void load()} />
             <section className="mt-8">
-              <h2 className="font-display text-3xl">Schools</h2>
+              <h2 className="text-2xl">Schools</h2>
               <div className="mt-3 grid gap-3">
                 {home.schools.map((school) => (
-                  <article key={school.id} className="rounded-3xl border border-line bg-surface p-4">
+                  <article key={school.id} className="rounded-card bg-surface p-4 shadow-lift">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="font-display text-2xl">{school.name}</p>
+                        <p className="text-lg font-semibold">{school.name}</p>
                         <p className="text-sm text-muted">{school.city} · {school.orgCode || "No ID yet"}</p>
                       </div>
                       <button
                         type="button"
-                        className={`min-h-11 rounded-full px-4 text-sm ${school.live ? "bg-green text-green-ink" : "border border-line"}`}
+                        className={`min-h-11 rounded-xl px-4 font-semibold text-sm ${school.live ? "bg-green text-green-ink" : "border border-line"}`}
                         onClick={() => void setSchoolLive({ data: { schoolId: school.id, live: !school.live } }).then(load).catch((liveError: unknown) => toast.error(liveError instanceof Error ? liveError.message : "Could not update"))}
                       >
                         {school.live ? "Live" : "Hidden"}
@@ -124,15 +124,15 @@ function Gate() {
     }
   }
   return (
-    <main className="grid min-h-screen place-items-center bg-bg px-4 text-ink">
-      <form ref={formRef} className="grid w-full max-w-md gap-3 rounded-3xl border border-line bg-surface p-6" onSubmit={(event) => void submit(event)}>
+    <main className="grid min-h-dvh place-items-center bg-bg px-4 text-ink">
+      <form ref={formRef} className="grid w-full max-w-md gap-3 rounded-card bg-surface p-6 shadow-lift" onSubmit={(event) => void submit(event)}>
         <Mark />
-        <h1 className="font-display text-4xl">Platform owner</h1>
+        <h1 className="text-3xl">Platform owner</h1>
         <p className="text-sm text-muted">Email and password. This is not a school Organization ID. The host must set SUPER_ADMIN_EMAIL to this address.</p>
-        <input name="email" type="email" required placeholder="Email" className="min-h-11 rounded-2xl border border-line bg-bg px-3" />
-        <input name="password" type="password" required minLength={8} placeholder="Password" className="min-h-11 rounded-2xl border border-line bg-bg px-3" />
-        <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-navy text-white">{busy ? "Please wait…" : "Sign in"}</button>
-        <button type="button" disabled={busy} className="min-h-11 text-sm text-muted underline" onClick={() => void createOwner()}>Create the platform owner</button>
+        <input name="email" type="email" required placeholder="Email" className="min-h-11 rounded-xl border border-line px-3" />
+        <input name="password" type="password" required minLength={8} placeholder="Password" className="min-h-11 rounded-xl border border-line px-3" />
+        <button type="submit" disabled={busy} className="min-h-12 rounded-xl bg-green font-semibold text-green-ink">{busy ? "Please wait…" : "Sign in"}</button>
+        <button type="button" disabled={busy} className="min-h-11 text-sm font-semibold text-blue" onClick={() => void createOwner()}>Create the platform owner</button>
       </form>
     </main>
   );
@@ -164,13 +164,13 @@ function RequestCard({ item, onDone }: { item: Home["requests"][number]; onDone:
     }
   }
   return (
-    <form className="rounded-3xl border border-line bg-surface p-4" onSubmit={(event) => void approve(event)}>
-      <p className="font-display text-2xl">{item.schoolName}</p>
+    <form className="rounded-card bg-surface p-4 shadow-lift" onSubmit={(event) => void approve(event)}>
+      <p className="text-lg font-semibold">{item.schoolName}</p>
       <p className="text-sm text-muted">{item.principalName} · {item.city} · {item.mobile} · {item.email}</p>
       {item.message ? <p className="mt-2 text-sm">{item.message}</p> : null}
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <input name="color" defaultValue="#145A41" className="min-h-11 rounded-2xl border border-line bg-bg px-3" aria-label="Primary color" />
-        <input name="cover" placeholder="Cover photo URL, optional" className="min-h-11 rounded-2xl border border-line bg-bg px-3" />
+        <input name="color" defaultValue="#145A41" className="min-h-11 rounded-xl border border-line px-3" aria-label="Primary color" />
+        <input name="cover" placeholder="Cover photo URL, optional" className="min-h-11 rounded-xl border border-line px-3" />
       </div>
       <div className="mt-2 flex flex-wrap gap-3 text-sm">
         <label><input name="teacher" type="checkbox" defaultChecked /> Teacher</label>
@@ -179,8 +179,8 @@ function RequestCard({ item, onDone }: { item: Home["requests"][number]; onDone:
         <label><input name="driver" type="checkbox" /> Driver</label>
       </div>
       <div className="mt-3 flex gap-2">
-        <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-green px-4 text-green-ink">Approve and issue ID</button>
-        <button type="button" className="min-h-11 rounded-full border border-line px-4" onClick={() => void rejectSchool({ data: { requestId: item.id } }).then(() => window.location.reload())}>Reject</button>
+        <button type="submit" disabled={busy} className="min-h-12 rounded-xl bg-green px-4 font-semibold text-green-ink">Approve and issue ID</button>
+        <button type="button" className="min-h-11 rounded-xl border border-line px-4 font-semibold" onClick={() => void rejectSchool({ data: { requestId: item.id } }).then(() => window.location.reload())}>Reject</button>
       </div>
     </form>
   );
@@ -214,14 +214,14 @@ function ManualAdd({ onDone }: { onDone: (opened: Opened) => void }) {
     }
   }
   return (
-    <form className="mt-8 grid gap-2 rounded-3xl border border-line bg-surface p-4" onSubmit={(event) => void submit(event)}>
-      <h2 className="font-display text-3xl">Add a school directly</h2>
-      <input name="name" required placeholder="School name" className="min-h-11 rounded-2xl border border-line bg-bg px-3" />
-      <input name="principal" required placeholder="Principal name" className="min-h-11 rounded-2xl border border-line bg-bg px-3" />
-      <input name="city" required placeholder="City" className="min-h-11 rounded-2xl border border-line bg-bg px-3" />
-      <input name="mobile" required placeholder="Mobile" className="min-h-11 rounded-2xl border border-line bg-bg px-3" />
-      <input name="email" type="email" required placeholder="Office email" className="min-h-11 rounded-2xl border border-line bg-bg px-3" />
-      <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-navy text-white">Create and issue ID</button>
+    <form className="mt-8 grid gap-2 rounded-card bg-surface p-4 shadow-lift" onSubmit={(event) => void submit(event)}>
+      <h2 className="text-2xl">Add a school directly</h2>
+      <input name="name" required placeholder="School name" className="min-h-11 rounded-xl border border-line px-3" />
+      <input name="principal" required placeholder="Principal name" className="min-h-11 rounded-xl border border-line px-3" />
+      <input name="city" required placeholder="City" className="min-h-11 rounded-xl border border-line px-3" />
+      <input name="mobile" required placeholder="Mobile" className="min-h-11 rounded-xl border border-line px-3" />
+      <input name="email" type="email" required placeholder="Office email" className="min-h-11 rounded-xl border border-line px-3" />
+      <button type="submit" disabled={busy} className="min-h-12 rounded-xl bg-green font-semibold text-green-ink">Create and issue ID</button>
     </form>
   );
 }
@@ -254,18 +254,18 @@ function PrinceDemo({ onDone }: { onDone: () => void }) {
       ].filter(Boolean).join("\n")
     : "";
   return (
-    <section className="mt-8 rounded-3xl border border-line bg-surface p-4">
-      <h2 className="font-display text-3xl">Prince School demo</h2>
+    <section className="mt-8 rounded-card bg-surface p-4 shadow-lift">
+      <h2 className="text-2xl">Prince School demo</h2>
       <p className="mt-1 text-sm text-muted">Loads 1,000 generated students, today’s attendance, April fees, and one class test. Aarav Meena in 8-A is absent and has a fee due, so you can test the office, a teacher, a parent, and the AI teacher.</p>
-      <button type="button" disabled={busy} className="mt-3 min-h-11 rounded-full bg-navy px-4 text-sm text-white" onClick={() => void loadDemo()}>
+      <button type="button" disabled={busy} className="mt-3 min-h-11 rounded-xl bg-green px-4 font-semibold text-green-ink" onClick={() => void loadDemo()}>
         {busy ? "Loading 1,000 students…" : "Load Prince School"}
       </button>
       {slip ? (
-        <div className="mt-3 rounded-2xl bg-mint p-3 text-sm">
-          <p className="font-display text-2xl">{slip.orgCode}</p>
+        <div className="mt-3 rounded-xl bg-mint p-3 text-sm">
+          <p className="text-lg font-semibold">{slip.orgCode}</p>
           {slip.already ? <p>This school is already on the database. Passwords are not shown again.</p> : <p>{slip.students} students loaded. Write these logins down. They are shown once.</p>}
           <pre className="mt-2 whitespace-pre-wrap font-sans">{text}</pre>
-          <button type="button" className="mt-2 min-h-11 rounded-full border border-line bg-surface px-4" onClick={() => void navigator.clipboard.writeText(text)}>Copy logins</button>
+          <button type="button" className="mt-2 min-h-11 rounded-xl border border-line bg-surface px-4" onClick={() => void navigator.clipboard.writeText(text)}>Copy logins</button>
         </div>
       ) : null}
     </section>
@@ -275,13 +275,12 @@ function PrinceDemo({ onDone }: { onDone: () => void }) {
 function Slip({ opened }: { opened: Opened }) {
   const link = `${window.location.origin}/login?org=${opened.orgCode}`;
   return (
-    <div className="mt-4 rounded-3xl bg-mint p-4">
-      <p className="font-mono text-[11px] tracking-[0.16em] text-green uppercase">Issued once</p>
-      <p className="mt-1 font-display text-3xl">{opened.orgCode}</p>
+    <div className="mt-4 rounded-card bg-mint p-4">
+      <p className="mt-1 text-2xl">{opened.orgCode}</p>
       <p className="text-sm">Office email: {opened.email}</p>
       {opened.existingAccount ? <p className="text-sm">This email already had an account. No new password was created.</p> : <p className="text-sm">Temporary password: {opened.tempPassword}</p>}
       <p className="mt-2 text-sm break-all">{link}</p>
-      <button type="button" className="mt-2 min-h-11 rounded-full border border-line bg-surface px-4 text-sm" onClick={() => void navigator.clipboard.writeText(`${opened.orgCode}\n${opened.email}\n${opened.tempPassword}\n${link}`)}>Copy slip</button>
+      <button type="button" className="mt-2 min-h-11 rounded-xl border border-line bg-surface px-4 text-sm" onClick={() => void navigator.clipboard.writeText(`${opened.orgCode}\n${opened.email}\n${opened.tempPassword}\n${link}`)}>Copy slip</button>
     </div>
   );
 }

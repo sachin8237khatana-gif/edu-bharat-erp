@@ -46,15 +46,19 @@ function Register() {
   }
 
   return (
-    <main className="min-h-screen bg-bg px-4 py-8 text-ink">
-      <form className="mx-auto grid max-w-lg gap-3" onSubmit={(event) => void submit(event)}>
-        <Link to="/" className="w-fit"><Mark /></Link>
-        <p className="font-mono text-[11px] tracking-[0.18em] text-marigold uppercase">School request</p>
-        <h1 className="font-display text-5xl">Ask for a campus</h1>
+    <main className="min-h-dvh bg-bg text-ink">
+      <div className="bg-cover text-white">
+        <Link to="/" className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4">
+          <Mark className="h-8 w-8 rounded-lg ring-1 ring-white/30" />
+          <span className="text-lg font-bold">Edu Bharat</span>
+        </Link>
+      </div>
+      <form className="mx-auto grid max-w-lg gap-3 px-4 py-6" onSubmit={(event) => void submit(event)}>
+        <h1 className="text-3xl">Bring your school</h1>
         <p className="text-sm text-muted">This does not open a school by itself. The platform admin reviews the request and issues an Organization ID.</p>
         {sent ? (
-          <div className="rounded-3xl border border-line bg-mint p-5">
-            <p className="font-display text-3xl">Request received.</p>
+          <div className="rounded-card border border-line bg-mint p-5">
+            <p className="text-2xl">Request received.</p>
             <p className="mt-2 text-sm">Our Super Admin will contact you to activate your school and issue your Organization ID.</p>
             <Link to="/" className="mt-4 inline-flex min-h-11 items-center text-green">Back to Edu Bharat</Link>
           </div>
@@ -67,13 +71,13 @@ function Register() {
             <Label name="email" label="Email" type="email" required />
             <label className="text-sm">
               <span className="text-muted">Message</span>
-              <textarea name="message" className="mt-1 min-h-28 w-full rounded-2xl border border-line bg-surface px-3 py-2" />
+              <textarea name="message" className="mt-1 min-h-28 w-full rounded-xl border border-line px-3 py-2" />
             </label>
             <label className="text-sm">
               <span className="text-muted">Logo, optional, under 120 KB</span>
               <input name="logo" type="file" accept="image/*" className="mt-1 block w-full text-sm" />
             </label>
-            <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-green px-4 text-green-ink">{busy ? "Sending…" : "Send request"}</button>
+            <button type="submit" disabled={busy} className="min-h-12 rounded-xl bg-green px-4 font-semibold text-green-ink">{busy ? "Sending…" : "Send request"}</button>
           </>
         )}
       </form>
@@ -85,7 +89,7 @@ function Label({ name, label, type = "text", required = false }: { name: string;
   return (
     <label className="text-sm">
       <span className="text-muted">{label}</span>
-      <input name={name} type={type} required={required} className="mt-1 min-h-11 w-full rounded-2xl border border-line bg-surface px-3" />
+      <input name={name} type={type} required={required} className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" />
     </label>
   );
 }

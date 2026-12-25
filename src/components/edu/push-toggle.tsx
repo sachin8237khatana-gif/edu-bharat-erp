@@ -24,7 +24,7 @@ export function PushToggle() {
   return (
     <button
       type="button"
-      className="min-h-11 rounded-full border border-line px-3 text-sm"
+      className="min-h-12 rounded-card bg-surface px-3 font-semibold shadow-lift"
       disabled={busy}
       onClick={() => {
         setBusy(true);
@@ -34,7 +34,7 @@ export function PushToggle() {
           .finally(() => setBusy(false));
       }}
     >
-      {busy ? "…" : "Alerts"}
+      {busy ? "Turning on…" : "Turn on phone alerts"}
     </button>
   );
 }

@@ -53,16 +53,14 @@ export function useCampus() {
 
 export function CampusGate({ children }: { children: ReactNode }) {
   const { user, isPending } = useCurrentUserState();
-  if (isPending || !user) {
+  if (isPending) return <Splash line="Opening your campus…" />;
+  if (!user) {
     return (
-      <main className="grid min-h-screen place-items-center bg-bg px-6 text-ink">
-        <div className="w-full max-w-sm">
-          <Mark />
-          <h1 className="mt-4 font-display text-4xl">Edu Bharat</h1>
-          <p className="mt-2 text-muted">
-            {isPending ? "Opening your campus…" : "Sign in to open your school workspace."}
-          </p>
-          {!isPending && !user ? <EmailAuth next="/app" /> : null}
+      <main className="grid min-h-dvh place-items-center bg-bg px-4 py-10 text-ink">
+        <div className="w-full max-w-sm rounded-card bg-surface p-5 shadow-lift">
+          <Mark className="h-11 w-11" />
+          <h1 className="mt-4 text-[1.75rem]">Sign in to your school</h1>
+          <EmailAuth next="/app" />
         </div>
       </main>
     );
@@ -201,7 +199,7 @@ function CampusProvider({ children }: { children: ReactNode }) {
   }
 
   function setSection(section: string, extra?: { node?: string; module?: string }) {
-    const search = {
+    const next = {
       section,
       node: extra?.node,
       module: extra?.module,
@@ -215,7 +213,8 @@ function CampusProvider({ children }: { children: ReactNode }) {
     } catch {
       // Storage can be blocked. The URL still updates.
     }
-    void navigate({ search, replace: true });
+    // A new section is a new step, so the phone's back button returns to the last one instead of leaving the app.
+    void navigate({ search: next, replace: section === search.section && !extra });
   }
 
   const school = ws?.schools.find((item) => item.id === ws.profile.activeSchoolId) ?? ws?.schools[0] ?? null;
@@ -228,18 +227,20 @@ function CampusProvider({ children }: { children: ReactNode }) {
   );
 
   if (!ws) {
-    return (
-      <main className="grid min-h-screen place-items-center bg-bg px-6 text-ink">
-        <div>
-          <Mark />
-          <h1 className="mt-4 font-display text-4xl">Edu Bharat</h1>
-          <p className="mt-2 text-muted">
-            {query.isError ? "The campus could not be opened. Try again in a moment." : "Preparing your campus…"}
-          </p>
-        </div>
-      </main>
-    );
+    return <Splash line={query.isError ? "The campus could not be opened. Check the network, then open the app again." : "Preparing your campus…"} />;
   }
 
   return <CampusContext.Provider value={value}>{children}</CampusContext.Provider>;
+}
+
+function Splash({ line }: { line: string }) {
+  return (
+    <main className="grid min-h-dvh place-items-center bg-cover px-6 text-white">
+      <div className="text-center">
+        <Mark className="mx-auto h-20 w-20 rounded-[1.4rem] ring-1 ring-white/30" />
+        <h1 className="mt-5 text-3xl">Edu Bharat</h1>
+        <p role="status" className="mt-1 text-white/85">{line}</p>
+      </div>
+    </main>
+  );
 }

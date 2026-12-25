@@ -22,11 +22,11 @@ function RoleApp() {
   if (!isInstallDesk(desk)) return <main className="p-6">That app was not found.</main>;
   const label = desk === "office" ? "Management" : desk[0].toUpperCase() + desk.slice(1);
   return (
-    <main className="min-h-screen bg-bg px-4 py-8 text-ink">
-      <div className="mx-auto max-w-md rounded-3xl border border-line bg-surface p-6 shadow-sm">
+    <main className="min-h-dvh bg-bg px-4 py-8 text-ink">
+      <div className="mx-auto max-w-md rounded-card bg-surface p-6 shadow-lift">
         <Mark />
-        <p className="mt-4 font-mono text-[11px] tracking-[0.18em] text-marigold uppercase">{label} app</p>
-        <h1 className="mt-2 font-display text-4xl">{school?.displayName ?? "Edu Bharat"}</h1>
+        <h1 className="mt-3 text-3xl">{school?.displayName ?? "Edu Bharat"}</h1>
+        <p className="font-semibold text-muted">{label} app</p>
         {desk === "driver" ? (
           <p className="mt-3 text-sm text-muted">Sign in with the driver ID from the school office. The phone shares the bus location while this page stays open.</p>
         ) : (
@@ -35,7 +35,7 @@ function RoleApp() {
           </p>
         )}
         {school ? (
-          <Link to="/login" search={{ org: school.orgCode }} className="mt-5 inline-flex min-h-11 items-center rounded-full bg-green px-4 text-green-ink">
+          <Link to="/login" search={{ org: school.orgCode }} className="mt-5 inline-flex min-h-12 items-center rounded-xl bg-green px-5 font-semibold text-green-ink">
             Sign in
           </Link>
         ) : null}

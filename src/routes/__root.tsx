@@ -43,7 +43,7 @@ function Root() {
             <Outlet />
           </AuthProvider>
         </QueryClientProvider>
-        <Toaster position="top-center" />
+        <Toaster position="top-center" offset={68} mobileOffset={{ top: 68 }} toastOptions={{ style: { fontFamily: "inherit", fontSize: "0.95rem", borderRadius: "0.9rem" } }} />
         <Scripts />
       </body>
     </html>

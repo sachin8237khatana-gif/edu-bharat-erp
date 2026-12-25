@@ -1,78 +1,214 @@
 @import "tailwindcss";
 
+/*
+ * Anek covers Hindi and English in one design. Its own line box sits high, so button text looked lifted;
+ * the overrides centre it and still leave room for matras. The middle dot stays with the system font.
+ */
+@font-face {
+  font-family: "Anek";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  ascent-override: 100%;
+  descent-override: 43%;
+  line-gap-override: 0%;
+  src: url("../node_modules/@fontsource-variable/anek-devanagari/files/anek-devanagari-devanagari-wght-normal.woff2") format("woff2");
+  unicode-range: U+900-97F, U+200B-200D, U+20B9, U+25CC, U+A8FB;
+}
+@font-face {
+  font-family: "Anek";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  ascent-override: 100%;
+  descent-override: 43%;
+  line-gap-override: 0%;
+  src: url("../node_modules/@fontsource-variable/anek-devanagari/files/anek-devanagari-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+300-301, U+303-304, U+308, U+1E9E;
+}
+@font-face {
+  font-family: "Anek";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  ascent-override: 100%;
+  descent-override: 43%;
+  line-gap-override: 0%;
+  src: url("../node_modules/@fontsource-variable/anek-devanagari/files/anek-devanagari-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0, U+D, U+20-7E, U+A0-B6, U+B8-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2009, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2212, U+2215;
+}
+
+/*
+ * School stationery. The app bar is a green notebook cover, the page is cool paper,
+ * and each ink has one meaning everywhere: green is done or present, red is absent or due,
+ * yellow is late or waiting, blue is a link or something to read.
+ */
 :root {
-  --bg: #f7f4ec;
-  --surface: #fffdf8;
-  --ink: #111c36;
-  --muted: #5c6578;
-  --line: #e4dccb;
-  --green: #145a41;
-  --green-ink: #f4fff8;
-  --marigold: #c57b37;
-  --navy: #14213d;
-  --berry: #8c2d3c;
-  --mint: #e8f1ec;
-  --radius-card: 1.25rem;
+  --cover: #145a41;
+  --cover-deep: #0f4733;
+  --bg: #eff3f9;
+  --surface: #ffffff;
+  --sunk: #f5f8fc;
+  --ink: #17224d;
+  --muted: #56617f;
+  --line: #d9e0ec;
+  --green: #14694b;
+  --green-ink: #ffffff;
+  --mint: #e2f3eb;
+  --navy: #22346f;
+  --blue: #2549c9;
+  --blue-tint: #e6ecfd;
+  --berry: #c0273a;
+  --red-tint: #fdeaec;
+  --marigold: #8a5a00;
+  --yellow: #f3b52b;
+  --yellow-tint: #fdf1d3;
+  --lift: 0 1px 2px rgb(23 34 77 / 0.06), 0 6px 20px -12px rgb(23 34 77 / 0.25);
   color-scheme: light;
 }
 
 :root.dark {
-  --bg: #101624;
-  --surface: #182033;
-  --ink: #f7f4ec;
-  --muted: #b7c0c8;
-  --line: #2c3850;
-  --green: #3dcc97;
+  --cover: #12402f;
+  --cover-deep: #0d3024;
+  --bg: #0e1428;
+  --surface: #182142;
+  --sunk: #121a36;
+  --ink: #eef2ff;
+  --muted: #a9b4d6;
+  --line: #2b3766;
+  --green: #55cf9d;
   --green-ink: #06281c;
-  --marigold: #e2b15a;
-  --navy: #0b1220;
-  --berry: #e7a3b0;
-  --mint: #1c2e28;
+  --mint: #163a35;
+  --navy: #3c54a8;
+  --blue: #9db4ff;
+  --blue-tint: #202d63;
+  --berry: #ff9aa6;
+  --red-tint: #47203a;
+  --marigold: #f7c95c;
+  --yellow: #f3b52b;
+  --yellow-tint: #3f3521;
+  --lift: none;
   color-scheme: dark;
 }
 
 @theme inline {
-  --font-sans: ui-sans-serif, system-ui, sans-serif;
-  --font-display: ui-serif, Georgia, "Times New Roman", serif;
+  --font-sans: "Anek", ui-sans-serif, system-ui, "Noto Sans Devanagari", sans-serif;
+  --font-display: var(--font-sans);
   --font-mono: ui-monospace, "SFMono-Regular", monospace;
+  --color-cover: var(--cover);
+  --color-cover-deep: var(--cover-deep);
   --color-bg: var(--bg);
   --color-surface: var(--surface);
+  --color-sunk: var(--sunk);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-green: var(--green);
   --color-green-ink: var(--green-ink);
-  --color-marigold: var(--marigold);
-  --color-navy: var(--navy);
-  --color-berry: var(--berry);
   --color-mint: var(--mint);
-  --radius-card: var(--radius-card);
+  --color-navy: var(--navy);
+  --color-blue: var(--blue);
+  --color-blue-tint: var(--blue-tint);
+  --color-berry: var(--berry);
+  --color-red-tint: var(--red-tint);
+  --color-marigold: var(--marigold);
+  --color-yellow: var(--yellow);
+  --color-yellow-tint: var(--yellow-tint);
+  --radius-card: 1rem;
+  --shadow-lift: var(--lift);
 }
 
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
   }
   body {
     margin: 0;
     background: var(--bg);
     color: var(--ink);
     font-family: var(--font-sans);
-    line-height: 1.5;
-    background-image: radial-gradient(rgba(17, 28, 54, 0.045) 0.6px, transparent 0.6px);
-    background-size: 14px 14px;
+    font-size: 1rem;
+    line-height: 1.45;
+    overscroll-behavior-y: none;
   }
   h1, h2, h3 {
+    font-weight: 650;
+    line-height: 1.2;
     text-wrap: balance;
   }
   p {
     text-wrap: pretty;
   }
   button:not(:disabled),
-  [role="button"]:not(:disabled) {
+  [role="button"]:not(:disabled),
+  summary {
     cursor: pointer;
   }
+  /* 16px keeps an iPhone from zooming the page when a field opens. */
+  input:not([type="checkbox"], [type="radio"], [type="file"]),
+  select,
+  textarea {
+    min-width: 0;
+    background-color: var(--sunk);
+    font-size: 1rem;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--muted);
+    opacity: 0.8;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
+    accent-color: var(--green);
+  }
+  input[type="file"]::file-selector-button {
+    margin-right: 0.75rem;
+    min-height: 2.75rem;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: var(--surface);
+    padding: 0 1rem;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 550;
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@utility no-bar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* The paper label stuck on a notebook cover: a printed double border and ruled lines to write on. */
+@utility notebook-label {
+  border-radius: 0.5rem;
+  background: #fffefa;
+  color: #17224d;
+  box-shadow:
+    inset 0 0 0 4px #fffefa,
+    inset 0 0 0 5.5px #c0273a,
+    inset 0 0 0 8px #fffefa,
+    inset 0 0 0 9px #2549c9,
+    0 8px 18px -10px rgb(0 0 0 / 0.55);
 }
 
 @media (prefers-reduced-motion: reduce) {

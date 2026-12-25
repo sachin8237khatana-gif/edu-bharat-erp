@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { BriefcaseBusiness, Bus, ChevronRight, NotebookPen, UserRound, Users, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { authClient, signOut } from "@/lib/auth/client";
 import { perform } from "@/lib/edubharat/api";
@@ -144,45 +145,47 @@ export function InstituteSignIn({ orgDefault = "" }: { orgDefault?: string }) {
 
   if (!school) {
     return (
-      <form className="mt-6 grid gap-3" onSubmit={(event) => void findSchool(event)}>
+      <form className="grid gap-3" onSubmit={(event) => void findSchool(event)}>
         <Field label="Organization ID" value={orgCode} autoComplete="off" placeholder="EB-482931" onChange={(event) => setOrgCode(event.target.value.toUpperCase())} />
         <Btn type="submit" disabled={busy}>{busy ? "Please wait…" : "Continue"}</Btn>
-        <p className="text-sm text-muted">The ID is checked against live schools only. It does not create an account.</p>
-        <a href="/super-admin" className="text-xs text-muted underline">Platform Super Admin</a>
+        <p className="text-sm text-muted">Your school office gives you this ID. It looks like EB-482931.</p>
+        <a href="/super-admin" className="inline-flex min-h-11 items-center text-sm font-semibold text-blue">Platform owner sign in</a>
       </form>
     );
   }
 
-  const choices: { id: RoleName; title: string; on: boolean }[] = [
-    { id: "school", title: "Management / School office", on: true },
-    { id: "teacher", title: "Teacher", on: school.roles.teacher },
-    { id: "parent", title: "Parent", on: school.roles.parent },
-    { id: "student", title: "Student", on: school.roles.student },
-    { id: "driver", title: "Driver", on: school.roles.driver },
+  const choices: { id: RoleName; title: string; hint: string; icon: LucideIcon; on: boolean }[] = [
+    { id: "school", title: "School office", hint: "Email and password", icon: BriefcaseBusiness, on: true },
+    { id: "teacher", title: "Teacher", hint: "Teacher ID and password", icon: NotebookPen, on: school.roles.teacher },
+    { id: "parent", title: "Parent", hint: "Mobile and invite code", icon: Users, on: school.roles.parent },
+    { id: "student", title: "Student", hint: "Mobile and invite code", icon: UserRound, on: school.roles.student },
+    { id: "driver", title: "Driver", hint: "Driver ID and password", icon: Bus, on: school.roles.driver },
   ];
 
   return (
-    <div className="mt-6">
-      <div className="overflow-hidden rounded-3xl border border-line">
+    <div>
+      <div className="-mx-5 -mt-5 overflow-hidden rounded-t-card border-b border-line">
         <div className="h-24 bg-cover bg-center" style={{ backgroundImage: `linear-gradient(to top, #111C36cc, transparent), url(${school.coverUrl})` }} />
         <div className="flex items-center gap-3 p-4">
-          <span className="grid h-12 w-12 place-items-center rounded-2xl text-sm text-white" style={{ background: school.color }}>
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-lg font-bold text-white" style={{ background: school.color }}>
             {school.displayName.slice(0, 1)}
           </span>
           <div>
-            <p className="font-display text-2xl leading-none">{school.displayName}</p>
-            <p className="mt-1 text-sm text-muted">{school.city} · {school.orgCode}</p>
+            <p className="text-lg leading-tight font-semibold">{school.displayName}</p>
+            <p className="text-sm text-muted">{school.city}, ID {school.orgCode}</p>
           </div>
         </div>
       </div>
       {role == null ? (
         <div className="mt-4 grid gap-2">
           {choices.filter((item) => item.on).map((item) => (
-            <button key={item.id} type="button" className="min-h-14 rounded-2xl border border-line bg-surface px-4 text-left" onClick={() => setRole(item.id)}>
-              {item.title}
+            <button key={item.id} type="button" className="flex min-h-16 items-center gap-3 rounded-xl border border-line px-4 text-left transition active:scale-[0.99]" onClick={() => setRole(item.id)}>
+              <item.icon aria-hidden className="h-6 w-6 shrink-0 text-blue" />
+              <span className="flex-1"><span className="block leading-tight font-semibold">{item.title}</span><span className="block text-sm text-muted">{item.hint}</span></span>
+              <ChevronRight aria-hidden className="h-5 w-5 text-muted" />
             </button>
           ))}
-          <button type="button" className="min-h-11 text-sm text-muted underline" onClick={() => setSchool(null)}>Use a different Organization ID</button>
+          <button type="button" className="min-h-11 text-sm font-semibold text-blue" onClick={() => setSchool(null)}>Use a different Organization ID</button>
         </div>
       ) : null}
       {role === "school" ? (
@@ -217,7 +220,7 @@ export function InstituteSignIn({ orgDefault = "" }: { orgDefault?: string }) {
         </form>
       ) : null}
       {role != null ? (
-        <button type="button" className="mt-3 min-h-11 text-sm text-muted underline" onClick={() => setRole(null)}>Choose another role</button>
+        <button type="button" className="mt-3 min-h-11 text-sm font-semibold text-blue" onClick={() => setRole(null)}>Choose another role</button>
       ) : null}
     </div>
   );
@@ -227,7 +230,7 @@ function Password({ show, setShow }: { show: boolean; setShow: (value: boolean) 
   return (
     <div className="relative">
       <Field label="Password" name="password" type={show ? "text" : "password"} required minLength={8} autoComplete="current-password" />
-      <button type="button" className="absolute right-3 bottom-2 text-xs text-muted" onClick={() => setShow(!show)}>{show ? "Hide" : "Show"}</button>
+      <button type="button" className="absolute right-1 bottom-0 min-h-11 px-3 text-sm font-semibold text-blue" onClick={() => setShow(!show)}>{show ? "Hide" : "Show"}</button>
     </div>
   );
 }

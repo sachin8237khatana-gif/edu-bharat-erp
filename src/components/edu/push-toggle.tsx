@@ -42,7 +42,7 @@ export function PushToggle() {
 async function enablePush() {
   if (!("Notification" in window) || !("serviceWorker" in navigator)) throw new Error("This browser cannot show phone alerts.");
   const setup = await pushSetup();
-  if (!setup.ready) throw new Error("Add the Firebase keys on Vercel, then redeploy. Alerts stay inside the app until then.");
+  if (!setup.ready) throw new Error(`Vercel par yeh missing hai: ${setup.missing.join(", ")}. Keys daal kar dubara deploy karo.`);
   const permission = await Notification.requestPermission();
   if (permission !== "granted") throw new Error("Allow notifications for this site.");
   const registration = await navigator.serviceWorker.register("/firebase-messaging-sw.js");

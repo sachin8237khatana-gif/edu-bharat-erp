@@ -5,23 +5,57 @@ import { getSql } from "@/lib/db";
 let cachedToken = "";
 let cachedUntil = 0;
 
+function serviceAccount(): { project_id?: string; client_email?: string; private_key?: string } {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT?.trim() || "";
+  if (!raw) return {};
+  try {
+    let parsed: unknown = JSON.parse(raw);
+    if (typeof parsed === "string") parsed = JSON.parse(parsed);
+    if (!parsed || typeof parsed !== "object") return {};
+    const row = parsed as { project_id?: string; client_email?: string; private_key?: string };
+    return {
+      project_id: typeof row.project_id === "string" ? row.project_id : "",
+      client_email: typeof row.client_email === "string" ? row.client_email : "",
+      private_key: typeof row.private_key === "string" ? row.private_key : "",
+    };
+  } catch {
+    return {};
+  }
+}
+
 function publicConfig() {
+  const account = serviceAccount();
+  const projectId = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || account.project_id || "";
   return {
     apiKey: process.env.FIREBASE_API_KEY || process.env.VITE_FIREBASE_API_KEY || "",
-    authDomain: process.env.FIREBASE_AUTH_DOMAIN || process.env.VITE_FIREBASE_AUTH_DOMAIN || "",
-    projectId: process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || "",
+    authDomain: process.env.FIREBASE_AUTH_DOMAIN || process.env.VITE_FIREBASE_AUTH_DOMAIN || (projectId ? `${projectId}.firebaseapp.com` : ""),
+    projectId,
     messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID || process.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "",
     appId: process.env.FIREBASE_APP_ID || process.env.VITE_FIREBASE_APP_ID || "",
     vapidKey: process.env.FIREBASE_VAPID_KEY || process.env.VITE_FIREBASE_VAPID_KEY || "",
   };
 }
 
+function senderKey() {
+  const account = serviceAccount();
+  return {
+    email: process.env.FIREBASE_CLIENT_EMAIL || account.client_email || "",
+    pem: (process.env.FIREBASE_PRIVATE_KEY || account.private_key || "").replace(/\\n/g, "\n"),
+  };
+}
+
 export function pushSetup() {
   const config = publicConfig();
-  const web = Boolean(config.apiKey && config.projectId && config.messagingSenderId && config.appId && config.vapidKey);
+  const sender = senderKey();
   const viaFunction = Boolean(process.env.FIREBASE_FUNCTION_URL && process.env.PUSH_FUNCTION_SECRET);
-  const viaVercel = Boolean(process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY);
-  return { ready: web && (viaFunction || viaVercel), sender: viaFunction ? "function" : viaVercel ? "vercel" : "none", config };
+  const missing: string[] = [];
+  if (!config.apiKey) missing.push("FIREBASE_API_KEY");
+  if (!config.messagingSenderId) missing.push("FIREBASE_MESSAGING_SENDER_ID");
+  if (!config.appId) missing.push("FIREBASE_APP_ID");
+  if (!config.vapidKey) missing.push("FIREBASE_VAPID_KEY");
+  if (!config.projectId) missing.push("FIREBASE_SERVICE_ACCOUNT");
+  if (!viaFunction && (!sender.email || !sender.pem.includes("BEGIN PRIVATE KEY"))) missing.push("FIREBASE_SERVICE_ACCOUNT");
+  return { ready: missing.length === 0, missing: [...new Set(missing)], config };
 }
 
 export async function savePushToken(userId: string, token: string) {
@@ -37,14 +71,13 @@ export async function savePushToken(userId: string, token: string) {
 
 async function googleAccessToken(): Promise<string> {
   if (cachedToken && Date.now() < cachedUntil) return cachedToken;
-  const email = process.env.FIREBASE_CLIENT_EMAIL || "";
-  const pem = (process.env.FIREBASE_PRIVATE_KEY || "").replace(/\\n/g, "\n");
-  if (!email || !pem) return "";
-  const key = await importPKCS8(pem, "RS256");
+  const sender = senderKey();
+  if (!sender.email || !sender.pem.includes("BEGIN PRIVATE KEY")) return "";
+  const key = await importPKCS8(sender.pem, "RS256");
   const assertion = await new SignJWT({ scope: "https://www.googleapis.com/auth/firebase.messaging" })
     .setProtectedHeader({ alg: "RS256", typ: "JWT" })
-    .setIssuer(email)
-    .setSubject(email)
+    .setIssuer(sender.email)
+    .setSubject(sender.email)
     .setAudience("https://oauth2.googleapis.com/token")
     .setIssuedAt()
     .setExpirationTime("55m")
@@ -71,7 +104,7 @@ export async function sendPush(userIds: string[], title: string, body: string) {
 }
 
 async function deliver(userIds: string[], title: string, body: string) {
-  const project = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || "";
+  const project = publicConfig().projectId;
   if (!project || userIds.length === 0) return;
   const sql = await getSql();
   const ids = [...new Set(userIds)].slice(0, 80);

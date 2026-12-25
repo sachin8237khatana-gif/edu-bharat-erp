@@ -1,7 +1,6 @@
 import type { Sql } from "@/lib/db";
 import { AI_DAILY_CAP } from "./domain";
 import { decryptSecret } from "./crypto";
-import { shouldFallback } from "./office";
 import { attendanceCode, readAttendanceCode } from "./qr";
 
 export { attendanceCode, readAttendanceCode };
@@ -76,29 +75,36 @@ async function routesFor(sql: Sql, schoolId: string | null, alias: string): Prom
       // A saved key that cannot be decrypted is skipped, not sent to the browser.
     }
   }
-  if (routes.length === 0 && process.env.GEMINI_API_KEY) {
-    routes.push({
-      providerName: "openai",
+  const seen = new Set(routes.map((route) => route.baseUrl));
+  const extras: Route[] = [];
+  if (process.env.GEMINI_API_KEY) {
+    extras.push({
+      providerName: "gemini",
       baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
       apiKey: process.env.GEMINI_API_KEY,
       model: process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash",
     });
   }
-  if (routes.length === 0 && process.env.OPENROUTER_API_KEY) {
-    routes.push({
-      providerName: "openai",
+  if (process.env.OPENROUTER_API_KEY) {
+    extras.push({
+      providerName: "openrouter",
       baseUrl: "https://openrouter.ai/api/v1",
       apiKey: process.env.OPENROUTER_API_KEY,
       model: process.env.OPENROUTER_MODEL?.trim() || "google/gemini-2.0-flash-exp:free",
     });
   }
-  if (routes.length === 0 && process.env.XAI_API_KEY) {
-    routes.push({
+  if (process.env.XAI_API_KEY) {
+    extras.push({
       providerName: "xai",
       baseUrl: "https://api.x.ai/v1",
       apiKey: process.env.XAI_API_KEY,
       model: "grok-4.5",
     });
+  }
+  for (const extra of extras) {
+    if (seen.has(extra.baseUrl)) continue;
+    routes.push(extra);
+    seen.add(extra.baseUrl);
   }
   return routes;
 }
@@ -188,13 +194,13 @@ export async function completeChat(
   const routes = await routesFor(sql, input.schoolId, input.alias);
   if (!routes.length) return { ok: false, error: "AI is not available in this environment yet." };
   let lastError = "AI did not answer.";
-  for (const route of routes.slice(0, 3)) {
+  for (const route of routes.slice(0, 4)) {
     const spec = route.providerName === "anthropic" ? anthropicBody(route, messages, input.maxTokens ?? 700) : openAiBody(route, messages, input.maxTokens ?? 700);
     let response: Response;
     try {
       response = await fetch(spec.url, {
         method: "POST",
-        signal: AbortSignal.timeout(45000),
+        signal: AbortSignal.timeout(20000),
         headers: spec.headers,
         body: JSON.stringify(spec.body),
       });
@@ -204,17 +210,20 @@ export async function completeChat(
     }
     if (!response.ok) {
       lastError = `${route.providerName} returned ${response.status}.`;
-      if (shouldFallback(response.status)) continue;
-      break;
+      continue;
     }
     const payload = await response.json();
     const { text, tokens } = readText(route.providerName, payload);
+    if (!text) {
+      lastError = `${route.providerName} returned no text.`;
+      continue;
+    }
     await sql`
       insert into ai_usage_logs (id, school_id, user_id, model_used, tokens, purpose)
       values (${crypto.randomUUID()}, ${input.schoolId}, ${input.userId}, ${route.model}, ${tokens}, ${input.purpose})
     `;
     await sql`insert into ai_logs (id, user_id) values (${crypto.randomUUID()}, ${input.userId})`;
-    return { ok: true, text: text || "No text came back.", model: route.model };
+    return { ok: true, text, model: route.model };
   }
   return { ok: false, error: lastError };
 }

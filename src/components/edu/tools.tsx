@@ -564,7 +564,7 @@ export function AiSettings() {
     <div>
       <PageTitle title="AI gateway" />
       <p className="mb-3 max-w-2xl text-sm text-muted">
-        Keys stay on the server. The AI teacher uses a school key if one is saved, otherwise the host key in GEMINI_API_KEY, then OPENROUTER_API_KEY, then XAI_API_KEY. Nothing answers until one of those is set.
+        Keys stay on the server. Ask tries the school key first, then Gemini, then OpenRouter, then xAI. If one is down or refuses, the next one answers. Nothing answers until at least one key is set.
       </p>
       <Card>
         <p className="text-sm">{desk?.canStoreKeys ? "Key storage is on." : "Key storage is off until EDU_BHARAT_KEY_SECRET is set on the host."}</p>

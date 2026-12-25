@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { decideAdmission, officeAdmissions, saveAdmissionSettings } from "@/lib/edubharat/platform-api";
+import { readVoiceSwitch, saveVoiceSwitch } from "@/lib/edubharat/voice-api";
 import { toast } from "sonner";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Area, Btn, Card, Field, Monogram, PageTitle, rupees } from "./bits";
@@ -170,9 +171,11 @@ export function TeacherDesk({ section }: { section: string }) {
                       sent: "Parent ke phone par Hindi call shuru ho gayi.",
                       failed: "Call nahi gayi. Attendance save hai.",
                       no_phone: "Is bacche par parent ka phone nahi hai. Call nahi gayi.",
-                      not_configured: "Call system abhi band hai. Attendance save hai. App ke andar alert chala gaya.",
+                      not_configured: "Fast2SMS key ya approved voice file nahi hai. Attendance save hai.",
                       skipped: "Aaj is bacche ki call pehle hi ho chuki hai, ya parent ne band ki hai.",
                       pending: "Is bacche ki call pehle se chal rahi hai.",
+                      off: "Super admin ne calling band ki hai. Attendance save hai.",
+                      paused: "Calling is mahine ke liye band hai. Attendance save hai.",
                     }[result.call];
                     toast(note);
                   })}
@@ -795,6 +798,7 @@ export function PlatformDesk({ section }: { section: string }) {
   return (
     <div>
       <PageTitle eyebrow="Platform" title="Platform" />
+      <CallSwitch />
       <div className="grid gap-3 md:grid-cols-4">
         <Card><p className="text-sm text-muted">Schools</p><p className="font-display text-4xl tabular-nums">{counts?.schools ?? 0}</p></Card>
         <Card><p className="text-sm text-muted">Students</p><p className="font-display text-4xl tabular-nums">{counts?.learners ?? 0}</p></Card>
@@ -802,6 +806,40 @@ export function PlatformDesk({ section }: { section: string }) {
         <Card><p className="text-sm text-muted">Founding</p><p className="font-display text-4xl tabular-nums">{counts?.founding ?? 0}/10</p></Card>
       </div>
     </div>
+  );
+}
+
+function CallSwitch() {
+  const [row, setRow] = useState<{ enabled: boolean; pausedUntil: string; fileId: string; keySet: boolean } | null>(null);
+  const [fileId, setFileId] = useState("");
+  function load() {
+    void readVoiceSwitch().then((next) => {
+      setRow(next);
+      setFileId(next.fileId);
+    }).catch((error) => toast.error(error instanceof Error ? error.message : "Could not read the call switch."));
+  }
+  useEffect(() => { load(); }, []);
+  function save(enabled: boolean, pausedUntil: string) {
+    void saveVoiceSwitch({ data: { enabled, pausedUntil, fileId } }).then(() => {
+      toast.success(enabled ? (pausedUntil ? `Calls paused until ${pausedUntil}` : "Calls are on.") : "Calls are off.");
+      load();
+    }).catch((error) => toast.error(error instanceof Error ? error.message : "Could not save."));
+  }
+  const pause = new Date();
+  pause.setDate(pause.getDate() + 30);
+  const until = pause.toISOString().slice(0, 10);
+  return (
+    <Card className="mb-3">
+      <h2 className="font-display text-2xl">Parent calls</h2>
+      <p className="text-sm text-muted">Fast2SMS plays one approved recording when a child is marked absent. It does not say the child's name unless that recording already says it. The API key stays on Vercel.</p>
+      <p className="mt-2 text-sm">{row ? `${row.enabled ? "On" : "Off"}${row.pausedUntil ? ` · paused until ${row.pausedUntil}` : ""} · key ${row.keySet ? "saved" : "missing"}` : "Reading…"}</p>
+      <input value={fileId} onChange={(event) => setFileId(event.target.value)} inputMode="numeric" placeholder="Approved voice file ID" className="mt-2 min-h-11 w-full rounded-2xl border border-line px-3" />
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Btn onClick={() => save(true, "")}>Calls on</Btn>
+        <Btn kind="line" onClick={() => save(false, "")}>Calls off</Btn>
+        <Btn kind="line" onClick={() => save(true, until)}>Band for 30 days</Btn>
+      </div>
+    </Card>
   );
 }
 

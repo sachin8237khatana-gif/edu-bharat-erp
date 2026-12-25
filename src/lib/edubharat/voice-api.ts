@@ -8,3 +8,25 @@ export const listAbsenceCalls = createServerFn({ method: "POST" })
     const { listAbsenceCalls: run } = await import("./voice.server");
     return run(context.userId, data.schoolId);
   });
+
+export const readVoiceSwitch = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const { readVoiceSwitch: run } = await import("./voice.server");
+    return run(context.userId);
+  });
+
+export const saveVoiceSwitch = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const body = input as { enabled?: boolean; pausedUntil?: string; fileId?: string };
+    return {
+      enabled: Boolean(body.enabled),
+      pausedUntil: String(body.pausedUntil ?? "").trim().slice(0, 10),
+      fileId: String(body.fileId ?? "").trim().slice(0, 12),
+    };
+  })
+  .handler(async ({ context, data }) => {
+    const { saveVoiceSwitch: run } = await import("./voice.server");
+    return run(context.userId, data.enabled, data.pausedUntil, data.fileId);
+  });

@@ -38,7 +38,7 @@ function OfficeDaily({ schoolId }: { schoolId: string }) {
       </Card>
       <Card className="mt-3">
         <h2 className="font-display text-2xl">Absent parent calls</h2>
-        <p className="text-sm text-muted">Marking absent rings the saved parent number once today. The voice is Hindi and automatic. It is not a live teacher, and it does not talk back. Without a Twilio number the call is not placed.</p>
+        <p className="text-sm text-muted">Absent mark karne par Fast2SMS us number par aapki approved recording bajata hai. Bacche ka naam recording mein apne aap nahi bolta. Super admin is call ko band ya 30 din ke liye pause kar sakta hai.</p>
         {calls.map((row) => <p key={`${row.name}-${row.classLabel}`} className="text-sm">{row.classLabel} · {row.name} · {row.status}{row.phoneTail ? ` · ${row.phoneTail}` : ""}</p>)}
         {!calls.length ? <p className="text-sm text-muted">No call recorded today.</p> : null}
       </Card>

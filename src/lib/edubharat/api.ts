@@ -1155,7 +1155,7 @@ async function runAction(
           learnerId: action.learnerId,
         });
       }
-      let call: "sent" | "failed" | "no_phone" | "not_configured" | "skipped" | "pending" | undefined;
+      let call: "sent" | "failed" | "no_phone" | "not_configured" | "skipped" | "pending" | "off" | "paused" | undefined;
       if (action.status === "absent") {
         const { callAbsentParent } = await import("./voice.server");
         call = await callAbsentParent(schoolId, action.learnerId, action.day);

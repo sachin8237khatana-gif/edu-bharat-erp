@@ -453,7 +453,7 @@ export type PerformResult = {
   teacherCode?: string;
   driverCode?: string;
   tempPassword?: string;
-  call?: "sent" | "failed" | "no_phone" | "not_configured" | "skipped" | "pending";
+  call?: "sent" | "failed" | "no_phone" | "not_configured" | "skipped" | "pending" | "off" | "paused";
 };
 
 export type Action =

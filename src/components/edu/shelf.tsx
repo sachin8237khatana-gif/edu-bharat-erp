@@ -63,7 +63,7 @@ export function ShelfDesk() {
           event.preventDefault();
           const form = event.currentTarget;
           const data = new FormData(form);
-          void saveShelfBook({ data: { classLabel: klass, title: String(data.get("title") ?? ""), subject: String(data.get("subject") ?? ""), language: String(data.get("language") ?? "Hindi"), code: String(data.get("code") ?? "") } })
+          void saveShelfBook({ data: { classLabel: klass, title: String(data.get("title") ?? ""), subject: String(data.get("subject") ?? ""), language: String(data.get("language") ?? "Hindi"), code: String(data.get("code") ?? ""), link: String(data.get("link") ?? "") } })
             .then(() => { form.reset(); load(); toast.success("Book added for this class."); })
             .catch((error) => toast.error(error instanceof Error ? error.message : "Could not add"));
         }}>
@@ -71,6 +71,7 @@ export function ShelfDesk() {
           <input name="subject" required placeholder="Subject" className="min-h-11 rounded-2xl border border-line px-3" />
           <input name="language" defaultValue="Hindi" className="min-h-11 rounded-2xl border border-line px-3" />
           <input name="code" placeholder="Code, optional" className="min-h-11 rounded-2xl border border-line px-3" />
+          <input name="link" placeholder="https:// full PDF link, optional" className="min-h-11 rounded-2xl border border-line px-3" />
           <Btn>Add book for class {klass}</Btn>
         </form>
       </Card>
@@ -92,12 +93,13 @@ export function ShelfDesk() {
               <form className="flex gap-2" onSubmit={(event) => {
                 event.preventDefault();
                 const form = event.currentTarget;
-                void addChapter({ data: { bookId: book.id, title: String(new FormData(form).get("title") ?? "") } })
+                void addChapter({ data: { bookId: book.id, title: String(new FormData(form).get("title") ?? ""), startPage: Number(new FormData(form).get("page") || 1) } })
                   .then(() => { form.reset(); return shelfChapters({ data: { bookId: book.id } }); })
                   .then(setChapters)
                   .catch((error) => toast.error(error instanceof Error ? error.message : "Could not add the chapter"));
               }}>
                 <input name="title" required placeholder="अध्याय 1" className="min-h-11 flex-1 rounded-2xl border border-line px-3" />
+                <input name="page" type="number" min={1} defaultValue={1} aria-label="PDF page" className="min-h-11 w-20 rounded-2xl border border-line px-3" />
                 <Btn>Add</Btn>
               </form>
               {chapterId ? (

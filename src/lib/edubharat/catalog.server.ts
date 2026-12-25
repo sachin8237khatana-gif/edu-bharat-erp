@@ -263,31 +263,34 @@ export async function schoolShelf(userId: string) {
   };
 }
 
-export async function saveShelfBook(userId: string, input: { classLabel: string; subject: string; title: string; language: string; code: string }) {
+export async function saveShelfBook(userId: string, input: { classLabel: string; subject: string; title: string; language: string; code: string; link?: string }) {
   const actor = await shelfActor(userId);
   const label = classLabel(input.classLabel);
   if (!actor.classes.includes(label)) throw new Error("You can add a book only for your class.");
   const title = clean(input.title, 140);
   const subject = clean(input.subject, 60);
+  const link = clean(input.link ?? "", 300);
   if (title.length < 2 || subject.length < 2) throw new Error("Write the book title and subject.");
+  if (link && !/^https:\/\//.test(link)) throw new Error("The PDF link must start with https://");
   const sql = await getSql();
   const id = crypto.randomUUID();
   await sql`
-    insert into catalog_books (id, class_label, subject, title, language, code, parts, board_id, school_id, created_by)
-    values (${id}, ${label}, ${subject}, ${title}, ${clean(input.language, 20) || "Hindi"}, ${clean(input.code, 20)}, ${1}, ${actor.board}, ${actor.schoolId}, ${userId})
+    insert into catalog_books (id, class_label, subject, title, language, code, parts, link, board_id, school_id, created_by)
+    values (${id}, ${label}, ${subject}, ${title}, ${clean(input.language, 20) || "Hindi"}, ${clean(input.code, 20)}, ${1}, ${link}, ${actor.board}, ${actor.schoolId}, ${userId})
   `;
   return { id };
 }
 
-export async function addChapter(userId: string, bookId: string, title: string) {
+export async function addChapter(userId: string, bookId: string, title: string, startPage = 1) {
   const touch = await canTouch(userId, bookId);
   const name = clean(title, 80);
   if (name.length < 2) throw new Error("Name the chapter.");
+  const page = Math.max(1, Math.min(2000, Math.round(startPage) || 1));
   const sql = await getSql();
   const count = await sql<{ n: number }>`select count(*)::int as n from catalog_chapters where book_id = ${touch.bookId}`;
   await sql`
-    insert into catalog_chapters (id, book_id, title, sort_order)
-    values (${crypto.randomUUID()}, ${touch.bookId}, ${name}, ${Number(count[0]?.n ?? 0) + 1})
+    insert into catalog_chapters (id, book_id, title, sort_order, start_page)
+    values (${crypto.randomUUID()}, ${touch.bookId}, ${name}, ${Number(count[0]?.n ?? 0) + 1}, ${page})
   `;
   await sql`update catalog_books set parts = (select count(*)::int from catalog_chapters where book_id = ${touch.bookId}) where id = ${touch.bookId}`;
   return { ok: true as const };
@@ -333,15 +336,20 @@ async function visibleBook(userId: string, bookId: string) {
 export async function bookChapters(userId: string, bookId: string) {
   const book = await visibleBook(userId, bookId);
   const sql = await getSql();
+  const file = (await sql<Row>`select link from catalog_books where id = ${book.bookId}`)[0];
   const rows = await sql<Row>`
-    select c.id, c.title, c.sort_order, count(p.id)::int as pages
+    select c.id, c.title, c.sort_order, c.start_page, count(p.id)::int as pages
     from catalog_chapters c
     left join catalog_pages p on p.chapter_id = c.id
     where c.book_id = ${book.bookId}
-    group by c.id, c.title, c.sort_order
+    group by c.id, c.title, c.sort_order, c.start_page
     order by c.sort_order
   `;
-  return { title: book.title, chapters: rows.map((row) => ({ id: String(row.id), title: String(row.title), pages: Number(row.pages ?? 0) })) };
+  return {
+    title: book.title,
+    link: String(file?.link ?? ""),
+    chapters: rows.map((row) => ({ id: String(row.id), title: String(row.title), pages: Number(row.pages ?? 0), startPage: Number(row.start_page ?? 1) })),
+  };
 }
 
 export async function chapterPages(userId: string, chapterId: string) {

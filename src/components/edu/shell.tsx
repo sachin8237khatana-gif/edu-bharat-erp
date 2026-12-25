@@ -119,6 +119,7 @@ function itemsFor(role: Role, lang: "en" | "hi"): Item[] {
     { id: "gov", label: "UDISE", icon: "data" },
     { id: "more", label: "More", icon: "schools" },
     { id: "books", label: "Books", icon: "learn" },
+    { id: "results", label: "Results", icon: "marks" },
     { id: "daily", label: "Today", icon: "progress" },
   ];
 }

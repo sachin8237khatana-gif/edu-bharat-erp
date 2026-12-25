@@ -116,6 +116,7 @@ export function ClassBooks() {
   const [open, setOpen] = useState<Awaited<ReturnType<typeof testPaper>> | null>(null);
   const [book, setBook] = useState<Awaited<ReturnType<typeof bookChapters>> | null>(null);
   const [pages, setPages] = useState<Awaited<ReturnType<typeof chapterPages>> | null>(null);
+  const [pdf, setPdf] = useState("");
   const [page, setPage] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [choices, setChoices] = useState<Record<string, number>>({});
@@ -144,7 +145,10 @@ export function ClassBooks() {
           <h3 className="font-display text-2xl">{book.title}</h3>
           <div className="mt-3 grid grid-cols-2 gap-2">
             {book.chapters.map((chapter) => (
-              <button key={chapter.id} type="button" className="min-h-16 rounded-2xl border border-line px-3 text-left text-sm" onClick={() => void chapterPages({ data: { chapterId: chapter.id } }).then((next) => { setPages(next); setPage(0); setZoom(1); })}>
+              <button key={chapter.id} type="button" className="min-h-16 rounded-2xl border border-line px-3 text-left text-sm" onClick={() => {
+                if (book.link) { setPdf(`${book.link}#page=${chapter.startPage}`); setPages(null); return; }
+                void chapterPages({ data: { chapterId: chapter.id } }).then((next) => { setPages(next); setPage(0); setZoom(1); setPdf(""); });
+              }}>
                 {chapter.title}
                 <span className="block text-xs text-muted">{chapter.pages} pages</span>
               </button>
@@ -153,6 +157,7 @@ export function ClassBooks() {
           {!book.chapters.length ? <p className="mt-2 text-sm text-muted">No chapter pages yet.</p> : null}
         </Card>
       ) : null}
+      {pdf ? <iframe title="Book" src={pdf} className="mt-3 h-[70vh] w-full rounded-2xl border border-line bg-white" /> : null}
       {pages ? (
         <Card className="mt-3">
           <div className="flex items-center justify-between gap-2">

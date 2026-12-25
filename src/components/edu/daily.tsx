@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { addPtmSlot, bookPtm, dailyHome, fileTicket, listTickets, closeTicket, makePickupCode, openSlots, practicePlan, verifyPickupCode } from "@/lib/edubharat/daily-api";
 import { listAbsenceCalls, saveSchoolNotify, schoolUsage } from "@/lib/edubharat/voice-api";
+import { postBillNotice } from "@/lib/edubharat/advance-api";
 import { Btn, Card, PageTitle } from "./bits";
 import { useCampus } from "./provider";
 
@@ -55,6 +56,7 @@ function OfficeDaily({ schoolId }: { schoolId: string }) {
             <Btn kind={usage?.messagesEnabled ? "primary" : "line"} onClick={() => void saveSchoolNotify({ data: { schoolId, calls: usage?.callsEnabled ?? false, messages: !usage?.messagesEnabled } }).then(load)}>
               Messages {usage?.messagesEnabled ? "on" : "off"}
             </Btn>
+            {ws.profile.activeRole === "school" ? <Btn kind="line" onClick={() => void postBillNotice({ data: { schoolId } }).then((note) => toast.success(note.body)).catch((error) => toast.error(error instanceof Error ? error.message : "Could not post the bill"))}>Post bill in office notices</Btn> : null}
           </div>
         ) : <p className="mt-2 text-sm text-muted">The school office turns this on. Teachers can see the bill.</p>}
       </Card>

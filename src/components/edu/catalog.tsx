@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { adminBooks, adminTests, bookChapters, chapterPages, myBooks, myTests, removeBook, removeTest, saveBook, saveTest, submitTest, testPaper } from "@/lib/edubharat/catalog-api";
+import { adminBooks, adminTests, myBooks, myTests, removeBook, removeTest, saveBook, saveTest, submitTest, testPaper } from "@/lib/edubharat/catalog-api";
 import { Btn, Card, PageTitle } from "./bits";
+import { BookEditor, StoreWarning } from "./book-editor";
+import { BookReader } from "./reader";
 
 const classes = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
 
@@ -9,6 +11,7 @@ export function AdminCatalog() {
   const [klass, setKlass] = useState("10");
   const [books, setBooks] = useState<Awaited<ReturnType<typeof adminBooks>>>([]);
   const [tests, setTests] = useState<Awaited<ReturnType<typeof adminTests>>>([]);
+  const [openId, setOpenId] = useState("");
   const [prompt, setPrompt] = useState("");
   const [options, setOptions] = useState(["", "", "", ""]);
   const [answer, setAnswer] = useState(0);
@@ -23,7 +26,8 @@ export function AdminCatalog() {
   return (
     <div>
       <PageTitle title="Books and tests" />
-      <p className="mb-3 text-sm text-muted">Add a class book or an online test here. It shows for that class in every school. No app update is required. A full textbook file is a link. Short chapter text can live here.</p>
+      <p className="mb-3 text-sm text-muted">Add a class book or an online test here. It shows for that class in every school of the board you pick. No app update is required. Add the book, then open Pages to upload its PDF.</p>
+      <StoreWarning />
       <div className="mb-4 flex gap-2 overflow-x-auto">
         {classes.map((item) => (
           <button key={item} type="button" onClick={() => { setKlass(item); load(item); }} className={`min-h-11 shrink-0 rounded-full px-4 text-sm ${klass === item ? "bg-green text-green-ink" : "border border-line"}`}>Class {item}</button>
@@ -32,18 +36,25 @@ export function AdminCatalog() {
       <Card>
         <h2 className="font-display text-2xl">Class {klass}</h2>
         {books.map((book) => (
-          <div key={book.id} className="mt-3 flex items-start justify-between gap-3 border-t border-line pt-3">
-            <div>
-              <p className="font-medium">{book.title}</p>
-              <p className="text-sm text-muted">{book.language} · {book.code || book.subject} · {book.parts} parts · {book.link ? "Link" : book.body ? "Text" : "Title only"}</p>
+          <div key={book.id} className="mt-3 border-t border-line pt-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="font-medium">{book.title}</p>
+                <p className="text-sm text-muted">{book.language} · {book.code || book.subject} · {book.board === "both" ? "CBSE and RBSE" : book.board.toUpperCase()} · {book.parts} parts{book.shared ? "" : " · one school's own book"}</p>
+              </div>
+              <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                {book.shared ? <Btn kind="line" onClick={() => setOpenId((current) => (current === book.id ? "" : book.id))}>Pages</Btn> : null}
+                <Btn kind="line" onClick={() => void removeBook({ data: { bookId: book.id } }).then(() => load()).catch((error) => toast.error(error instanceof Error ? error.message : "Could not remove"))}>Remove</Btn>
+              </div>
             </div>
-            <Btn kind="line" onClick={() => void removeBook({ data: { bookId: book.id } }).then(() => load())}>Remove</Btn>
+            {openId === book.id ? <BookEditor book={book} onChanged={() => load()} /> : null}
           </div>
         ))}
         {!books.length ? <p className="mt-2 text-sm text-muted">No book for this class yet.</p> : null}
         <form className="mt-4 grid gap-2" onSubmit={(event) => {
           event.preventDefault();
-          const form = new FormData(event.currentTarget);
+          const formEl = event.currentTarget;
+          const form = new FormData(formEl);
           void saveBook({ data: {
             classLabel: klass,
             title: String(form.get("title") ?? ""),
@@ -54,7 +65,7 @@ export function AdminCatalog() {
             link: String(form.get("link") ?? ""),
             body: String(form.get("body") ?? ""),
             board: String(form.get("board") ?? "both"),
-          } }).then(() => { event.currentTarget.reset(); load(); toast.success("Book is live for this class."); }).catch((error) => toast.error(error instanceof Error ? error.message : "Could not save"));
+          } }).then((saved) => { formEl.reset(); load(); setOpenId(saved.id); toast.success("Book is live for this class. Now upload its PDF."); }).catch((error) => toast.error(error instanceof Error ? error.message : "Could not save"));
         }}>
           <input name="title" required placeholder="Book title" className="min-h-11 rounded-2xl border border-line px-3" />
           <input name="subject" required placeholder="Subject" className="min-h-11 rounded-2xl border border-line px-3" />
@@ -114,11 +125,7 @@ export function ClassBooks() {
   const [pack, setPack] = useState<Awaited<ReturnType<typeof myBooks>> | null>(null);
   const [tests, setTests] = useState<Awaited<ReturnType<typeof myTests>>>([]);
   const [open, setOpen] = useState<Awaited<ReturnType<typeof testPaper>> | null>(null);
-  const [book, setBook] = useState<Awaited<ReturnType<typeof bookChapters>> | null>(null);
-  const [pages, setPages] = useState<Awaited<ReturnType<typeof chapterPages>> | null>(null);
-  const [pdf, setPdf] = useState("");
-  const [page, setPage] = useState(0);
-  const [zoom, setZoom] = useState(1);
+  const [bookId, setBookId] = useState("");
   const [choices, setChoices] = useState<Record<string, number>>({});
   const [score, setScore] = useState("");
   function load() {
@@ -126,6 +133,7 @@ export function ClassBooks() {
     void myTests().then(setTests).catch(() => setTests([]));
   }
   useEffect(() => { load(); }, []);
+  if (bookId) return <BookReader bookId={bookId} onClose={() => setBookId("")} />;
   return (
     <div className="mt-4">
       <h2 className="font-display text-2xl">Class {pack?.classLabel ?? ""} books</h2>
@@ -136,45 +144,10 @@ export function ClassBooks() {
           <p className="text-sm text-muted">{bookRow.language} · {bookRow.code || "No code"} · {bookRow.chapters || bookRow.parts} parts</p>
           {bookRow.body ? <p className="mt-2 whitespace-pre-wrap text-sm">{bookRow.body}</p> : null}
           {bookRow.link ? <a className="mt-2 inline-flex min-h-11 items-center text-green" href={bookRow.link} target="_blank" rel="noreferrer">Open file</a> : null}
-          <Btn className="mt-2" kind="line" onClick={() => void bookChapters({ data: { bookId: bookRow.id } }).then((next) => { setBook(next); setPages(null); })}>Chapters</Btn>
+          <Btn className="mt-2" kind="line" onClick={() => setBookId(bookRow.id)}>Chapters</Btn>
         </Card>
       ))}
       {!pack?.books.length ? <p className="mt-2 text-sm text-muted">No shared book for this class yet.</p> : null}
-      {book ? (
-        <Card className="mt-3">
-          <h3 className="font-display text-2xl">{book.title}</h3>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            {book.chapters.map((chapter) => (
-              <button key={chapter.id} type="button" className="min-h-16 rounded-2xl border border-line px-3 text-left text-sm" onClick={() => {
-                if (book.link) { setPdf(`${book.link}#page=${chapter.startPage}`); setPages(null); return; }
-                void chapterPages({ data: { chapterId: chapter.id } }).then((next) => { setPages(next); setPage(0); setZoom(1); setPdf(""); });
-              }}>
-                {chapter.title}
-                <span className="block text-xs text-muted">{chapter.pages} pages</span>
-              </button>
-            ))}
-          </div>
-          {!book.chapters.length ? <p className="mt-2 text-sm text-muted">No chapter pages yet.</p> : null}
-        </Card>
-      ) : null}
-      {pdf ? <iframe title="Book" src={pdf} className="mt-3 h-[70vh] w-full rounded-2xl border border-line bg-white" /> : null}
-      {pages ? (
-        <Card className="mt-3">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display text-2xl">{pages.title}</h3>
-            <div className="flex gap-2">
-              <Btn kind="line" onClick={() => setZoom((value) => Math.max(0.8, value - 0.2))}>−</Btn>
-              <Btn kind="line" onClick={() => setZoom((value) => Math.min(2.4, value + 0.2))}>+</Btn>
-            </div>
-          </div>
-          {pages.pages[page] ? <img src={pages.pages[page].image} alt="" className="mx-auto mt-3 max-w-full" style={{ transform: `scale(${zoom})`, transformOrigin: "top center" }} /> : <p className="text-sm text-muted">No page photo.</p>}
-          <div className="mt-3 flex items-center justify-between">
-            <Btn kind="line" onClick={() => setPage((value) => Math.max(0, value - 1))}>Previous</Btn>
-            <p className="text-sm">{pages.pages.length ? page + 1 : 0}/{pages.pages.length}</p>
-            <Btn kind="line" onClick={() => setPage((value) => Math.min(pages.pages.length - 1, value + 1))}>Next</Btn>
-          </div>
-        </Card>
-      ) : null}
       <h2 className="mt-6 font-display text-2xl">Online test</h2>
       {tests.map((test) => (
         <Card key={test.id} className="mt-3">

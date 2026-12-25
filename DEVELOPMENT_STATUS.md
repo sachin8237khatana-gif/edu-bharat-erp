@@ -31,6 +31,13 @@ Web platform for students, parents, teachers, school offices and the platform te
 - A parent or student invite can name one child. Accepting that code links the account to that child. Papers and the family desk only open a linked child. The campus owner can still open every child.
 - Platform desk, AI setup: providers, model aliases, prompts, usage counts, and suspend or reopen a campus. API keys are encrypted only when the host sets `EDU_BHARAT_KEY_SECRET`. They are never sent back to the browser. School AI calls go through the server gateway, with a daily cap, and try the next provider on a busy or failed response. If no provider is saved, the built-in teacher uses the platform key.
 
+## Textbooks and the daily bill
+
+- A book PDF (up to 100 MB) goes from the browser straight to a private Vercel Blob store. Postgres keeps its path, size, and page count. Set `BLOB_READ_WRITE_TOKEN` on the host, from a Blob store created as Private. Without it, PDF upload stops with a message and page photos still work.
+- A reader never gets the file address. Each slice is checked again for school, class, and board.
+- `staff.assigned_classes` is `*` for a new teacher. That means the office has not picked a class, so the teacher cannot add a book. The office picks classes in Books.
+- `/api/cron/day-bill` writes one bill notice per school for each finished day in India. Set `CRON_SECRET` on the host. If the job does not run, the notice is written when the school office next opens the app.
+
 ## Working from earlier builds
 
 - Public site, sign-in, and role workspaces.
@@ -44,7 +51,7 @@ Web platform for students, parents, teachers, school offices and the platform te
 - Separate Android or iOS store apps. Use the phone browser. An installable wrapper is later work.
 - A live payment, SMS, or email provider.
 - A real Hindi PDF generator. Use the browser's print or save PDF.
-- Cloud object storage. Papers stay in the private database.
+- Cloud object storage for student papers. They stay in the private database. Only textbook PDFs use Vercel Blob.
 - A rupee cost for AI tokens. The usage screen shows the provider's token count only.
 - A legal opinion or a DPDP certification.
 

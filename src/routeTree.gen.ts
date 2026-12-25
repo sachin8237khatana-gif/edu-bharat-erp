@@ -16,6 +16,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SuperAdminRouteImport } from './routes/super-admin'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiCronDayBillRouteImport } from './routes/api/cron/day-bill'
 import { Route as SSlugDeskRouteImport } from './routes/s/$slug/$desk'
 import { Route as SSlugDownloadRouteImport } from './routes/s/$slug/download'
 import { Route as SSlugDeskManifestDotwebmanifestRouteImport } from './routes/s/$slug/$desk/manifest[.]webmanifest'
@@ -55,6 +56,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronDayBillRoute = ApiCronDayBillRouteImport.update({
+  id: '/api/cron/day-bill',
+  path: '/api/cron/day-bill',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SSlugDeskRoute = SSlugDeskRouteImport.update({
   id: '/s/$slug/$desk',
   path: '/s/$slug/$desk',
@@ -80,6 +86,7 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/super-admin': typeof SuperAdminRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/day-bill': typeof ApiCronDayBillRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
   '/s/$slug/download': typeof SSlugDownloadRoute
   '/s/$slug/$desk/manifest.webmanifest': typeof SSlugDeskManifestDotwebmanifestRoute
@@ -92,6 +99,7 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/super-admin': typeof SuperAdminRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/day-bill': typeof ApiCronDayBillRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
   '/s/$slug/download': typeof SSlugDownloadRoute
   '/s/$slug/$desk/manifest.webmanifest': typeof SSlugDeskManifestDotwebmanifestRoute
@@ -105,6 +113,7 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/super-admin': typeof SuperAdminRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/day-bill': typeof ApiCronDayBillRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
   '/s/$slug/download': typeof SSlugDownloadRoute
   '/s/$slug/$desk/manifest.webmanifest': typeof SSlugDeskManifestDotwebmanifestRoute
@@ -119,6 +128,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/super-admin'
     | '/api/auth/$'
+    | '/api/cron/day-bill'
     | '/s/$slug/$desk'
     | '/s/$slug/download'
     | '/s/$slug/$desk/manifest.webmanifest'
@@ -131,6 +141,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/super-admin'
     | '/api/auth/$'
+    | '/api/cron/day-bill'
     | '/s/$slug/$desk'
     | '/s/$slug/download'
     | '/s/$slug/$desk/manifest.webmanifest'
@@ -143,6 +154,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/super-admin'
     | '/api/auth/$'
+    | '/api/cron/day-bill'
     | '/s/$slug/$desk'
     | '/s/$slug/download'
     | '/s/$slug/$desk/manifest.webmanifest'
@@ -156,6 +168,7 @@ export interface RootRouteChildren {
   RegisterRoute: typeof RegisterRoute
   SuperAdminRoute: typeof SuperAdminRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiCronDayBillRoute: typeof ApiCronDayBillRoute
   SSlugDeskRoute: typeof SSlugDeskRouteWithChildren
   SSlugDownloadRoute: typeof SSlugDownloadRoute
 }
@@ -211,6 +224,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/day-bill': {
+      id: '/api/cron/day-bill'
+      path: '/api/cron/day-bill'
+      fullPath: '/api/cron/day-bill'
+      preLoaderRoute: typeof ApiCronDayBillRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/s/$slug/$desk': {
       id: '/s/$slug/$desk'
       path: '/s/$slug/$desk'
@@ -255,6 +275,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterRoute: RegisterRoute,
   SuperAdminRoute: SuperAdminRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiCronDayBillRoute: ApiCronDayBillRoute,
   SSlugDeskRoute: SSlugDeskRouteWithChildren,
   SSlugDownloadRoute: SSlugDownloadRoute,
 }

@@ -58,3 +58,28 @@ export const platformBills = createServerFn({ method: "GET" })
     const { platformBills: run } = await import("./voice.server");
     return run(context.userId);
   });
+
+export const officeNotices = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => ({ schoolId: String((input as { schoolId?: string })?.schoolId ?? "").trim().slice(0, 80) }))
+  .handler(async ({ context, data }) => {
+    const { officeNotices: run } = await import("./voice.server");
+    return run(context.userId, data.schoolId);
+  });
+
+export const readOfficeNotice = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const body = input as { schoolId?: string; noticeId?: string };
+    return { schoolId: String(body.schoolId ?? "").trim().slice(0, 80), noticeId: String(body.noticeId ?? "").trim().slice(0, 80) };
+  })
+  .handler(async ({ context, data }) => {
+    const { readOfficeNotice: run } = await import("./voice.server");
+    return run(context.userId, data.schoolId, data.noticeId);
+  });
+
+/** No signed-in user here. The server checks CRON_SECRET on the request itself. */
+export const closeAllDays = createServerFn({ method: "POST" }).handler(async () => {
+  const { closeAllDays: run } = await import("./voice.server");
+  return run();
+});

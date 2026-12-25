@@ -4,6 +4,7 @@ import { addPtmSlot, bookPtm, dailyHome, fileTicket, listTickets, closeTicket, m
 import { listAbsenceCalls, saveSchoolNotify, schoolUsage } from "@/lib/edubharat/voice-api";
 import { postBillNotice } from "@/lib/edubharat/advance-api";
 import { Btn, Card, PageTitle } from "./bits";
+import { OfficeNotices } from "./office-notices";
 import { useCampus } from "./provider";
 
 export function DailyDesk() {
@@ -44,6 +45,7 @@ function OfficeDaily({ schoolId }: { schoolId: string }) {
         {home.absent.map((row) => <p key={`${row.name}-${row.classLabel}`} className="text-sm">{row.classLabel} · {row.name}</p>)}
         <Btn className="mt-2" kind="line" onClick={() => void navigator.clipboard.writeText(home.summary).then(() => toast.success("Evening note copied."))}>Copy evening note</Btn>
       </Card>
+      {ws.profile.activeRole === "school" ? <div className="mt-3"><OfficeNotices schoolId={schoolId} /></div> : null}
       <Card className="mt-3">
         <h2 className="font-display text-2xl">Today's call and SMS bill</h2>
         <p className="text-sm">Calls {usage?.calls ?? 0} · SMS {usage?.messages ?? 0} · ₹{((usage?.amountPaise ?? 0) / 100).toFixed(2)}</p>

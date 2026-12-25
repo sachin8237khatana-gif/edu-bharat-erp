@@ -187,3 +187,10 @@ export const shelfChapters = createServerFn({ method: "POST" })
     const { shelfChapters: run } = await import("./catalog.server");
     return run(context.userId, data.bookId);
   });
+
+export const pdfStore = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async () => {
+    const { pdfReady } = await import("./books.server");
+    return { ready: pdfReady() };
+  });

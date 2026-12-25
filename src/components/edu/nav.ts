@@ -1,7 +1,7 @@
 import {
   BookOpen, Bot, BriefcaseBusiness, Building2, Bus, CalendarCheck, ChartNoAxesColumn, ClipboardCheck, ClipboardPen,
   FileSpreadsheet, FolderOpen, GraduationCap, House, IndianRupee, KeyRound, Landmark, LifeBuoy, LibraryBig, MapPinned,
-  Megaphone, MessagesSquare, NotebookPen, Printer, Shield, UserPlus, UserRound, Users, Warehouse, type LucideIcon,
+  Megaphone, MessagesSquare, NotebookPen, Printer, Shield, Trophy, UserPlus, UserRound, Users, Warehouse, type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/edubharat/types";
 
@@ -82,6 +82,7 @@ const desks: Record<Role | "school", RawGroup[]> = {
       ["admit", "Admissions", "प्रवेश", UserPlus],
       ["papers", "Papers", "काग़ज़ात", FolderOpen],
       ["books", "Books", "किताबें", LibraryBig],
+      ["results", "Results and duty", "परिणाम और ड्यूटी", Trophy],
       ["records", "Certificates and notices", "प्रमाणपत्र और सूचनाएँ", Megaphone],
     ]],
     ["Office", "दफ़्तर", [

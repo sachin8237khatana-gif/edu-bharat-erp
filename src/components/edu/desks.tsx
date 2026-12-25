@@ -10,6 +10,7 @@ import { useCampus } from "./provider";
 import { AiSettings, AllPresent, AttendanceExtra, DataDesk, FeeTools, PaperVault, PhoneAlerts, PrintCenter, RegisterScan, SchoolPapers } from "./tools";
 import { CampusAsk, DistrictPulse, GovernmentDesk } from "./intelligence";
 import { AdminCatalog, ClassBooks } from "./catalog";
+import { AdvanceDesk } from "./advance";
 import { ShelfDesk } from "./shelf";
 import { DailyDesk } from "./daily";
 import { OfficeNotices } from "./office-notices";
@@ -219,6 +220,25 @@ export function TeacherDesk({ section }: { section: string }) {
   const [instructions, setInstructions] = useState("");
   const [feedback, setFeedback] = useState("");
   const [material, setMaterial] = useState("");
+  useEffect(() => {
+    if (!school) return;
+    const key = "eb-attendance-queue";
+    let queued: { type: "attendance"; schoolId: string; learnerId: string; day: string; status: "present" | "absent" | "late" }[] = [];
+    try {
+      queued = JSON.parse(localStorage.getItem(key) || "[]");
+    } catch {
+      localStorage.removeItem(key);
+    }
+    if (!queued.length) return;
+    void (async () => {
+      const left = [];
+      for (const job of queued) {
+        try { await save(job); } catch { left.push(job); }
+      }
+      localStorage.setItem(key, JSON.stringify(left));
+      if (left.length !== queued.length) toast.success("Offline attendance synced.");
+    })();
+  }, [school, save]);
   if (!school) return null;
   if (section === "ask") return <CampusAsk />;
   if (section === "daily") return <DailyDesk />;
@@ -270,6 +290,12 @@ export function TeacherDesk({ section }: { section: string }) {
                       school_off: "Is school ne message chalu nahi kiye.",
                     }[result.sms];
                     toast(smsNote);
+                  }).catch(() => {
+                    const key = "eb-attendance-queue";
+                    const prev = JSON.parse(localStorage.getItem(key) || "[]") as unknown[];
+                    prev.push({ type: "attendance", schoolId: school.id, learnerId: learner.id, day: ws.today, status });
+                    localStorage.setItem(key, JSON.stringify(prev));
+                    toast("Saved on this phone. It will sync when the network returns.");
                   })}
                   aria-label={`${learner.name} ${status}`}
                   aria-pressed={mark?.status === status}
@@ -476,6 +502,7 @@ export function SchoolDesk({ section }: { section: string }) {
   if (section === "more") return <MoreDesk />;
   if (section === "daily") return <DailyDesk />;
   if (section === "books") return <ShelfDesk />;
+  if (section === "results") return <AdvanceDesk />;
   if (section === "academics") return <TeacherDesk section="class" />;
   if (section === "fees") return <Fees collected={collected} pending={pending} />;
   if (section === "ops") return <Ops />;
@@ -916,7 +943,7 @@ function Records() {
       <Card className="mt-3">
         <h2 className="text-lg">Export</h2>
         <Btn kind="line" onClick={() => downloadCsv(learners)}>Download student CSV</Btn>
-        <p className="mt-2 text-xs text-muted">A phone-push, SMS or email provider is not connected. Notices land in the in-app inbox.</p>
+        <p className="mt-2 text-xs text-muted">In-app notices are saved here. Phone push works only after the Firebase keys are set on Vercel. WhatsApp Business needs WHATSAPP_TOKEN and WHATSAPP_PHONE_ID.</p>
       </Card>
     </div>
   );
@@ -1088,9 +1115,11 @@ export function BusCard() {
           <h2 className="text-lg">{bus.name}</h2>
           <p className="text-sm text-muted">{bus.vehicle} · {bus.stops}</p>
           {bus.lat != null && bus.lng != null ? (
-            <a className="mt-2 inline-flex min-h-11 items-center text-sm text-green" href={mapLink(bus.lat, bus.lng)} target="_blank" rel="noreferrer">
-              Open live location
-            </a>
+            <>
+              <iframe title={bus.name} loading="lazy" className="mt-2 h-52 w-full rounded-xl border border-line" src={`https://www.openstreetmap.org/export/embed.html?bbox=${bus.lng - 0.02}%2C${bus.lat - 0.02}%2C${bus.lng + 0.02}%2C${bus.lat + 0.02}&layer=mapnik&marker=${bus.lat}%2C${bus.lng}`} />
+              <p className="mt-2 text-sm">{bus.recordedAt ? `Last ping ${bus.recordedAt.slice(11, 16)} UTC. ETA needs stop coordinates, which are not saved yet.` : "Ping time was not saved."}</p>
+              <a className="inline-flex min-h-11 items-center font-semibold text-blue" href={mapLink(bus.lat, bus.lng)} target="_blank" rel="noreferrer">Open the map</a>
+            </>
           ) : <p className="mt-2 text-sm">The driver has not shared a location yet.</p>}
         </Card>
       ))}

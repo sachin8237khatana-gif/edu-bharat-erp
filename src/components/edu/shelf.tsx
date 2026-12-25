@@ -59,7 +59,7 @@ export function ShelfDesk() {
           const form = event.currentTarget;
           const data = new FormData(form);
           void saveShelfBook({ data: { classLabel: klass, title: String(data.get("title") ?? ""), subject: String(data.get("subject") ?? ""), language: String(data.get("language") ?? "Hindi"), code: String(data.get("code") ?? "") } })
-            .then(() => { form.reset(); load(); toast.success("Book added for this class."); })
+            .then((saved) => { form.reset(); setOpenId(saved.id); load(); toast.success("Book added. Now upload its PDF."); })
             .catch((error) => toast.error(error instanceof Error ? error.message : "Could not add"));
         }}>
           <input name="title" required placeholder="Book title" className="min-h-11 rounded-xl border border-line px-3" />

@@ -242,14 +242,14 @@ export async function canTouch(userId: string, bookId: string) {
   const book = (await sql<Row>`select id, school_id, class_label, created_by from catalog_books where id = ${clean(bookId, 80)}`)[0];
   if (book && !book.school_id) {
     if (!(await isAdmin(userId))) throw new Error("Only the platform owner can change a shared book.");
-    return { bookId: String(book.id), schoolId: null };
+    return { bookId: String(book.id), schoolId: null as string | null };
   }
   const actor = await shelfActor(userId);
   if (!actor.classes.length) throw new Error(NO_CLASS);
   if (!book || String(book.school_id) !== actor.schoolId) throw new Error("This book belongs to another shelf.");
   if (!actor.classes.includes(String(book.class_label))) throw new Error("This class is not yours.");
   if (!actor.office && String(book.created_by) !== userId) throw new Error("You can change only a book you added.");
-  return { bookId: String(book.id), schoolId: actor.schoolId };
+  return { bookId: String(book.id), schoolId: actor.schoolId as string | null };
 }
 
 export async function schoolShelf(userId: string) {
@@ -284,32 +284,35 @@ export async function schoolShelf(userId: string) {
   };
 }
 
-export async function saveShelfBook(userId: string, input: { classLabel: string; subject: string; title: string; language: string; code: string }) {
+export async function saveShelfBook(userId: string, input: { classLabel: string; subject: string; title: string; language: string; code: string; link?: string }) {
   const actor = await shelfActor(userId);
   if (!actor.classes.length) throw new Error(NO_CLASS);
   const label = classLabel(input.classLabel);
   if (!actor.classes.includes(label)) throw new Error("You can add a book only for your class.");
   const title = clean(input.title, 140);
   const subject = clean(input.subject, 60);
+  const link = clean(input.link ?? "", 300);
   if (title.length < 2 || subject.length < 2) throw new Error("Write the book title and subject.");
+  if (link && !/^https:\/\//.test(link)) throw new Error("The PDF link must start with https://");
   const sql = await getSql();
   const id = crypto.randomUUID();
   await sql`
-    insert into catalog_books (id, class_label, subject, title, language, code, parts, board_id, school_id, created_by)
-    values (${id}, ${label}, ${subject}, ${title}, ${clean(input.language, 20) || "Hindi"}, ${clean(input.code, 20)}, ${1}, ${actor.board}, ${actor.schoolId}, ${userId})
+    insert into catalog_books (id, class_label, subject, title, language, code, parts, link, board_id, school_id, created_by)
+    values (${id}, ${label}, ${subject}, ${title}, ${clean(input.language, 20) || "Hindi"}, ${clean(input.code, 20)}, ${1}, ${link}, ${actor.board}, ${actor.schoolId}, ${userId})
   `;
   return { id };
 }
 
-export async function addChapter(userId: string, bookId: string, title: string) {
+export async function addChapter(userId: string, bookId: string, title: string, startPage = 1) {
   const touch = await canTouch(userId, bookId);
   const name = clean(title, 80);
   if (name.length < 2) throw new Error("Name the chapter.");
+  const page = Math.max(1, Math.min(2000, Math.round(startPage) || 1));
   const sql = await getSql();
   const count = await sql<{ n: number }>`select coalesce(max(sort_order), 0)::int as n from catalog_chapters where book_id = ${touch.bookId}`;
   await sql`
-    insert into catalog_chapters (id, book_id, title, sort_order)
-    values (${crypto.randomUUID()}, ${touch.bookId}, ${name}, ${Number(count[0]?.n ?? 0) + 1})
+    insert into catalog_chapters (id, book_id, title, sort_order, start_page)
+    values (${crypto.randomUUID()}, ${touch.bookId}, ${name}, ${Number(count[0]?.n ?? 0) + 1}, ${page})
   `;
   await sql`update catalog_books set parts = (select count(*)::int from catalog_chapters where book_id = ${touch.bookId}) where id = ${touch.bookId}`;
   return { ok: true as const };

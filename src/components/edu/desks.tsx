@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { decideAdmission, officeAdmissions, saveAdmissionSettings } from "@/lib/edubharat/platform-api";
 import { toast } from "sonner";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Area, Btn, Card, Field, Monogram, PageTitle, rupees } from "./bits";
@@ -304,6 +305,7 @@ export function SchoolDesk({ section }: { section: string }) {
   const pending = invoices.filter((row) => row.status !== "paid").reduce((sum, row) => sum + row.amountPaise, 0);
   const present = ws.attendance.filter((row) => row.day === ws.today && row.status === "present" && learners.some((learner) => learner.id === row.learnerId)).length;
   if (section === "people") return <People />;
+  if (section === "admit") return <Admissions />;
   if (section === "academics") return <TeacherDesk section="class" />;
   if (section === "fees") return <Fees collected={collected} pending={pending} />;
   if (section === "ops") return <Ops />;
@@ -517,6 +519,70 @@ function Fees({ collected, pending }: { collected: number; pending: number }) {
         }}>Create invoice{chosen ? ` for ${chosen.name}` : ""}</Btn>
       </Card>
       <FeeTools />
+    </div>
+  );
+}
+
+function Admissions() {
+  const { school } = useCampus();
+  const [rows, setRows] = useState<Awaited<ReturnType<typeof officeAdmissions>> | null>(null);
+  const [openOn, setOpenOn] = useState("");
+  const [closeOn, setCloseOn] = useState("");
+  const [classes, setClasses] = useState("");
+  const [seats, setSeats] = useState("40");
+  const [fee, setFee] = useState("0");
+  const [instructions, setInstructions] = useState("");
+  const [documents, setDocuments] = useState("");
+  async function load(schoolId: string) {
+    const data = await officeAdmissions({ data: { schoolId } });
+    setRows(data);
+    setOpenOn(data.settings.openOn);
+    setCloseOn(data.settings.closeOn);
+    setClasses(data.settings.classes);
+    setSeats(String(data.settings.seats));
+    setFee(String(data.settings.feeRupees));
+    setInstructions(data.settings.instructions);
+    setDocuments(data.settings.documents);
+  }
+  useEffect(() => {
+    if (!school) return;
+    void load(school.id).catch((error) => toast.error(error instanceof Error ? error.message : "Admissions could not be opened."));
+  }, [school]);
+  if (!school || !rows) return <p className="text-sm text-muted">Opening admissions…</p>;
+  return (
+    <div>
+      <PageTitle title="Admissions" />
+      <p className="mb-3 text-sm text-muted">Parents apply from the public admission page. Approving adds the child to this school only.</p>
+      <Card>
+        <div className="grid gap-2 md:grid-cols-2">
+          <Field label="Opens" type="date" value={openOn} onChange={(event) => setOpenOn(event.target.value)} />
+          <Field label="Closes" type="date" value={closeOn} onChange={(event) => setCloseOn(event.target.value)} />
+          <Field label="Classes, comma separated" value={classes} onChange={(event) => setClasses(event.target.value)} />
+          <Field label="Seats per class" value={seats} onChange={(event) => setSeats(event.target.value)} />
+          <Field label="Admission fee, rupees" value={fee} onChange={(event) => setFee(event.target.value)} />
+          <Field label="Documents to ask for" value={documents} onChange={(event) => setDocuments(event.target.value)} />
+        </div>
+        <Area label="Instructions for parents" value={instructions} onChange={(event) => setInstructions(event.target.value)} />
+        <Btn className="mt-2" onClick={() => void saveAdmissionSettings({
+          data: { schoolId: school.id, openOn, closeOn, classes, seats: Number(seats) || 0, feeRupees: Number(fee) || 0, instructions, documents },
+        }).then(() => toast.success("Admission settings saved.")).catch((error) => toast.error(error instanceof Error ? error.message : "Could not save."))}>Save settings</Btn>
+      </Card>
+      {rows.applications.map((item) => (
+        <Card key={item.id} className="mt-3">
+          <h2 className="font-display text-2xl">{item.studentName}</h2>
+          <p className="text-sm text-muted">{item.number} · class {item.applyingClass} · {item.status}</p>
+          <p className="mt-2 text-sm">{item.fatherName} / {item.motherName} · {item.phone}</p>
+          <p className="text-sm">{item.address}</p>
+          <p className="text-sm">Previous: {item.previousSchool || "—"} {item.previousClass}</p>
+          <p className="text-sm">Documents: {item.documentNote || "Not listed"}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {(["approved", "pending", "documents", "waiting", "rejected"] as const).map((status) => (
+              <Btn key={status} kind="line" onClick={() => void decideAdmission({ data: { schoolId: school.id, applicationId: item.id, status } }).then(() => load(school.id)).catch((error) => toast.error(error instanceof Error ? error.message : "Could not update."))}>{status}</Btn>
+            ))}
+          </div>
+        </Card>
+      ))}
+      {!rows.applications.length ? <p className="mt-3 text-sm text-muted">No applications yet.</p> : null}
     </div>
   );
 }

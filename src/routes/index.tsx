@@ -76,6 +76,7 @@ function Home() {
           <p className="mt-5 max-w-xl text-lg text-muted">Students, parents, teachers and management share one school record. A campus opens only after the platform admin issues an Organization ID.</p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link to="/login" search={{ org: "" }} className="inline-flex min-h-11 items-center rounded-full bg-green px-5 text-green-ink">Enter a school</Link>
+            <Link to="/admit" className="inline-flex min-h-11 items-center rounded-full border border-ink/20 bg-surface px-5">Online admission</Link>
             <Link to="/register" className="inline-flex min-h-11 items-center rounded-full border border-ink/20 bg-surface px-5">Register a school</Link>
           </div>
         </div>

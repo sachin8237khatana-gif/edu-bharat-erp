@@ -94,6 +94,7 @@ function itemsFor(role: Role, lang: "en" | "hi"): Item[] {
   return [
     { id: "overview", label: t(lang, "overview"), icon: "progress" },
     { id: "people", label: t(lang, "people"), icon: "class" },
+    { id: "admit", label: "Admissions", icon: "schools" },
     { id: "academics", label: t(lang, "academics"), icon: "learn" },
     { id: "fees", label: t(lang, "fees"), icon: "fees" },
     { id: "records", label: t(lang, "records"), icon: "marks" },

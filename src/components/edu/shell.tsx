@@ -72,6 +72,7 @@ function itemsFor(role: Role, lang: "en" | "hi"): Item[] {
       { id: "notices", label: t(lang, "notices"), icon: "notices" },
       { id: "papers", label: t(lang, "papers"), icon: "papers" },
       { id: "ask", label: "Ask", icon: "ai" },
+      { id: "books", label: "Books", icon: "learn" },
       { id: "more", label: "More", icon: "data" },
       { id: "daily", label: "Today", icon: "progress" },
       { id: "profile", label: t(lang, "profile"), icon: "profile" },
@@ -99,6 +100,7 @@ function itemsFor(role: Role, lang: "en" | "hi"): Item[] {
       { id: "ai", label: t(lang, "gateway"), icon: "ai" },
       { id: "district", label: "District", icon: "progress" },
       { id: "support", label: "Support", icon: "messages" },
+      { id: "content", label: "Books", icon: "learn" },
     ];
   }
   return [

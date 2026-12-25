@@ -8,6 +8,7 @@ import { LearnerSwitch, SampleBanner } from "./student";
 import { useCampus } from "./provider";
 import { AiSettings, AttendanceExtra, DataDesk, FeeTools, PaperVault, PhoneAlerts, PrintCenter, RegisterScan, SchoolPapers } from "./tools";
 import { CampusAsk, DistrictPulse, GovernmentDesk } from "./intelligence";
+import { AdminCatalog, ClassBooks } from "./catalog";
 import { DailyDesk } from "./daily";
 import { MoreDesk } from "./more";
 import { formatOrgCode } from "@/lib/edubharat/org-code";
@@ -110,6 +111,7 @@ export function ParentDesk({ section }: { section: string }) {
     return <PaperVault learnerId={child.id} />;
   }
   if (section === "ask") return <CampusAsk />;
+  if (section === "books") return <ClassBooks />;
   if (section === "more") return <MoreDesk />;
   if (section === "daily") return <DailyDesk />;
   return (
@@ -790,6 +792,7 @@ export function PlatformDesk({ section }: { section: string }) {
   if (section === "ai") return <AiSettings />;
   if (section === "district") return <DistrictPulse />;
   if (section === "support") return <DailyDesk />;
+  if (section === "content") return <AdminCatalog />;
   if (section === "safety") {
     return (
       <div>

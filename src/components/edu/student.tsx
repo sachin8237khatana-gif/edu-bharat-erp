@@ -5,6 +5,7 @@ import { lessonsFor, stageOf } from "@/lib/edubharat/domain";
 import type { Node, QuizReview } from "@/lib/edubharat/types";
 import { Area, Btn, Card, Monogram, PageTitle } from "./bits";
 import { useCampus } from "./provider";
+import { ClassBooks } from "./catalog";
 import { DailyDesk } from "./daily";
 import { MoreDesk } from "./more";
 import { PaperVault } from "./tools";
@@ -115,7 +116,7 @@ function SampleNote() {
 function Learn() {
   const { ws, learner, school, setSection } = useCampus();
   const search = useSearch({ from: "/app" });
-  const [tab, setTab] = useState<"lessons" | "homework" | "planner" | "future">("lessons");
+  const [tab, setTab] = useState<"lessons" | "homework" | "planner" | "future" | "books">("lessons");
   const lang = ws.profile.language;
   if (!learner || !school) return null;
   const nodes = lessonsFor(ws.nodes, learner);
@@ -124,7 +125,7 @@ function Learn() {
     <div>
       <PageTitle eyebrow={`Class ${learner.classLabel}`} title={lang === "hi" ? "पढ़ाई" : "Learn"} />
       <div className="mb-4 flex gap-2 overflow-x-auto">
-        {(["lessons", "homework", "planner", "future"] as const).map((item) => (
+        {(["lessons", "books", "homework", "planner", "future"] as const).map((item) => (
           <button
             key={item}
             type="button"
@@ -147,6 +148,7 @@ function Learn() {
         </div>
       ) : null}
       {tab === "lessons" && open ? <Lesson node={open} /> : null}
+      {tab === "books" ? <ClassBooks /> : null}
       {tab === "homework" ? <HomeworkBox /> : null}
       {tab === "planner" ? <PlannerBox /> : null}
       {tab === "future" ? <FutureBox /> : null}

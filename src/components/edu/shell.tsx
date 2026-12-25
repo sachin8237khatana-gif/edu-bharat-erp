@@ -17,6 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import { useState } from "react";
+import { PushToggle } from "./push-toggle";
 import { UserButton } from "@/lib/auth/gates";
 import { authClient } from "@/lib/auth/client";
 import { markPasswordChanged } from "@/lib/edubharat/platform-api";
@@ -155,6 +156,7 @@ export function Shell({ section }: { section: string }) {
             >
               {lang === "en" ? "हिंदी" : "English"}
             </button>
+            <PushToggle />
             <button
               type="button"
               className="hidden min-h-11 rounded-full border border-line px-3 text-sm sm:inline-flex sm:items-center"

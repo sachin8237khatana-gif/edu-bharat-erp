@@ -216,6 +216,8 @@ async function notifyFamily(
       values (${crypto.randomUUID()}, ${person.user_id}, ${schoolId}, ${title}, ${body.slice(0, 180)})
     `;
   }
+  const { sendPush } = await import("./push.server");
+  await sendPush(people.map((person) => person.user_id), title, body.slice(0, 160));
 }
 
 function canActAsLearner(role: string, learner: Row, userId: string) {
@@ -1260,6 +1262,8 @@ async function runAction(
           values (${crypto.randomUUID()}, ${person.user_id}, ${schoolId}, ${action.title}, ${action.body.slice(0, 180)})
         `;
       }
+      const { sendPush } = await import("./push.server");
+      await sendPush(people.map((person) => person.user_id), action.title, action.body.slice(0, 160));
       await audit(sql, userId, schoolId, "notice.create", action.title);
       await noteEvent(sql, {
         schoolId,

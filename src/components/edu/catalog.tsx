@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { adminBooks, adminTests, myBooks, myTests, removeBook, removeTest, saveBook, saveTest, submitTest, testPaper } from "@/lib/edubharat/catalog-api";
+import { adminBooks, adminTests, bookChapters, chapterPages, myBooks, myTests, removeBook, removeTest, saveBook, saveTest, submitTest, testPaper } from "@/lib/edubharat/catalog-api";
 import { Btn, Card, PageTitle } from "./bits";
 
 const classes = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
@@ -53,11 +53,17 @@ export function AdminCatalog() {
             parts: Number(form.get("parts") ?? 1),
             link: String(form.get("link") ?? ""),
             body: String(form.get("body") ?? ""),
+            board: String(form.get("board") ?? "both"),
           } }).then(() => { event.currentTarget.reset(); load(); toast.success("Book is live for this class."); }).catch((error) => toast.error(error instanceof Error ? error.message : "Could not save"));
         }}>
           <input name="title" required placeholder="Book title" className="min-h-11 rounded-2xl border border-line px-3" />
           <input name="subject" required placeholder="Subject" className="min-h-11 rounded-2xl border border-line px-3" />
           <input name="language" defaultValue="Hindi" placeholder="Language" className="min-h-11 rounded-2xl border border-line px-3" />
+          <select name="board" aria-label="Board" className="min-h-11 rounded-2xl border border-line px-3">
+            <option value="both">CBSE and RBSE</option>
+            <option value="cbse">CBSE</option>
+            <option value="rbse">RBSE</option>
+          </select>
           <input name="code" placeholder="Code, optional" className="min-h-11 rounded-2xl border border-line px-3" />
           <input name="parts" type="number" min={1} defaultValue={1} aria-label="Parts" className="min-h-11 rounded-2xl border border-line px-3" />
           <input name="link" placeholder="https:// book link, optional" className="min-h-11 rounded-2xl border border-line px-3" />
@@ -108,6 +114,10 @@ export function ClassBooks() {
   const [pack, setPack] = useState<Awaited<ReturnType<typeof myBooks>> | null>(null);
   const [tests, setTests] = useState<Awaited<ReturnType<typeof myTests>>>([]);
   const [open, setOpen] = useState<Awaited<ReturnType<typeof testPaper>> | null>(null);
+  const [book, setBook] = useState<Awaited<ReturnType<typeof bookChapters>> | null>(null);
+  const [pages, setPages] = useState<Awaited<ReturnType<typeof chapterPages>> | null>(null);
+  const [page, setPage] = useState(0);
+  const [zoom, setZoom] = useState(1);
   const [choices, setChoices] = useState<Record<string, number>>({});
   const [score, setScore] = useState("");
   function load() {
@@ -118,16 +128,48 @@ export function ClassBooks() {
   return (
     <div className="mt-4">
       <h2 className="font-display text-2xl">Class {pack?.classLabel ?? ""} books</h2>
-      {(pack?.books ?? []).map((book) => (
-        <Card key={book.id} className="mt-3">
-          <p className="text-xs text-marigold">{book.subject}</p>
-          <h3 className="font-display text-2xl">{book.title}</h3>
-          <p className="text-sm text-muted">{book.language} · {book.code || "No code"} · {book.parts} parts</p>
-          {book.body ? <p className="mt-2 whitespace-pre-wrap text-sm">{book.body}</p> : null}
-          {book.link ? <a className="mt-2 inline-flex min-h-11 items-center text-green" href={book.link} target="_blank" rel="noreferrer">Open book</a> : null}
+      {(pack?.books ?? []).map((bookRow) => (
+        <Card key={bookRow.id} className="mt-3">
+          <p className="text-xs text-marigold">{bookRow.subject} · {bookRow.board?.toUpperCase()}</p>
+          <h3 className="font-display text-2xl">{bookRow.title}</h3>
+          <p className="text-sm text-muted">{bookRow.language} · {bookRow.code || "No code"} · {bookRow.chapters || bookRow.parts} parts</p>
+          {bookRow.body ? <p className="mt-2 whitespace-pre-wrap text-sm">{bookRow.body}</p> : null}
+          {bookRow.link ? <a className="mt-2 inline-flex min-h-11 items-center text-green" href={bookRow.link} target="_blank" rel="noreferrer">Open file</a> : null}
+          <Btn className="mt-2" kind="line" onClick={() => void bookChapters({ data: { bookId: bookRow.id } }).then((next) => { setBook(next); setPages(null); })}>Chapters</Btn>
         </Card>
       ))}
       {!pack?.books.length ? <p className="mt-2 text-sm text-muted">No shared book for this class yet.</p> : null}
+      {book ? (
+        <Card className="mt-3">
+          <h3 className="font-display text-2xl">{book.title}</h3>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {book.chapters.map((chapter) => (
+              <button key={chapter.id} type="button" className="min-h-16 rounded-2xl border border-line px-3 text-left text-sm" onClick={() => void chapterPages({ data: { chapterId: chapter.id } }).then((next) => { setPages(next); setPage(0); setZoom(1); })}>
+                {chapter.title}
+                <span className="block text-xs text-muted">{chapter.pages} pages</span>
+              </button>
+            ))}
+          </div>
+          {!book.chapters.length ? <p className="mt-2 text-sm text-muted">No chapter pages yet.</p> : null}
+        </Card>
+      ) : null}
+      {pages ? (
+        <Card className="mt-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-display text-2xl">{pages.title}</h3>
+            <div className="flex gap-2">
+              <Btn kind="line" onClick={() => setZoom((value) => Math.max(0.8, value - 0.2))}>−</Btn>
+              <Btn kind="line" onClick={() => setZoom((value) => Math.min(2.4, value + 0.2))}>+</Btn>
+            </div>
+          </div>
+          {pages.pages[page] ? <img src={pages.pages[page].image} alt="" className="mx-auto mt-3 max-w-full" style={{ transform: `scale(${zoom})`, transformOrigin: "top center" }} /> : <p className="text-sm text-muted">No page photo.</p>}
+          <div className="mt-3 flex items-center justify-between">
+            <Btn kind="line" onClick={() => setPage((value) => Math.max(0, value - 1))}>Previous</Btn>
+            <p className="text-sm">{pages.pages.length ? page + 1 : 0}/{pages.pages.length}</p>
+            <Btn kind="line" onClick={() => setPage((value) => Math.min(pages.pages.length - 1, value + 1))}>Next</Btn>
+          </div>
+        </Card>
+      ) : null}
       <h2 className="mt-6 font-display text-2xl">Online test</h2>
       {tests.map((test) => (
         <Card key={test.id} className="mt-3">

@@ -16,7 +16,7 @@ export const adminBooks = createServerFn({ method: "POST" })
 export const saveBook = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
-    const body = input as { classLabel?: string; subject?: string; title?: string; language?: string; code?: string; parts?: number; link?: string; body?: string };
+    const body = input as { classLabel?: string; subject?: string; title?: string; language?: string; code?: string; parts?: number; link?: string; body?: string; board?: string };
     return {
       classLabel: text(body.classLabel, 2),
       subject: text(body.subject, 60),
@@ -26,6 +26,7 @@ export const saveBook = createServerFn({ method: "POST" })
       parts: Number(body.parts) || 1,
       link: text(body.link, 300),
       body: text(body.body, 8000),
+      board: text(body.board, 8).toLowerCase(),
     };
   })
   .handler(async ({ context, data }) => {
@@ -111,4 +112,78 @@ export const submitTest = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { submitTest: run } = await import("./catalog.server");
     return run(context.userId, data.testId, data.answers);
+  });
+
+export const schoolShelf = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const { schoolShelf: run } = await import("./catalog.server");
+    return run(context.userId);
+  });
+
+export const saveShelfBook = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const body = input as { classLabel?: string; subject?: string; title?: string; language?: string; code?: string };
+    return { classLabel: text(body.classLabel, 2), subject: text(body.subject, 60), title: text(body.title, 140), language: text(body.language, 20), code: text(body.code, 20) };
+  })
+  .handler(async ({ context, data }) => {
+    const { saveShelfBook: run } = await import("./catalog.server");
+    return run(context.userId, data);
+  });
+
+export const addChapter = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const body = input as { bookId?: string; title?: string };
+    return { bookId: text(body.bookId, 80), title: text(body.title, 80) };
+  })
+  .handler(async ({ context, data }) => {
+    const { addChapter: run } = await import("./catalog.server");
+    return run(context.userId, data.bookId, data.title);
+  });
+
+export const addPage = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const body = input as { chapterId?: string; image?: string };
+    const image = String(body.image ?? "");
+    if (image.length > 380000) throw new Error("That page photo is too large.");
+    return { chapterId: text(body.chapterId, 80), image };
+  })
+  .handler(async ({ context, data }) => {
+    const { addPage: run } = await import("./catalog.server");
+    return run(context.userId, data.chapterId, data.image);
+  });
+
+export const removeShelfBook = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => ({ bookId: text((input as { bookId?: string })?.bookId, 80) }))
+  .handler(async ({ context, data }) => {
+    const { removeShelfBook: run } = await import("./catalog.server");
+    return run(context.userId, data.bookId);
+  });
+
+export const bookChapters = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => ({ bookId: text((input as { bookId?: string })?.bookId, 80) }))
+  .handler(async ({ context, data }) => {
+    const { bookChapters: run } = await import("./catalog.server");
+    return run(context.userId, data.bookId);
+  });
+
+export const chapterPages = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => ({ chapterId: text((input as { chapterId?: string })?.chapterId, 80) }))
+  .handler(async ({ context, data }) => {
+    const { chapterPages: run } = await import("./catalog.server");
+    return run(context.userId, data.chapterId);
+  });
+
+export const shelfChapters = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => ({ bookId: text((input as { bookId?: string })?.bookId, 80) }))
+  .handler(async ({ context, data }) => {
+    const { shelfChapters: run } = await import("./catalog.server");
+    return run(context.userId, data.bookId);
   });

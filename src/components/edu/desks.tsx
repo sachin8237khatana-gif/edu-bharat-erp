@@ -9,6 +9,7 @@ import { useCampus } from "./provider";
 import { AiSettings, AttendanceExtra, DataDesk, FeeTools, PaperVault, PhoneAlerts, PrintCenter, RegisterScan, SchoolPapers } from "./tools";
 import { CampusAsk, DistrictPulse, GovernmentDesk } from "./intelligence";
 import { AdminCatalog, ClassBooks } from "./catalog";
+import { ShelfDesk } from "./shelf";
 import { DailyDesk } from "./daily";
 import { MoreDesk } from "./more";
 import { formatOrgCode } from "@/lib/edubharat/org-code";
@@ -151,6 +152,7 @@ export function TeacherDesk({ section }: { section: string }) {
   if (!school) return null;
   if (section === "ask") return <CampusAsk />;
   if (section === "daily") return <DailyDesk />;
+  if (section === "books") return <ShelfDesk />;
   const learners = ws.learners.filter((learner) => learner.schoolId === school.id && learner.classLabel === classLabel);
   const todayRows = ws.attendance.filter((row) => row.day === ws.today);
   if (section === "class") {
@@ -348,6 +350,7 @@ export function SchoolDesk({ section }: { section: string }) {
   if (section === "gov") return <GovernmentDesk />;
   if (section === "more") return <MoreDesk />;
   if (section === "daily") return <DailyDesk />;
+  if (section === "books") return <ShelfDesk />;
   if (section === "academics") return <TeacherDesk section="class" />;
   if (section === "fees") return <Fees collected={collected} pending={pending} />;
   if (section === "ops") return <Ops />;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { addPtmSlot, bookPtm, dailyHome, fileTicket, listTickets, closeTicket, makePickupCode, openSlots, practicePlan, verifyPickupCode } from "@/lib/edubharat/daily-api";
-import { listAbsenceCalls } from "@/lib/edubharat/voice-api";
+import { listAbsenceCalls, saveSchoolNotify, schoolUsage } from "@/lib/edubharat/voice-api";
 import { Btn, Card, PageTitle } from "./bits";
 import { useCampus } from "./provider";
 
@@ -15,26 +15,48 @@ export function DailyDesk() {
 }
 
 function OfficeDaily({ schoolId }: { schoolId: string }) {
+  const { ws } = useCampus();
   const [home, setHome] = useState<Awaited<ReturnType<typeof dailyHome>> | null>(null);
   const [calls, setCalls] = useState<Awaited<ReturnType<typeof listAbsenceCalls>>>([]);
+  const [usage, setUsage] = useState<Awaited<ReturnType<typeof schoolUsage>> | null>(null);
   const [code, setCode] = useState("");
   async function load() {
-    const [day, voice] = await Promise.all([dailyHome({ data: { schoolId } }), listAbsenceCalls({ data: { schoolId } })]);
+    const [day, voice, bill] = await Promise.all([
+      dailyHome({ data: { schoolId } }),
+      listAbsenceCalls({ data: { schoolId } }),
+      schoolUsage({ data: { schoolId } }),
+    ]);
     setHome(day);
     setCalls(voice);
+    setUsage(bill);
   }
   useEffect(() => { void load().catch((error) => toast.error(error instanceof Error ? error.message : "Could not open the day.")); }, [schoolId]);
   if (!home) return <p className="text-sm text-muted">Reading today's record…</p>;
   return (
     <div>
       <PageTitle title="Today" />
-      <p className="mb-3 text-sm text-muted">This note is not sent by WhatsApp or SMS. Copy it if you want to share the counts. Aadhaar is not stored.</p>
+      <p className="mb-3 text-sm text-muted">The evening note is not sent by itself. Parent SMS and calls go only if this school turned them on. Aadhaar is not stored.</p>
       <Card>
         <p className="text-sm">Present {home.presentCount} · Absent {home.absentCount}</p>
         <p className="text-sm">Pending fees {home.feeCount} invoices · ₹{home.feeRupees}</p>
         <p className="text-sm">Data readiness {home.readiness}%. Phone, date of birth, class, district, and UDISE code. Not Aadhaar.</p>
         {home.absent.map((row) => <p key={`${row.name}-${row.classLabel}`} className="text-sm">{row.classLabel} · {row.name}</p>)}
         <Btn className="mt-2" kind="line" onClick={() => void navigator.clipboard.writeText(home.summary).then(() => toast.success("Evening note copied."))}>Copy evening note</Btn>
+      </Card>
+      <Card className="mt-3">
+        <h2 className="font-display text-2xl">Today's call and SMS bill</h2>
+        <p className="text-sm">Calls {usage?.calls ?? 0} · SMS {usage?.messages ?? 0} · ₹{((usage?.amountPaise ?? 0) / 100).toFixed(2)}</p>
+        <p className="text-sm text-muted">Rate ₹{((usage?.callPaise ?? 0) / 100).toFixed(2)} per accepted call, ₹{((usage?.messagePaise ?? 0) / 100).toFixed(2)} per accepted SMS. Failed sends are not billed. This screen does not take payment.</p>
+        {ws.profile.activeRole === "school" ? (
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Btn kind={usage?.callsEnabled ? "primary" : "line"} onClick={() => void saveSchoolNotify({ data: { schoolId, calls: !usage?.callsEnabled, messages: usage?.messagesEnabled ?? false } }).then(load)}>
+              Calls {usage?.callsEnabled ? "on" : "off"}
+            </Btn>
+            <Btn kind={usage?.messagesEnabled ? "primary" : "line"} onClick={() => void saveSchoolNotify({ data: { schoolId, calls: usage?.callsEnabled ?? false, messages: !usage?.messagesEnabled } }).then(load)}>
+              Messages {usage?.messagesEnabled ? "on" : "off"}
+            </Btn>
+          </div>
+        ) : <p className="mt-2 text-sm text-muted">The school office turns this on. Teachers can see the bill.</p>}
       </Card>
       <Card className="mt-3">
         <h2 className="font-display text-2xl">Absent parent calls</h2>

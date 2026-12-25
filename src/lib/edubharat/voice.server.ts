@@ -3,7 +3,7 @@ import { getSql } from "@/lib/db";
 
 type Row = Record<string, unknown>;
 
-export type CallStatus = "sent" | "failed" | "no_phone" | "not_configured" | "skipped" | "pending" | "off" | "paused";
+export type CallStatus = "sent" | "failed" | "no_phone" | "not_configured" | "skipped" | "pending" | "off" | "paused" | "school_off";
 
 function tenDigits(raw: string): string {
   const digits = raw.replace(/\D/g, "");
@@ -48,6 +48,38 @@ async function voiceGate(): Promise<{ status: CallStatus; fileId: string } | { s
   return { status: "ready", fileId };
 }
 
+async function schoolChoice(schoolId: string) {
+  const sql = await getSql();
+  const row = (await sql<{ calls_enabled: boolean; messages_enabled: boolean }>`
+    select calls_enabled, messages_enabled from school_notify where school_id = ${schoolId}
+  `)[0];
+  return { calls: row?.calls_enabled === true, messages: row?.messages_enabled === true };
+}
+
+async function ratePaise(kind: "call" | "message") {
+  const sql = await getSql();
+  const row = (await sql<{ call_paise: number; message_paise: number }>`
+    select call_paise, message_paise from voice_switch where id = ${"default"}
+  `)[0];
+  const paise = kind === "call" ? Number(row?.call_paise ?? 0) : Number(row?.message_paise ?? 0);
+  return Number.isFinite(paise) && paise > 0 ? paise : 0;
+}
+
+async function addUsage(schoolId: string, day: string, kind: "call" | "message") {
+  const paise = await ratePaise(kind);
+  const calls = kind === "call" ? 1 : 0;
+  const messages = kind === "message" ? 1 : 0;
+  const sql = await getSql();
+  await sql`
+    insert into school_usage_bills (id, school_id, day, calls, messages, amount_paise)
+    values (${crypto.randomUUID()}, ${schoolId}, ${day}, ${calls}, ${messages}, ${paise})
+    on conflict (school_id, day) do update set
+      calls = school_usage_bills.calls + ${calls},
+      messages = school_usage_bills.messages + ${messages},
+      amount_paise = school_usage_bills.amount_paise + ${paise}
+  `;
+}
+
 /** Places one Hindi voice call when a child is marked absent. Attendance still saves if this cannot call. */
 export async function callAbsentParent(schoolId: string, learnerId: string, day: string): Promise<CallStatus> {
   const sql = await getSql();
@@ -82,6 +114,8 @@ export async function callAbsentParent(schoolId: string, learnerId: string, day:
   }
   const gate = await voiceGate();
   if (gate.status !== "ready") return gate.status;
+  const choice = await schoolChoice(schoolId);
+  if (!choice.calls) return "school_off";
   const id = crypto.randomUUID();
   const locked = await sql`
     insert into absence_calls (id, school_id, learner_id, day, phone, status, detail)
@@ -100,6 +134,7 @@ export async function callAbsentParent(schoolId: string, learnerId: string, day:
     result = { status: "failed", detail: "Fast2SMS could not be reached." };
   }
   await sql`update absence_calls set status = ${result.status}, detail = ${result.detail} where id = ${id}`;
+  if (result.status === "sent") await addUsage(schoolId, day, "call");
   return result.status;
 }
 
@@ -133,24 +168,133 @@ async function isAdmin(userId: string) {
 export async function readVoiceSwitch(userId: string) {
   if (!(await isAdmin(userId))) throw new Error("Only the platform owner can see the call switch.");
   const sql = await getSql();
-  const row = (await sql<Row>`select enabled, paused_until::text as paused_until, file_id from voice_switch where id = ${"default"}`)[0];
+  const row = (await sql<Row>`select enabled, paused_until::text as paused_until, file_id, call_paise, message_paise from voice_switch where id = ${"default"}`)[0];
   return {
     enabled: row?.enabled === true,
     pausedUntil: row?.paused_until ? String(row.paused_until).slice(0, 10) : "",
     fileId: String(row?.file_id ?? ""),
     keySet: Boolean(process.env.FAST2SMS_API_KEY),
+    callPaise: Number(row?.call_paise ?? 0),
+    messagePaise: Number(row?.message_paise ?? 0),
+    smsReady: Boolean(process.env.FAST2SMS_API_KEY && process.env.FAST2SMS_SENDER_ID && process.env.FAST2SMS_TEMPLATE_ID),
   };
 }
 
-export async function saveVoiceSwitch(userId: string, enabled: boolean, pausedUntil: string, fileId: string) {
+function rupeesToPaise(value: string): number {
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0 || amount > 100) throw new Error("Rate must be from 0 to 100 rupees.");
+  return Math.round(amount * 100);
+}
+
+export async function saveVoiceSwitch(userId: string, enabled: boolean, pausedUntil: string, fileId: string, callRupees: string, messageRupees: string) {
   if (!(await isAdmin(userId))) throw new Error("Only the platform owner can change the call switch.");
   if (pausedUntil && !/^\d{4}-\d{2}-\d{2}$/.test(pausedUntil)) throw new Error("Pick a real date.");
   const file = fileId.replace(/\D/g, "").slice(0, 12);
   const sql = await getSql();
   await sql`
     update voice_switch
-    set enabled = ${enabled}, paused_until = ${pausedUntil || null}, file_id = ${file}
+    set enabled = ${enabled}, paused_until = ${pausedUntil || null}, file_id = ${file},
+        call_paise = ${rupeesToPaise(callRupees)}, message_paise = ${rupeesToPaise(messageRupees)}
     where id = ${"default"}
   `;
   return { ok: true as const };
+}
+
+export async function textAbsentParent(schoolId: string, learnerId: string, day: string): Promise<CallStatus> {
+  const sql = await getSql();
+  const existing = await sql<{ status: string }>`select status from school_sms where learner_id = ${learnerId} and day = ${day}`;
+  if (existing[0]) return existing[0].status as CallStatus;
+  const choice = await schoolChoice(schoolId);
+  if (!choice.messages) return "school_off";
+  const gate = await voiceGate();
+  if (gate.status === "off" || gate.status === "paused") return gate.status;
+  const learner = (await sql<Row>`
+    select name, class_label, guardian_phone from learners where id = ${learnerId} and school_id = ${schoolId}
+  `)[0];
+  if (!learner) return "skipped";
+  const phone = tenDigits(String(learner.guardian_phone ?? ""));
+  if (!phone) return "no_phone";
+  const sender = process.env.FAST2SMS_SENDER_ID || "";
+  const template = process.env.FAST2SMS_TEMPLATE_ID || "";
+  const key = process.env.FAST2SMS_API_KEY || "";
+  if (!key || !sender || !template) return "not_configured";
+  const id = crypto.randomUUID();
+  const locked = await sql`
+    insert into school_sms (id, school_id, learner_id, day, phone, status)
+    values (${id}, ${schoolId}, ${learnerId}, ${day}, ${phone}, ${"pending"})
+    on conflict (learner_id, day) do nothing
+    returning status
+  `;
+  if (!locked[0]) return "skipped";
+  let status: CallStatus = "failed";
+  try {
+    const response = await fetch("https://www.fast2sms.com/dev/bulkV2", {
+      method: "POST",
+      headers: { authorization: key, "content-type": "application/json" },
+      body: JSON.stringify({
+        route: "dlt",
+        sender_id: sender,
+        message: template,
+        variables_values: `${String(learner.name).slice(0, 30)}|${String(learner.class_label).slice(0, 20)}|`,
+        numbers: phone,
+      }),
+    });
+    status = response.ok ? "sent" : "failed";
+  } catch {
+    status = "failed";
+  }
+  await sql`update school_sms set status = ${status} where id = ${id}`;
+  if (status === "sent") await addUsage(schoolId, day, "message");
+  return status;
+}
+
+export async function schoolUsage(userId: string, schoolId: string) {
+  const role = await roleAt(userId, schoolId);
+  if (role !== "school" && role !== "teacher") throw new Error("Open the school desk.");
+  const sql = await getSql();
+  const choice = await schoolChoice(schoolId);
+  const bill = (await sql<Row>`
+    select calls, messages, amount_paise from school_usage_bills where school_id = ${schoolId} and day = current_date
+  `)[0];
+  const rate = (await sql<Row>`select call_paise, message_paise from voice_switch where id = ${"default"}`)[0];
+  return {
+    callsEnabled: choice.calls,
+    messagesEnabled: choice.messages,
+    calls: Number(bill?.calls ?? 0),
+    messages: Number(bill?.messages ?? 0),
+    amountPaise: Number(bill?.amount_paise ?? 0),
+    callPaise: Number(rate?.call_paise ?? 0),
+    messagePaise: Number(rate?.message_paise ?? 0),
+  };
+}
+
+export async function saveSchoolNotify(userId: string, schoolId: string, calls: boolean, messages: boolean) {
+  const role = await roleAt(userId, schoolId);
+  if (role !== "school") throw new Error("Only the school office can turn calling on.");
+  const sql = await getSql();
+  await sql`
+    insert into school_notify (school_id, calls_enabled, messages_enabled)
+    values (${schoolId}, ${calls}, ${messages})
+    on conflict (school_id) do update set calls_enabled = ${calls}, messages_enabled = ${messages}
+  `;
+  return { ok: true as const };
+}
+
+export async function platformBills(userId: string) {
+  if (!(await isAdmin(userId))) throw new Error("Only the platform owner can see school bills.");
+  const sql = await getSql();
+  const rows = await sql<Row>`
+    select s.name, b.calls, b.messages, b.amount_paise
+    from school_usage_bills b
+    join schools s on s.id = b.school_id
+    where b.day = current_date
+    order by b.amount_paise desc, s.name
+    limit 40
+  `;
+  return rows.map((row) => ({
+    name: String(row.name),
+    calls: Number(row.calls ?? 0),
+    messages: Number(row.messages ?? 0),
+    amountPaise: Number(row.amount_paise ?? 0),
+  }));
 }

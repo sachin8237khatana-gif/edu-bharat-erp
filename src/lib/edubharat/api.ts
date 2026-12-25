@@ -1155,12 +1155,14 @@ async function runAction(
           learnerId: action.learnerId,
         });
       }
-      let call: "sent" | "failed" | "no_phone" | "not_configured" | "skipped" | "pending" | "off" | "paused" | undefined;
+      let call: "sent" | "failed" | "no_phone" | "not_configured" | "skipped" | "pending" | "off" | "paused" | "school_off" | undefined;
+      let sms: "sent" | "failed" | "no_phone" | "not_configured" | "skipped" | "pending" | "off" | "paused" | "school_off" | undefined;
       if (action.status === "absent") {
-        const { callAbsentParent } = await import("./voice.server");
+        const { callAbsentParent, textAbsentParent } = await import("./voice.server");
         call = await callAbsentParent(schoolId, action.learnerId, action.day);
+        sms = await textAbsentParent(schoolId, action.learnerId, action.day);
       }
-      return { ok: true as const, call };
+      return { ok: true as const, call, sms };
     }
     case "homework.create": {
       assertCan(role, teach);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { decideAdmission, officeAdmissions, saveAdmissionSettings } from "@/lib/edubharat/platform-api";
-import { readVoiceSwitch, saveVoiceSwitch } from "@/lib/edubharat/voice-api";
+import { platformBills, readVoiceSwitch, saveVoiceSwitch } from "@/lib/edubharat/voice-api";
 import { toast } from "sonner";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Area, Btn, Card, Field, Monogram, PageTitle, rupees } from "./bits";
@@ -176,8 +176,22 @@ export function TeacherDesk({ section }: { section: string }) {
                       pending: "Is bacche ki call pehle se chal rahi hai.",
                       off: "Super admin ne calling band ki hai. Attendance save hai.",
                       paused: "Calling is mahine ke liye band hai. Attendance save hai.",
+                      school_off: "Is school ne calling chalu nahi ki. Attendance save hai.",
                     }[result.call];
                     toast(note);
+                    if (!result.sms || result.sms === "school_off") return;
+                    const smsNote = {
+                      sent: "Parent ko SMS chala gaya. Aaj ke bill mein jud gaya.",
+                      failed: "SMS nahi gaya. Bill mein nahi juda.",
+                      no_phone: "SMS ke liye parent ka phone nahi hai.",
+                      not_configured: "SMS template Vercel par set nahi hai.",
+                      skipped: "Aaj is bacche ka SMS pehle ja chuka hai.",
+                      pending: "SMS pehle se ja raha hai.",
+                      off: "Platform ne message band kiye hain.",
+                      paused: "Message is mahine ke liye band hai.",
+                      school_off: "Is school ne message chalu nahi kiye.",
+                    }[result.sms];
+                    toast(smsNote);
                   })}
                   className={`min-h-11 rounded-full px-3 text-sm ${mark?.status === status ? "bg-green text-green-ink" : "border border-line"}`}
                 >
@@ -810,17 +824,23 @@ export function PlatformDesk({ section }: { section: string }) {
 }
 
 function CallSwitch() {
-  const [row, setRow] = useState<{ enabled: boolean; pausedUntil: string; fileId: string; keySet: boolean } | null>(null);
+  const [row, setRow] = useState<{ enabled: boolean; pausedUntil: string; fileId: string; keySet: boolean; callPaise: number; messagePaise: number; smsReady: boolean } | null>(null);
   const [fileId, setFileId] = useState("");
+  const [callRupees, setCallRupees] = useState("0");
+  const [messageRupees, setMessageRupees] = useState("0");
+  const [bills, setBills] = useState<{ name: string; calls: number; messages: number; amountPaise: number }[]>([]);
   function load() {
     void readVoiceSwitch().then((next) => {
       setRow(next);
       setFileId(next.fileId);
+      setCallRupees((next.callPaise / 100).toString());
+      setMessageRupees((next.messagePaise / 100).toString());
     }).catch((error) => toast.error(error instanceof Error ? error.message : "Could not read the call switch."));
+    void platformBills().then(setBills).catch(() => setBills([]));
   }
   useEffect(() => { load(); }, []);
   function save(enabled: boolean, pausedUntil: string) {
-    void saveVoiceSwitch({ data: { enabled, pausedUntil, fileId } }).then(() => {
+    void saveVoiceSwitch({ data: { enabled, pausedUntil, fileId, callRupees, messageRupees } }).then(() => {
       toast.success(enabled ? (pausedUntil ? `Calls paused until ${pausedUntil}` : "Calls are on.") : "Calls are off.");
       load();
     }).catch((error) => toast.error(error instanceof Error ? error.message : "Could not save."));
@@ -831,14 +851,21 @@ function CallSwitch() {
   return (
     <Card className="mb-3">
       <h2 className="font-display text-2xl">Parent calls</h2>
-      <p className="text-sm text-muted">Fast2SMS plays one approved recording when a child is marked absent. It does not say the child's name unless that recording already says it. The API key stays on Vercel.</p>
-      <p className="mt-2 text-sm">{row ? `${row.enabled ? "On" : "Off"}${row.pausedUntil ? ` · paused until ${row.pausedUntil}` : ""} · key ${row.keySet ? "saved" : "missing"}` : "Reading…"}</p>
+      <p className="text-sm text-muted">A school is billed only for calls and SMS that Fast2SMS accepts, and only after that school turns the channel on. This is your rate. It does not collect the money.</p>
+      <p className="mt-2 text-sm">{row ? `${row.enabled ? "On" : "Off"}${row.pausedUntil ? ` · paused until ${row.pausedUntil}` : ""} · key ${row.keySet ? "saved" : "missing"} · SMS template ${row.smsReady ? "saved" : "missing"}` : "Reading…"}</p>
       <input value={fileId} onChange={(event) => setFileId(event.target.value)} inputMode="numeric" placeholder="Approved voice file ID" className="mt-2 min-h-11 w-full rounded-2xl border border-line px-3" />
+      <div className="mt-2 grid gap-2 md:grid-cols-2">
+        <input value={callRupees} onChange={(event) => setCallRupees(event.target.value)} inputMode="decimal" aria-label="Rupees per accepted call" placeholder="₹ per call" className="min-h-11 rounded-2xl border border-line px-3" />
+        <input value={messageRupees} onChange={(event) => setMessageRupees(event.target.value)} inputMode="decimal" aria-label="Rupees per accepted SMS" placeholder="₹ per SMS" className="min-h-11 rounded-2xl border border-line px-3" />
+      </div>
       <div className="mt-2 flex flex-wrap gap-2">
-        <Btn onClick={() => save(true, "")}>Calls on</Btn>
-        <Btn kind="line" onClick={() => save(false, "")}>Calls off</Btn>
+        <Btn onClick={() => save(true, "")}>Service on</Btn>
+        <Btn kind="line" onClick={() => save(false, "")}>Service off</Btn>
         <Btn kind="line" onClick={() => save(true, until)}>Band for 30 days</Btn>
       </div>
+      <h3 className="mt-4 font-display text-xl">Today's school bills</h3>
+      {bills.map((bill) => <p key={bill.name} className="text-sm">{bill.name} · {bill.calls} calls · {bill.messages} SMS · ₹{(bill.amountPaise / 100).toFixed(2)}</p>)}
+      {!bills.length ? <p className="text-sm text-muted">No accepted call or SMS today.</p> : null}
     </Card>
   );
 }

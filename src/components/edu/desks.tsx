@@ -7,6 +7,7 @@ import { LearnerSwitch, SampleBanner } from "./student";
 import { useCampus } from "./provider";
 import { AiSettings, AttendanceExtra, DataDesk, FeeTools, PaperVault, PhoneAlerts, PrintCenter, RegisterScan, SchoolPapers } from "./tools";
 import { CampusAsk, DistrictPulse, GovernmentDesk } from "./intelligence";
+import { MoreDesk } from "./more";
 import { formatOrgCode } from "@/lib/edubharat/org-code";
 
 export function ParentDesk({ section }: { section: string }) {
@@ -107,6 +108,7 @@ export function ParentDesk({ section }: { section: string }) {
     return <PaperVault learnerId={child.id} />;
   }
   if (section === "ask") return <CampusAsk />;
+  if (section === "more") return <MoreDesk />;
   return (
     <div>
       <PageTitle eyebrow={school.name} title={child ? child.name : "Family"} />
@@ -311,6 +313,7 @@ export function SchoolDesk({ section }: { section: string }) {
   if (section === "admit") return <Admissions />;
   if (section === "ask") return <CampusAsk />;
   if (section === "gov") return <GovernmentDesk />;
+  if (section === "more") return <MoreDesk />;
   if (section === "academics") return <TeacherDesk section="class" />;
   if (section === "fees") return <Fees collected={collected} pending={pending} />;
   if (section === "ops") return <Ops />;

@@ -58,6 +58,7 @@ function itemsFor(role: Role, lang: "en" | "hi"): Item[] {
       { id: "ai", label: t(lang, "ai"), icon: "ai" },
       { id: "progress", label: t(lang, "progress"), icon: "progress" },
       { id: "papers", label: t(lang, "papers"), icon: "papers" },
+      { id: "more", label: "More", icon: "data" },
       { id: "profile", label: t(lang, "profile"), icon: "profile" },
     ];
   }
@@ -69,6 +70,7 @@ function itemsFor(role: Role, lang: "en" | "hi"): Item[] {
       { id: "notices", label: t(lang, "notices"), icon: "notices" },
       { id: "papers", label: t(lang, "papers"), icon: "papers" },
       { id: "ask", label: "Ask", icon: "ai" },
+      { id: "more", label: "More", icon: "data" },
       { id: "profile", label: t(lang, "profile"), icon: "profile" },
     ];
   }
@@ -107,6 +109,7 @@ function itemsFor(role: Role, lang: "en" | "hi"): Item[] {
     { id: "ops", label: t(lang, "operations"), icon: "schools" },
     { id: "ask", label: "Ask", icon: "ai" },
     { id: "gov", label: "UDISE", icon: "data" },
+    { id: "more", label: "More", icon: "schools" },
   ];
 }
 

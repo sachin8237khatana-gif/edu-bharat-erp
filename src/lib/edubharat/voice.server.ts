@@ -60,6 +60,10 @@ async function schoolChoice(schoolId: string) {
     select calls_enabled, messages_enabled from school_notify where school_id = ${schoolId}
   `)[0];
   const off = await offFeatures(sql, schoolId);
+  // A demo school's numbers are made up and may belong to strangers.
+  const { isDemo } = await import("./whatsapp.server");
+  const school = (await sql<Row>`select sample, phone from schools where id = ${schoolId}`)[0];
+  if (!school || isDemo(school)) return { calls: false, messages: false };
   return { calls: row?.calls_enabled === true && !off.includes("calls"), messages: row?.messages_enabled === true && !off.includes("sms") };
 }
 
@@ -275,7 +279,7 @@ export async function schoolUsage(userId: string, schoolId: string) {
   const sql = await getSql();
   const choice = await schoolChoice(schoolId);
   const bill = (await sql<Row>`
-    select calls, messages, amount_paise from school_usage_bills where school_id = ${schoolId} and day = current_date
+    select calls, messages, whatsapp, amount_paise from school_usage_bills where school_id = ${schoolId} and day = current_date
   `)[0];
   const rate = (await sql<Row>`select call_paise, message_paise from voice_switch where id = ${"default"}`)[0];
   return {
@@ -283,6 +287,7 @@ export async function schoolUsage(userId: string, schoolId: string) {
     messagesEnabled: choice.messages,
     calls: Number(bill?.calls ?? 0),
     messages: Number(bill?.messages ?? 0),
+    whatsapp: Number(bill?.whatsapp ?? 0),
     amountPaise: Number(bill?.amount_paise ?? 0),
     callPaise: Number(rate?.call_paise ?? 0),
     messagePaise: Number(rate?.message_paise ?? 0),
@@ -305,7 +310,7 @@ export async function platformBills(userId: string) {
   if (!(await isAdmin(userId))) throw new Error("Only the platform owner can see school bills.");
   const sql = await getSql();
   const rows = await sql<Row>`
-    select s.name, b.calls, b.messages, b.amount_paise
+    select s.name, b.calls, b.messages, b.whatsapp, b.amount_paise
     from school_usage_bills b
     join schools s on s.id = b.school_id
     where b.day = current_date
@@ -316,6 +321,7 @@ export async function platformBills(userId: string) {
     name: String(row.name),
     calls: Number(row.calls ?? 0),
     messages: Number(row.messages ?? 0),
+    whatsapp: Number(row.whatsapp ?? 0),
     amountPaise: Number(row.amount_paise ?? 0),
   }));
 }
@@ -334,20 +340,23 @@ async function closeDays(schoolId: string | null) {
          select school_id, day, status from absence_calls where status in ('sent', 'failed')
          union all
          select school_id, day, status from school_sms where status in ('sent', 'failed')
+         union all
+         select school_id, (coalesce(accepted_at, updated_at) at time zone 'Asia/Kolkata')::date, case when status = 'failed' then 'failed' else 'sent' end
+         from wa_messages where status in ('sent', 'delivered', 'read', 'failed') and created_at > now() - interval '12 days'
        ) sends
        where day < (now() at time zone 'Asia/Kolkata')::date
          and day >= (now() at time zone 'Asia/Kolkata')::date - 7
          and ($1::text is null or school_id = $1)
        group by school_id, day
      )
-     insert into office_notices as n (id, school_id, day, calls, messages, failed, amount_paise)
-     select gen_random_uuid()::text, t.school_id, t.day, coalesce(b.calls, 0), coalesce(b.messages, 0), t.failed, coalesce(b.amount_paise, 0)
+     insert into office_notices as n (id, school_id, day, calls, messages, whatsapp, failed, amount_paise)
+     select gen_random_uuid()::text, t.school_id, t.day, coalesce(b.calls, 0), coalesce(b.messages, 0), coalesce(b.whatsapp, 0), t.failed, coalesce(b.amount_paise, 0)
      from tries t left join school_usage_bills b on b.school_id = t.school_id and b.day = t.day
      on conflict (school_id, day) do update set
-       calls = excluded.calls, messages = excluded.messages, failed = excluded.failed,
+       calls = excluded.calls, messages = excluded.messages, whatsapp = excluded.whatsapp, failed = excluded.failed,
        amount_paise = excluded.amount_paise, read_at = null
-     where (n.calls, n.messages, n.failed, n.amount_paise)
-       is distinct from (excluded.calls, excluded.messages, excluded.failed, excluded.amount_paise)
+     where (n.calls, n.messages, n.whatsapp, n.failed, n.amount_paise)
+       is distinct from (excluded.calls, excluded.messages, excluded.whatsapp, excluded.failed, excluded.amount_paise)
      returning n.id`,
     [schoolId],
   );
@@ -382,13 +391,13 @@ export async function officeNotices(userId: string, schoolId: string) {
   await closeDays(schoolId);
   const sql = await getSql();
   const rows = await sql<Row>`
-    select id, day::text as day, calls, messages, failed, amount_paise, read_at
+    select id, day::text as day, calls, messages, whatsapp, failed, amount_paise, read_at
     from office_notices where school_id = ${schoolId} order by day desc limit 7
   `;
   return rows.map((row) => ({
     id: String(row.id),
     day: String(row.day).slice(0, 10),
-    body: dayBillText({ calls: Number(row.calls), messages: Number(row.messages), failed: Number(row.failed), amountPaise: Number(row.amount_paise) }),
+    body: dayBillText({ calls: Number(row.calls), messages: Number(row.messages), whatsapp: Number(row.whatsapp), failed: Number(row.failed), amountPaise: Number(row.amount_paise) }),
     read: Boolean(row.read_at),
   }));
 }

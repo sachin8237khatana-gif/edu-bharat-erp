@@ -215,19 +215,6 @@ export async function postBillNotice(userId: string, schoolId: string) {
   return { ok: true as const, body };
 }
 
-export async function sendWhatsApp(userId: string, schoolId: string, phone: string, text: string) {
-  if (await memberRole(userId, schoolId) !== "school") throw new Error("Only the school office can send WhatsApp.");
-  const keys = await serviceKeys(await getSql());
-  const token = keys.WHATSAPP_TOKEN;
-  const phoneId = keys.WHATSAPP_PHONE_ID;
-  const digits = phone.replace(/\D/g, "").slice(-10);
-  if (!token || !phoneId) return { status: "not_configured" as const };
-  if (digits.length !== 10) return { status: "no_phone" as const };
-  const response = await fetch(`https://graph.facebook.com/v20.0/${phoneId}/messages`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ messaging_product: "whatsapp", to: `91${digits}`, type: "text", text: { body: text.slice(0, 400) } }),
-  });
-  if (!response.ok) return { status: "failed" as const };
-  return { status: "sent" as const };
+export async function sendWhatsApp(userId: string, schoolId: string, phone: string, body: string) {
+  return (await import("./whatsapp.server")).waToNumber(userId, { schoolId, phone, body });
 }

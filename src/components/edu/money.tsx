@@ -138,14 +138,18 @@ function SendReceipt({ schoolId, invoiceId }: { schoolId: string; invoiceId: str
   const { t } = useT();
   const { data, error } = useLoad(invoiceId, () => receiptShare({ data: { schoolId, invoiceId, origin: origin() } }));
   const { busy, run } = useBusy();
+  const [done, setDone] = useState<"" | "waiting" | "sent">("");
   if (error) return <Empty>{error}</Empty>;
   if (!data) return <Waiting label={tr("Making the receipt")} />;
   const look = "flex min-h-12 items-center justify-center rounded-xl px-4 font-semibold";
   return (
     <div className="grid grid-cols-1 gap-3">
       <p className="rounded-card bg-surface p-4 whitespace-pre-line break-words shadow-lift">{data.text}</p>
-      {data.direct ? <Btn disabled={busy} onClick={() => void run(async () => { await sendReceipt({ data: { schoolId, invoiceId, origin: origin() } }); toast.success(t("WhatsApp accepted the receipt.", "व्हाट्सऐप ने रसीद ले ली।")); })}>{t(`Send to the number ending ${data.phoneTail}`, `${data.phoneTail} वाले नंबर पर भेजें`)}</Btn> : null}
-      {data.whatsapp ? <a className={`${look} ${data.direct ? "border border-line bg-surface" : "bg-green text-green-ink"}`} href={data.whatsapp} target="_blank" rel="noreferrer">{t("Share on WhatsApp", "व्हाट्सऐप पर भेजें")}</a> : <p className="text-sm text-muted">{t("This child has no 10-digit parent mobile. Add it under Government data.", "इस बच्चे का 10 अंकों का मोबाइल नहीं है। सरकारी डेटा में जोड़ें।")}</p>}
+      {data.went || done ? <p role="status" className="rounded-xl bg-blue-tint px-4 py-3">{(done || data.went) === "waiting"
+        ? t(`This receipt is in line for WhatsApp. It goes by itself to the number ending ${data.phoneTail}.`, `यह रसीद व्हाट्सऐप की लाइन में है। ${data.phoneTail} वाले नंबर पर अपने आप जाएगी।`)
+        : t(`WhatsApp has sent this receipt to the number ending ${data.phoneTail}.`, `व्हाट्सऐप ने यह रसीद ${data.phoneTail} वाले नंबर पर भेज दी है।`)}</p>
+        : data.direct ? <Btn disabled={busy} onClick={() => void run(async () => { const answer = await sendReceipt({ data: { schoolId, invoiceId, origin: origin() } }); setDone(answer.waiting ? "waiting" : "sent"); })}>{t(`Send to the number ending ${data.phoneTail}`, `${data.phoneTail} वाले नंबर पर भेजें`)}</Btn> : null}
+      {data.whatsapp ? <a className={`${look} ${data.direct || data.went ? "border border-line bg-surface" : "bg-green text-green-ink"}`} href={data.whatsapp} target="_blank" rel="noreferrer">{t("Share on WhatsApp", "व्हाट्सऐप पर भेजें")}</a> : <p className="text-sm text-muted">{t("This child has no 10-digit parent mobile. Add it under Government data.", "इस बच्चे का 10 अंकों का मोबाइल नहीं है। सरकारी डेटा में जोड़ें।")}</p>}
       <a className={`${look} border border-line bg-surface`} href={data.path} target="_blank" rel="noreferrer">{t("Open and print", "खोलें और प्रिंट करें")}</a>
     </div>
   );

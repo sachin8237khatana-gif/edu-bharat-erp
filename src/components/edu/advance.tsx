@@ -100,14 +100,16 @@ export function AdvanceDesk() {
         <p className="mt-2 text-sm text-muted">{tr("{0} students in this class on the roll.", learners.length)}</p>
       </Fold>
       <Fold title={tr("WhatsApp")}>
-        <p className="text-sm text-muted">{tr("This sends only when WHATSAPP_TOKEN and WHATSAPP_PHONE_ID are set. Otherwise it says not configured. A link is not counted as sent.")}</p>
+        <p className="text-sm text-muted">{tr("Write to one parent of this school. It goes only when WhatsApp updates are on.")}</p>
         <form className="mt-2 grid gap-2" onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
           void sendWhatsApp({ data: { schoolId: school.id, phone: String(data.get("phone") ?? ""), text: String(data.get("text") ?? "") } }).then((result) => {
             if (result.status === "sent") toast.success("WhatsApp accepted the message.");
-            else if (result.status === "not_configured") toast.error("WhatsApp Business is not configured on Vercel.");
-            else toast.error("WhatsApp did not accept the message. A business template may be required.");
+            else if (result.status === "waiting") toast.success("The message is in the line. It goes by itself.");
+            else if (result.status === "no_phone") toast.error("Enter a 10-digit mobile number.");
+            else if (result.status === "not_configured") toast.error("Switch on WhatsApp updates first.");
+            else toast.error("WhatsApp did not take the message. See the reason under WhatsApp updates.");
           }).catch((error) => toast.error(error instanceof Error ? error.message : "Could not send"));
         }}>
           <input name="phone" required placeholder={tr("Parent mobile")} className="min-h-11 rounded-xl border border-line px-3" />

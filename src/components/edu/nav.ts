@@ -1,7 +1,7 @@
 import {
   Baby, BookOpen, Bot, BriefcaseBusiness, Building2, Bus, CalendarCheck, CalendarX2, ChartNoAxesColumn, ClipboardCheck, ClipboardPen, Clock,
   FileSpreadsheet, FolderOpen, Globe, GraduationCap, House, IdCard, Images, IndianRupee, KeyRound, Landmark, LifeBuoy, LibraryBig, MapPinned,
-  Megaphone, MessagesSquare, NotebookPen, NotebookText, Palette, PenLine, PhoneCall, Presentation, Printer, ScanLine, School, Shield, SlidersHorizontal, Trophy, UserPlus, UserRound, UserX, Users, Video, WalletCards, Warehouse, type LucideIcon,
+  Megaphone, MessageCircle, MessagesSquare, NotebookPen, NotebookText, Palette, PenLine, PhoneCall, Presentation, Printer, ScanLine, School, Shield, SlidersHorizontal, Trophy, UserPlus, UserRound, UserX, Users, Video, WalletCards, Warehouse, type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/edubharat/types";
 
@@ -91,6 +91,7 @@ const desks: Record<Role | "school", RawGroup[]> = {
       ["keys", "Calls", "कॉल", PhoneCall],
     ]],
     ["Platform", "पूरा मंच", [
+      ["whatsapp", "WhatsApp setup", "व्हाट्सऐप सेटअप", MessageCircle],
       ["content", "Books", "किताबें", LibraryBig],
       ["support", "Support", "सहायता", LifeBuoy],
       ["prompts", "AI prompts and usage", "एआई प्रॉम्प्ट और उपयोग", SlidersHorizontal],
@@ -108,6 +109,7 @@ const desks: Record<Role | "school", RawGroup[]> = {
     ]],
     ["Principal", "प्रधानाचार्य", [
       ["messages", "Parents' messages", "अभिभावकों के संदेश", MessagesSquare],
+      ["whatsapp", "WhatsApp updates", "व्हाट्सऐप अपडेट", MessageCircle],
       ["staff", "Staff and salary", "स्टाफ़ और वेतन", BriefcaseBusiness],
       ["reports", "Reports", "रिपोर्ट", ChartNoAxesColumn],
       ["absence", "Who is absent most", "कौन सबसे अनुपस्थित", UserX],
@@ -151,7 +153,7 @@ const desks: Record<Role | "school", RawGroup[]> = {
 
 /** Every section keeps one colour in the menu, on the home screen and beside its own title, so it can be found without reading. */
 const hues: [string, string][] = [
-  ["#2f62e6", "home today overview people live support ai"], ["#14805a", "fees class academics board leave plans records"], ["#7a45d4", "learn books omr papers exams prompts schools"],
+  ["#2f62e6", "home today overview people live support ai"], ["#14805a", "fees whatsapp class academics board leave plans records"], ["#7a45d4", "learn books omr papers exams prompts schools"],
   ["#d4570c", "homework batches slides daily district content data"], ["#c92f74", "messages photos posters notices admit"], ["#0a7f90", "timetable mywork gov website lessons bus keys"],
   ["#a86a00", "marks progress results cards print play"], ["#c93344", "absence qpaper staff safety"], ["#4a55c8", "reports session ops ask profile more"],
 ];
@@ -160,13 +162,13 @@ export function hueOf(id: string) {
 }
 
 /** Which menu item needs which feature. A feature Edu Bharat switched off for a school leaves its menu. */
-const needs: Record<string, string> = { live: "live", play: "play", photos: "photos", qpaper: "papers", batches: "batches" };
+const needs: Record<string, string> = { live: "live", play: "play", photos: "photos", qpaper: "papers", batches: "batches", whatsapp: "whatsapp" };
 
 export function groupsFor(role: Role, lang: "en" | "hi", options: { off?: string[]; small?: boolean } = {}): Group[] {
   const off = options.off ?? [];
   const groups = (desks[role] ?? desks.school).map(([en, hi, items]) => ({
     title: lang === "hi" ? hi : en,
-    items: items.filter(([id]) => !off.includes(needs[id] ?? "")).map(([id, itemEn, itemHi, icon]) => ({ id, label: lang === "hi" ? itemHi : itemEn, icon })),
+    items: items.filter(([id]) => role === "platform" || !off.includes(needs[id] ?? "")).map(([id, itemEn, itemHi, icon]) => ({ id, label: lang === "hi" ? itemHi : itemEn, icon })),
   }));
   // A small child gets the listening games in the bottom bar, next to Home.
   if (options.small && !off.includes("play") && (role === "student" || role === "parent")) groups[0]!.items.splice(1, 0, { id: "play", label: lang === "hi" ? "सुनो-खेलो" : "Play", icon: Baby });

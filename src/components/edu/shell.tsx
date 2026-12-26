@@ -6,6 +6,7 @@ import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
 import { formatOrgCode } from "@/lib/edubharat/org-code";
 import { t } from "@/lib/edubharat/i18n";
 import { isSmall } from "@/lib/edubharat/power";
+import { waTick } from "@/lib/edubharat/whatsapp-api";
 import type { Role } from "@/lib/edubharat/types";
 import { Empty, Fold, IconTile, Mark, OpenSection } from "./bits";
 import { PasswordForm } from "./password";
@@ -28,6 +29,18 @@ export function Shell({ section }: { section: string }) {
   const bar = items.length > 5 ? items.slice(0, 4) : items;
   const [menu, setMenu] = useState(false);
   const name = school && ws.profile.activeRole !== "platform" ? school.appDisplayName || school.name : "Edu Bharat";
+
+  // Any open staff screen wakes the WhatsApp line, so a waiting message does not depend on one phone.
+  const staff = ws.profile.activeRole === "teacher" || ws.profile.activeRole === "school";
+  const schoolId = school?.id;
+  useEffect(() => {
+    if (!staff || !schoolId || (ws.offFeatures ?? []).includes("whatsapp")) return;
+    const wake = () => { if (document.visibilityState === "visible" && navigator.onLine) void waTick({ data: { schoolId } }).catch(() => undefined); };
+    const first = setTimeout(wake, 4000);
+    const timer = setInterval(wake, 130_000);
+    return () => { clearTimeout(first); clearInterval(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [staff, schoolId]);
 
   useEffect(() => { window.scrollTo(0, 0); }, [current, ws.profile.activeRole]);
 

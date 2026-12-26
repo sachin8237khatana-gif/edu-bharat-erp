@@ -7,6 +7,7 @@ import { groupsFor } from "./nav";
 import { RecentActivity } from "./command-center";
 import { AttendanceStrip, LearnerSwitch, SampleBanner } from "./student";
 import { useCampus } from "./provider";
+import { WaOwnerDesk, WaParentSwitch, WaSchoolDesk } from "./whatsapp-desk";
 import { AiSettings, AllPresent, AttendanceExtra, DataDesk, PaperVault, PhoneAlerts, PrintCenter, RegisterScan, SchoolPapers } from "./tools";
 import { CampusAsk, DistrictPulse } from "./intelligence";
 import { AdminCatalog, ClassBooks } from "./catalog";
@@ -101,6 +102,7 @@ export function ParentDesk({ section }: { section: string }) {
             <p className="text-sm">{tr("Consent on {0}", child.consentOn)}</p>
           </Card>
         ) : <p className="text-sm">{tr("No linked child on this account. Ask the school to make a parent invite that names this child.")}</p>}
+        <WaParentSwitch />
       </div>
     );
   }
@@ -456,6 +458,7 @@ export function SchoolDesk({ section }: { section: string }) {
   if (section === "results") return <AdvanceDesk />;
   if (section === "academics") return <TeacherDesk section="class" />;
   if (section === "fees") return <FeesDesk collected={collected} pending={pending} />;
+  if (section === "whatsapp") return <WaSchoolDesk />;
   if (section === "ops") return <Ops />;
   if (section === "records") return <Records />;
   if (section === "data") return <DataDesk />;
@@ -770,6 +773,7 @@ export function PlatformDesk({ section }: { section: string }) {
     );
   }
   if (section === "schools") return <SchoolControls />;
+  if (section === "whatsapp") return <WaOwnerDesk />;
   if (section === "ai") return <AiControl />;
   if (section === "keys") return <><ServiceKeys /><div className="mt-4"><CallSwitch /></div></>;
   if (section === "prompts") return <AiSettings />;
@@ -809,7 +813,7 @@ function CallSwitch() {
   const [fileId, setFileId] = useState("");
   const [callRupees, setCallRupees] = useState("0");
   const [messageRupees, setMessageRupees] = useState("0");
-  const [bills, setBills] = useState<{ name: string; calls: number; messages: number; amountPaise: number }[]>([]);
+  const [bills, setBills] = useState<{ name: string; calls: number; messages: number; whatsapp: number; amountPaise: number }[]>([]);
   function load() {
     void readVoiceSwitch().then((next) => {
       setRow(next);
@@ -851,7 +855,7 @@ function CallSwitch() {
         <Btn kind="line" onClick={() => save(true, until)}>{tr("Pause for 30 days")}</Btn>
       </div>
       <h3 className="mt-4 text-lg">{tr("Today's school bills")}</h3>
-      {bills.map((bill) => <p key={bill.name} className="text-sm">{tr("{0} · {1} calls · {2} SMS · ₹{3}", bill.name, bill.calls, bill.messages, (bill.amountPaise / 100).toFixed(2))}</p>)}
+      {bills.map((bill) => <p key={bill.name} className="text-sm">{tr("{0} · {1} calls · {2} SMS · ₹{3}", bill.name, bill.calls, bill.messages, (bill.amountPaise / 100).toFixed(2))}{bill.whatsapp ? `, WhatsApp ${bill.whatsapp}` : ""}</p>)}
       {!bills.length ? <p className="text-sm text-muted">{tr("No accepted call or SMS today.")}</p> : null}
     </Card>
   );

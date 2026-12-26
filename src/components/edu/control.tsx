@@ -113,7 +113,6 @@ function ProviderForm({ old, onDone, onClose }: { old: Provider | null; onDone: 
 
 const services = [
   { id: "fast2sms" as const, title: "Calls and SMS, Fast2SMS", keys: [["FAST2SMS_API_KEY", "API key"], ["FAST2SMS_SENDER_ID", "DLT sender ID"], ["FAST2SMS_TEMPLATE_ID", "DLT message ID"]], help: "The voice file and the rate per call are set below. SMS works only with your approved DLT template." },
-  { id: "whatsapp" as const, title: "WhatsApp receipts", keys: [["WHATSAPP_TOKEN", "Access token"], ["WHATSAPP_PHONE_ID", "Phone number ID"], ["WHATSAPP_RECEIPT_TEMPLATE", "Approved template name"], ["WHATSAPP_TEMPLATE_LANG", "Template language, such as en or hi"]], help: "The template needs six blanks in this order: school, child, fee, amount, receipt number, link. WhatsApp delivers only a template Meta has approved." },
 ];
 
 export function ServiceKeys() {
@@ -122,7 +121,7 @@ export function ServiceKeys() {
   if (!data) return <Waiting label={tr("Opening the keys")} />;
   return (
     <div>
-      <PageTitle title={tr("Calling and WhatsApp keys")} />
+      <PageTitle title={tr("Calls and SMS")} />
       <p className="mb-3 text-sm text-muted">{tr("A key is locked before it is saved and is never shown again. A key saved here is used in place of the one on Vercel.")}</p>
       {services.map((service) => <ServiceCard key={service.id} service={service} home={data} onSaved={reload} />)}
     </div>

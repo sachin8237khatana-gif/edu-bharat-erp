@@ -13,14 +13,17 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdmitRouteImport } from './routes/admit'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SuperAdminRouteImport } from './routes/super-admin'
+import { Route as ApiWhatsappRouteImport } from './routes/api/whatsapp'
 import { Route as ReceiptTokenRouteImport } from './routes/receipt.$token'
 import { Route as SchoolOrgRouteImport } from './routes/school.$org'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronDayBillRouteImport } from './routes/api/cron/day-bill'
 import { Route as SSlugDeskRouteImport } from './routes/s/$slug/$desk'
 import { Route as SSlugDownloadRouteImport } from './routes/s/$slug/download'
+import { Route as ApiCronWhatsappSlotRouteImport } from './routes/api/cron/whatsapp.$slot'
 import { Route as SSlugDeskManifestDotwebmanifestRouteImport } from './routes/s/$slug/$desk/manifest[.]webmanifest'
 
 const IndexRoute = IndexRouteImport.update({
@@ -43,6 +46,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
   path: '/register',
@@ -51,6 +59,11 @@ const RegisterRoute = RegisterRouteImport.update({
 const SuperAdminRoute = SuperAdminRouteImport.update({
   id: '/super-admin',
   path: '/super-admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWhatsappRoute = ApiWhatsappRouteImport.update({
+  id: '/api/whatsapp',
+  path: '/api/whatsapp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReceiptTokenRoute = ReceiptTokenRouteImport.update({
@@ -83,6 +96,11 @@ const SSlugDownloadRoute = SSlugDownloadRouteImport.update({
   path: '/s/$slug/download',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronWhatsappSlotRoute = ApiCronWhatsappSlotRouteImport.update({
+  id: '/api/cron/whatsapp/$slot',
+  path: '/api/cron/whatsapp/$slot',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SSlugDeskManifestDotwebmanifestRoute =
   SSlugDeskManifestDotwebmanifestRouteImport.update({
     id: '/manifest.webmanifest',
@@ -95,14 +113,17 @@ export interface FileRoutesByFullPath {
   '/admit': typeof AdmitRoute
   '/app': typeof AppRoute
   '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/super-admin': typeof SuperAdminRoute
+  '/api/whatsapp': typeof ApiWhatsappRoute
   '/receipt/$token': typeof ReceiptTokenRoute
   '/school/$org': typeof SchoolOrgRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/day-bill': typeof ApiCronDayBillRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
   '/s/$slug/download': typeof SSlugDownloadRoute
+  '/api/cron/whatsapp/$slot': typeof ApiCronWhatsappSlotRoute
   '/s/$slug/$desk/manifest.webmanifest': typeof SSlugDeskManifestDotwebmanifestRoute
 }
 export interface FileRoutesByTo {
@@ -110,14 +131,17 @@ export interface FileRoutesByTo {
   '/admit': typeof AdmitRoute
   '/app': typeof AppRoute
   '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/super-admin': typeof SuperAdminRoute
+  '/api/whatsapp': typeof ApiWhatsappRoute
   '/receipt/$token': typeof ReceiptTokenRoute
   '/school/$org': typeof SchoolOrgRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/day-bill': typeof ApiCronDayBillRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
   '/s/$slug/download': typeof SSlugDownloadRoute
+  '/api/cron/whatsapp/$slot': typeof ApiCronWhatsappSlotRoute
   '/s/$slug/$desk/manifest.webmanifest': typeof SSlugDeskManifestDotwebmanifestRoute
 }
 export interface FileRoutesById {
@@ -126,14 +150,17 @@ export interface FileRoutesById {
   '/admit': typeof AdmitRoute
   '/app': typeof AppRoute
   '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/super-admin': typeof SuperAdminRoute
+  '/api/whatsapp': typeof ApiWhatsappRoute
   '/receipt/$token': typeof ReceiptTokenRoute
   '/school/$org': typeof SchoolOrgRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/day-bill': typeof ApiCronDayBillRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
   '/s/$slug/download': typeof SSlugDownloadRoute
+  '/api/cron/whatsapp/$slot': typeof ApiCronWhatsappSlotRoute
   '/s/$slug/$desk/manifest.webmanifest': typeof SSlugDeskManifestDotwebmanifestRoute
 }
 export interface FileRouteTypes {
@@ -143,14 +170,17 @@ export interface FileRouteTypes {
     | '/admit'
     | '/app'
     | '/login'
+    | '/privacy'
     | '/register'
     | '/super-admin'
+    | '/api/whatsapp'
     | '/receipt/$token'
     | '/school/$org'
     | '/api/auth/$'
     | '/api/cron/day-bill'
     | '/s/$slug/$desk'
     | '/s/$slug/download'
+    | '/api/cron/whatsapp/$slot'
     | '/s/$slug/$desk/manifest.webmanifest'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -158,14 +188,17 @@ export interface FileRouteTypes {
     | '/admit'
     | '/app'
     | '/login'
+    | '/privacy'
     | '/register'
     | '/super-admin'
+    | '/api/whatsapp'
     | '/receipt/$token'
     | '/school/$org'
     | '/api/auth/$'
     | '/api/cron/day-bill'
     | '/s/$slug/$desk'
     | '/s/$slug/download'
+    | '/api/cron/whatsapp/$slot'
     | '/s/$slug/$desk/manifest.webmanifest'
   id:
     | '__root__'
@@ -173,14 +206,17 @@ export interface FileRouteTypes {
     | '/admit'
     | '/app'
     | '/login'
+    | '/privacy'
     | '/register'
     | '/super-admin'
+    | '/api/whatsapp'
     | '/receipt/$token'
     | '/school/$org'
     | '/api/auth/$'
     | '/api/cron/day-bill'
     | '/s/$slug/$desk'
     | '/s/$slug/download'
+    | '/api/cron/whatsapp/$slot'
     | '/s/$slug/$desk/manifest.webmanifest'
   fileRoutesById: FileRoutesById
 }
@@ -189,14 +225,17 @@ export interface RootRouteChildren {
   AdmitRoute: typeof AdmitRoute
   AppRoute: typeof AppRoute
   LoginRoute: typeof LoginRoute
+  PrivacyRoute: typeof PrivacyRoute
   RegisterRoute: typeof RegisterRoute
   SuperAdminRoute: typeof SuperAdminRoute
+  ApiWhatsappRoute: typeof ApiWhatsappRoute
   ReceiptTokenRoute: typeof ReceiptTokenRoute
   SchoolOrgRoute: typeof SchoolOrgRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronDayBillRoute: typeof ApiCronDayBillRoute
   SSlugDeskRoute: typeof SSlugDeskRouteWithChildren
   SSlugDownloadRoute: typeof SSlugDownloadRoute
+  ApiCronWhatsappSlotRoute: typeof ApiCronWhatsappSlotRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -229,6 +268,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/register': {
       id: '/register'
       path: '/register'
@@ -241,6 +287,13 @@ declare module '@tanstack/react-router' {
       path: '/super-admin'
       fullPath: '/super-admin'
       preLoaderRoute: typeof SuperAdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/whatsapp': {
+      id: '/api/whatsapp'
+      path: '/api/whatsapp'
+      fullPath: '/api/whatsapp'
+      preLoaderRoute: typeof ApiWhatsappRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/receipt/$token': {
@@ -285,6 +338,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SSlugDownloadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/whatsapp/$slot': {
+      id: '/api/cron/whatsapp/$slot'
+      path: '/api/cron/whatsapp/$slot'
+      fullPath: '/api/cron/whatsapp/$slot'
+      preLoaderRoute: typeof ApiCronWhatsappSlotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/s/$slug/$desk/manifest.webmanifest': {
       id: '/s/$slug/$desk/manifest.webmanifest'
       path: '/manifest.webmanifest'
@@ -312,14 +372,17 @@ const rootRouteChildren: RootRouteChildren = {
   AdmitRoute: AdmitRoute,
   AppRoute: AppRoute,
   LoginRoute: LoginRoute,
+  PrivacyRoute: PrivacyRoute,
   RegisterRoute: RegisterRoute,
   SuperAdminRoute: SuperAdminRoute,
+  ApiWhatsappRoute: ApiWhatsappRoute,
   ReceiptTokenRoute: ReceiptTokenRoute,
   SchoolOrgRoute: SchoolOrgRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronDayBillRoute: ApiCronDayBillRoute,
   SSlugDeskRoute: SSlugDeskRouteWithChildren,
   SSlugDownloadRoute: SSlugDownloadRoute,
+  ApiCronWhatsappSlotRoute: ApiCronWhatsappSlotRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

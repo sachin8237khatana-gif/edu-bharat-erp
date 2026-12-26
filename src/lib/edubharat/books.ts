@@ -45,8 +45,8 @@ export function fast2smsAccepted(httpOk: boolean, body: unknown): boolean {
   return reply.return === true && reply.numbers !== 0;
 }
 
-export function dayBillText(bill: { calls: number; messages: number; failed: number; amountPaise: number }): string {
-  const lines = [`Calls ${bill.calls} · SMS ${bill.messages} · ₹${(bill.amountPaise / 100).toFixed(2)}`];
+export function dayBillText(bill: { calls: number; messages: number; whatsapp?: number; failed: number; amountPaise: number }): string {
+  const lines = [`Calls ${bill.calls} · SMS ${bill.messages}${bill.whatsapp ? ` · WhatsApp ${bill.whatsapp}` : ""} · ₹${(bill.amountPaise / 100).toFixed(2)}`];
   if (bill.failed > 0) lines.push(`${bill.failed} failed ${bill.failed === 1 ? "send" : "sends"} at ₹0.`);
   return lines.join(". ");
 }

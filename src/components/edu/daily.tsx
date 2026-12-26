@@ -52,7 +52,7 @@ function OfficeDaily({ schoolId }: { schoolId: string }) {
       <Card className="mt-3">
         <h2 className="text-lg">{tr("Today's call and SMS bill")}</h2>
         <p className="mt-1 flex items-baseline justify-between gap-3">
-          <span>{tr("{0} calls and {1} SMS", usage?.calls ?? 0, usage?.messages ?? 0)}</span>
+          <span>{tr("{0} calls and {1} SMS", usage?.calls ?? 0, usage?.messages ?? 0)}{usage?.whatsapp ? `, WhatsApp ${usage.whatsapp}` : ""}</span>
           <strong className="text-2xl tabular-nums">₹{((usage?.amountPaise ?? 0) / 100).toFixed(2)}</strong>
         </p>
         <p className="text-sm text-muted">{tr("Rate ₹{0} per accepted call, ₹{1} per accepted SMS. Failed sends are not billed. This screen does not take payment.", ((usage?.callPaise ?? 0) / 100).toFixed(2), ((usage?.messagePaise ?? 0) / 100).toFixed(2))}</p>

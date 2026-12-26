@@ -26,7 +26,7 @@ Web platform for students, parents, teachers, school offices and the platform te
 - Backup JSON of students, attendance, and fee rows. Restore adds rows and does not delete what is already there. Paper files are not inside the backup.
 - Printouts: report card, fee receipt, and QR student cards with a photo. The UPI QR is the school's own `upi://` link. Edu Bharat does not collect the money.
 - Fast attendance: mark a whole class present, or scan a card QR. The code is signed for that school.
-- WhatsApp and SMS are one-parent links (`wa.me` and the phone's message app). There is no SMS gateway.
+- Staff can open a one-parent link (`wa.me` and the phone's message app). Automatic WhatsApp is described at the end of this file.
 - Student papers: checklist, camera or file upload, JPG/PNG/PDF up to 1.2 MB, photos reduced on the phone, private database storage (not a public file link), verify or reject, masked Aadhaar-like numbers, download folder as a zip, access log. A file saved while offline is uploaded when the network returns.
 - A parent or student invite can name one child. Accepting that code links the account to that child. Papers and the family desk only open a linked child. The campus owner can still open every child.
 - Platform desk, AI setup: providers, model aliases, prompts, usage counts, and suspend or reopen a campus. API keys are encrypted only when the host sets `EDU_BHARAT_KEY_SECRET`. They are never sent back to the browser. School AI calls go through the server gateway, with a daily cap, and try the next provider on a busy or failed response. If no provider is saved, the built-in teacher uses the platform key.
@@ -105,3 +105,12 @@ Open the campus, switch the workspace to School, then use People (scanner and ch
 - `words.test.ts` fails when a `tr()` line has no Hindi or a blank such as `{0}` is lost.
 - Errors from the server are shown in the reader's language by `trLine`. Saved notices and activity use `trNote`, which knows only the app's own lines, so a person's own words are never changed.
 - Still in English: the printed bonafide and transfer certificates, phone push messages, and whatever a school typed itself (homework, book names, notices).
+
+## Automatic WhatsApp updates
+
+- One Edu Bharat number sends for every school through Meta's Cloud API. The owner sets it up once under Platform, WhatsApp setup: keys (locked with `EDU_BHARAT_KEY_SECRET`), delivery reports, 20 wordings for Meta's approval, a test, then the switch. Each school switches it on for itself after its parents agree, and picks which updates go.
+- What goes by itself: absent (2 minutes after the mark, dropped if the mark is corrected, and followed by a correction if it had gone), fee receipt, new fee and reminders (3 days before, on the day, 7 days after), office notices, the day's homework once in the evening, marks when the teacher chooses to tell, leave decisions, live classes, and a message about one child.
+- Only approved wordings are used, in the parent's language. Messages go from 7 am to 9 pm India time. A parent stops them by replying STOP or in the app's profile. The sample school never sends.
+- The line is the `wa_messages` table. It moves when something happens, when any staff screen is open, and at three daily Vercel crons (`/api/cron/whatsapp/*`, which need `CRON_SECRET`). A number over Meta's daily limit waits. When Meta refuses every message, the line is held for half an hour and the owner sees the reason.
+- Only messages Meta accepted are added to the school's bill. One that Meta later reports as failed is taken off.
+- Tested against a stand-in for Meta, not with a real account.

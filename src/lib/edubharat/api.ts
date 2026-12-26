@@ -1193,6 +1193,7 @@ async function runAction(
         call = await callAbsentParent(schoolId, action.learnerId, action.day);
         sms = await textAbsentParent(schoolId, action.learnerId, action.day);
       }
+      await (await import("./whatsapp.server")).waAttendance(schoolId, [action.learnerId], action.day, action.status);
       return { ok: true as const, call, sms };
     }
     case "homework.create": {
@@ -1274,10 +1275,11 @@ async function runAction(
     }
     case "notice.create": {
       assertCan(role, teach);
+      const noticeId = crypto.randomUUID();
       await sql`
         insert into notices (id, school_id, owner_user_id, title, body, audience, urgent)
         values (
-          ${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.title},
+          ${noticeId}, ${schoolId}, ${String(school.owner_user_id)}, ${action.title},
           ${action.body}, ${action.audience}, ${action.urgent}
         )
       `;
@@ -1310,6 +1312,8 @@ async function runAction(
         audience: "family",
         summary: `Notice: ${action.title}`,
       });
+      // A notice to every family costs money, so only the office can send one on WhatsApp.
+      if (parents && (role === "owner" || role === "school")) await (await import("./whatsapp.server")).waNotice(schoolId, noticeId, action.title, action.body);
       return { ok: true };
     }
     case "fee.create": {
@@ -1333,6 +1337,7 @@ async function runAction(
         summary: `Fee recorded: ${action.title}`,
       });
       await notifyFamily(sql, schoolId, "fees", "Fee", action.title, { learnerId: action.learnerId });
+      await (await import("./whatsapp.server")).waNewFees(schoolId, action.title, [action.learnerId]);
       return { ok: true };
     }
     case "fee.pay": {
@@ -1359,6 +1364,7 @@ async function runAction(
         audience: "family",
         summary: "Fee marked paid",
       });
+      await (await import("./whatsapp.server")).waReceipt(schoolId, action.invoiceId);
       return { ok: true };
     }
     case "assessment.create": {

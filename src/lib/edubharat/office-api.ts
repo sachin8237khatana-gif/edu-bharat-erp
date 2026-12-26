@@ -366,6 +366,12 @@ export const cardCode = createServerFn({ method: "POST" })
     return { ok: true as const, code: attendanceCode(data.schoolId, data.learnerId) };
   });
 
+/** These two save the mark under the database's own date, so the message uses the same one. */
+async function markedOnWhatsApp(sql: Sql, schoolId: string, learnerIds: string[], status: string) {
+  const on = (await sql<{ d: string }>`select current_date::text as d`)[0]!.d;
+  await (await import("./whatsapp.server")).waAttendance(schoolId, learnerIds, on, status);
+}
+
 export const markQr = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
@@ -394,6 +400,7 @@ export const markQr = createServerFn({ method: "POST" })
       audience: "family",
       summary: "Marked present from the student card",
     });
+    await markedOnWhatsApp(sql, data.schoolId, [parsed.learnerId], "present");
     return { ok: true as const, learnerId: parsed.learnerId };
   });
 
@@ -443,6 +450,7 @@ export const markBulk = createServerFn({ method: "POST" })
         summary: `${data.learnerIds.length} students marked present`,
       });
     }
+    await markedOnWhatsApp(sql, data.schoolId, data.learnerIds, data.status);
     return { ok: true as const, saved: data.learnerIds.length };
   });
 

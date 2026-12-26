@@ -4,7 +4,7 @@ export const FEATURE_NAMES = {
   ai: ["AI teacher", "एआई शिक्षक"],
   calls: ["Parent calls", "अभिभावक कॉल"],
   sms: ["Parent SMS", "अभिभावक एसएमएस"],
-  whatsapp: ["WhatsApp receipts", "व्हाट्सऐप रसीद"],
+  whatsapp: ["WhatsApp updates", "व्हाट्सऐप संदेश"],
   live: ["Live classes", "लाइव कक्षा"],
   play: ["Little learners", "नन्हे बच्चे"],
   photos: ["School photos", "स्कूल की तस्वीरें"],

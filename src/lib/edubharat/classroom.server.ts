@@ -57,11 +57,13 @@ export async function planLive(userId: string, input: { schoolId: string; classL
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(input.startsAt)) throw new Error("Pick the day and time.");
   const starts = new Date(`${input.startsAt}:00+05:30`);
   if (Number.isNaN(starts.getTime()) || starts.getTime() < Date.now() - 3_600_000) throw new Error("Pick a time that has not passed.");
+  const id = crypto.randomUUID();
   await sql`
     insert into live_classes (id, school_id, class_label, subject, title, teacher_name, starts_at, minutes, link, created_by)
-    values (${crypto.randomUUID()}, ${input.schoolId}, ${input.classLabel}, ${text(input.subject, 60)}, ${text(input.title, 120)}, ${text(input.teacher, 60)}, ${starts.toISOString()}, ${Math.max(10, Math.min(240, Math.round(input.minutes) || 40))}, ${liveLink(input.link)}, ${userId})
+    values (${id}, ${input.schoolId}, ${input.classLabel}, ${text(input.subject, 60)}, ${text(input.title, 120)}, ${text(input.teacher, 60)}, ${starts.toISOString()}, ${Math.max(10, Math.min(240, Math.round(input.minutes) || 40))}, ${liveLink(input.link)}, ${userId})
   `;
   await tellFamilies(sql, input.schoolId, { classLabel: input.classLabel }, "Live class", `${text(input.subject, 60)}, ${input.startsAt.replace("T", " at ")}`);
+  await (await import("./whatsapp.server")).waLive(input.schoolId, input.classLabel, id, text(input.subject, 60), input.startsAt);
   return { ok: true as const };
 }
 
@@ -122,6 +124,7 @@ export async function decideLeave(userId: string, input: { schoolId: string; id:
   if (!row || !sees(String(row.class_label))) throw new Error("That leave note is not on your desk.");
   await sql`update leave_notes set status = ${input.ok ? "approved" : "refused"} where id = ${input.id} and school_id = ${input.schoolId}`;
   await tellFamilies(sql, input.schoolId, { learnerId: String(row.learner_id) }, "Leave", `${day(row.from_day)} to ${day(row.to_day)}: ${input.ok ? "approved" : "not approved"}`);
+  await (await import("./whatsapp.server")).waLeave(input.schoolId, String(row.learner_id), input.id, day(row.from_day), day(row.to_day), input.ok);
   return { ok: true as const };
 }
 

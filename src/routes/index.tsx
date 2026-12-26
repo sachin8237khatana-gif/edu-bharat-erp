@@ -147,6 +147,7 @@ function Home() {
             <Link to="/register" className="inline-flex min-h-11 items-center font-semibold">{t("Bring your school", "अपना स्कूल जोड़ें")}</Link>
             <Link to="/admit" className="inline-flex min-h-11 items-center font-semibold">{t("Take admission", "प्रवेश लें")}</Link>
             <Link to="/login" search={{ org: "" }} className="inline-flex min-h-11 items-center font-semibold">{t("Sign in", "लॉगिन")}</Link>
+            <Link to="/privacy" className="inline-flex min-h-11 items-center font-semibold">{t("Privacy", "निजता")}</Link>
           </nav>
         </div>
       </footer>

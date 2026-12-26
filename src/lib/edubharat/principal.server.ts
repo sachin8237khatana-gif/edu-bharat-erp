@@ -129,6 +129,7 @@ export async function bulkFee(userId: string, input: { schoolId: string; classLa
   );
   await log(sql, userId, input.schoolId, "fee.bulk", `${title}: ${rows.length} students`);
   if (rows.length && input.classLabel) await tellFamilies(sql, input.schoolId, { classLabel: input.classLabel }, "Fee", `${title}: Rs ${paise / 100}, last date ${input.dueOn}`);
+  if (rows.length) await (await import("./whatsapp.server")).waNewFees(input.schoolId, title, rows.map((row) => row.learner_id));
   return { ok: true as const, made: rows.length };
 }
 
@@ -155,16 +156,20 @@ export async function receiptShare(userId: string, input: { schoolId: string; in
   });
   const keys = await serviceKeys(sql);
   const off = await offFeatures(sql, input.schoolId);
+  const line = (await sql`select 1 as ok from wa_templates t join wa_schools w on w.school_id = ${input.schoolId} and w.enabled = true where t.kind = ${"receipt"} and t.status = ${"APPROVED"} and not (${"receipt"} = any(string_to_array(w.off_kinds, ','))) limit 1`).length > 0;
+  const went = String((await sql<{ status: string }>`select status from wa_messages where school_id = ${input.schoolId} and dedupe = ${`receipt:${input.invoiceId}`}`)[0]?.status ?? "");
   return {
-    path, text: body, phoneTail: digits.slice(-4),
+    path, text: body, phoneTail: digits.slice(-4), went: (went === "queued" || went === "sending" ? "waiting" : went && went !== "failed" ? "sent" : "") as "waiting" | "sent" | "",
     whatsapp: digits.length === 10 ? `https://wa.me/91${digits}?text=${encodeURIComponent(body)}` : "",
-    direct: Boolean(keys.WHATSAPP_TOKEN && keys.WHATSAPP_PHONE_ID && keys.WHATSAPP_RECEIPT_TEMPLATE) && !off.includes("whatsapp") && digits.length === 10,
+    direct: Boolean(keys.WHATSAPP_TOKEN && keys.WHATSAPP_PHONE_ID && (keys.WHATSAPP_RECEIPT_TEMPLATE || line)) && !off.includes("whatsapp") && digits.length === 10,
   };
 }
 
 /** Sends the approved WhatsApp template. WhatsApp allows a school to write first only with a template Meta has approved. */
 export async function sendReceipt(userId: string, input: { schoolId: string; invoiceId: string; origin: string }) {
   const { sql } = await officeOf(userId, input.schoolId, { feature: "whatsapp" });
+  const queued = await (await import("./whatsapp.server")).waReceiptNow(sql, input.schoolId, input.invoiceId);
+  if (queued) return { ok: true as const, waiting: queued === "waiting" };
   const { row, path } = await receiptOf(sql, input.schoolId, input.invoiceId);
   const keys = await serviceKeys(sql);
   if (!keys.WHATSAPP_TOKEN || !keys.WHATSAPP_PHONE_ID || !keys.WHATSAPP_RECEIPT_TEMPLATE) throw new Error("Edu Bharat has not connected WhatsApp yet. Use Share on WhatsApp.");
@@ -183,7 +188,7 @@ export async function sendReceipt(userId: string, input: { schoolId: string; inv
   const body = (await reply?.json().catch(() => null)) as { messages?: { id?: string }[]; error?: { message?: string } } | null;
   if (!reply?.ok || !body?.messages?.[0]?.id) throw new Error(`WhatsApp did not accept it. ${text(body?.error?.message, 120)}`.trim());
   await log(sql, userId, input.schoolId, "receipt.whatsapp", String(row.receipt_no ?? ""));
-  return { ok: true as const };
+  return { ok: true as const, waiting: false };
 }
 
 /** The page behind a receipt link. The 40-character token is the only way in, and no phone number is shown. */

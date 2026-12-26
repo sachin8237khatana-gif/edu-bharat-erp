@@ -911,7 +911,6 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
   }
 
   const activity: InstituteEvent[] = [];
-  let openScans: number | null = null;
   for (const schoolId of schoolIds) {
     const tier = tierOf(schoolId);
     const rows = await sql<Row>`
@@ -932,12 +931,6 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         createdAt: asString(row.created_at),
       };
       if (maySeeActivity(tier, event, ids, classesOf(schoolId))) activity.push(event);
-    }
-    if (tier === "desk") {
-      const scans = await sql<{ n: number }>`
-        select count(*)::int as n from scan_rows where school_id = ${schoolId} and status = ${"draft"}
-      `;
-      openScans = (openScans ?? 0) + asNum(scans[0]?.n);
     }
   }
   activity.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
@@ -993,7 +986,6 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
     directory,
     platformCounts,
     activity: activity.slice(0, 24),
-    openScans,
   };
 }
 

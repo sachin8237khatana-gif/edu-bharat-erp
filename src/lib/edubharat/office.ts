@@ -469,34 +469,3 @@ export function extractJson(text: string): unknown {
   if (start < 0 || end < start) throw new Error("The scanner did not return a student list");
   return JSON.parse(raw.slice(start, end + 1));
 }
-
-export function draftsFromScan(payload: unknown): StudentDraft[] {
-  const body = payload as { rows?: unknown };
-  if (!body || !Array.isArray(body.rows)) return [];
-  return body.rows.slice(0, 40).map((item) => {
-    const row = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
-    const draft = emptyDraft();
-    const take = (key: StudentField, aliases: string[]) => {
-      for (const alias of aliases) {
-        const value = row[alias];
-        if (typeof value === "string" && value.trim()) {
-          draft[key] = value.trim().slice(0, 200);
-          return;
-        }
-      }
-    };
-    take("name", ["name", "fullName", "student"]);
-    take("fatherName", ["fatherName", "father", "guardian"]);
-    take("motherName", ["motherName", "mother"]);
-    take("dob", ["dob", "dateOfBirth"]);
-    take("gender", ["gender"]);
-    take("classLabel", ["classLabel", "class"]);
-    take("address", ["address", "village"]);
-    take("phone", ["phone", "mobile"]);
-    take("previousSchool", ["previousSchool", "lastSchool"]);
-    take("admissionNo", ["admissionNo", "registerNo", "srNo"]);
-    take("rollNo", ["rollNo", "roll"]);
-    take("section", ["section"]);
-    return draft;
-  }).filter((draft) => draft.name);
-}

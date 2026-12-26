@@ -1,11 +1,16 @@
 import { ImagePlus, Video } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { followSlides, liveSlides } from "@/lib/edubharat/classwork-api";
+import { readSlides, themeOf, type Slide, type Theme } from "@/lib/edubharat/studio";
+import { lessonShelf, openLesson } from "@/lib/edubharat/studio-api";
 import { addExamDay, addPhoto, askLeave, decideLeave, draftPaper, examList, joinLive, leaveList, liveList, openPhoto, paperList, photoList, planLive, removeExamDay, removePaper, removePhoto, reportCard, savePaper, setLive } from "@/lib/edubharat/power-api";
 import { CLASS_ORDER, classSort } from "@/lib/edubharat/power";
 import { Area, Badge, Btn, Card, Check, Empty, Field, Fold, PageTitle, Pick, SceneHead, shortDay, Tabs, toneOf, Waiting } from "./bits";
 import { useCampus } from "./provider";
 import { Sheet } from "./sheet";
+import { Present, SlideView } from "./slides";
+import { SubjectPick } from "./subjects";
 import { fail, shrink, useBusy, useLoad, useT } from "./use-load";
 import { toast, tr } from "./words";
 
@@ -41,6 +46,7 @@ export function LiveDesk() {
           <h2 className="mt-1 text-xl">{tr(row.subject)}, {t("class", "कक्षा")} {row.classLabel}</h2>
           <p className="text-white/85">{[row.title, row.teacher].filter(Boolean).join(", ")}</p>
           <a href={row.link} target="_blank" rel="noreferrer" onClick={() => { if (home) void joinLive({ data: { id: row.id } }).catch(() => undefined); }} className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-yellow font-bold text-[#17224d]"><Video aria-hidden className="h-5 w-5" />{home ? t("Join the class", "कक्षा में जुड़ें") : t("Open the room", "कमरा खोलें")}</a>
+          {home ? <FollowSlides id={row.id} /> : <TeachSlides row={row} schoolId={schoolId} onDone={reload} />}
           {!home ? <button type="button" disabled={busy} onClick={() => void change(row.id, "ended")} className="mt-2 min-h-11 w-full rounded-xl border border-white/50 font-semibold">{t("End this class", "कक्षा ख़त्म करें")}</button> : null}
         </div>
       ))}
@@ -92,7 +98,7 @@ function PlanLive({ onDone, open }: { onDone: () => Promise<void>; open: boolean
     <Fold title={t("Plan a class", "कक्षा तय करें")} open={open}>
       <div className="grid grid-cols-2 gap-2">
         <Pick label={t("Class", "कक्षा")} items={labels.map((label) => [label, hi ? `कक्षा ${label}` : `Class ${label}`] as const)} value={klass} onChange={setKlass} />
-        <Field label={t("Subject", "विषय")} value={subject} onChange={(event) => setSubject(event.target.value)} />
+        <SubjectPick classLabel={klass} value={subject} onChange={setSubject} />
         <div className="col-span-2"><Field label={t("Topic", "पाठ")} value={title} onChange={(event) => setTitle(event.target.value)} /></div>
         <Field label={t("Day and time", "दिन और समय")} type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} />
         <Field label={t("Minutes", "मिनट")} inputMode="numeric" value={minutes} onChange={(event) => setMinutes(event.target.value)} />
@@ -101,6 +107,75 @@ function PlanLive({ onDone, open }: { onDone: () => Promise<void>; open: boolean
       <p className="mt-2 text-sm text-muted">{t("Without a link, a free Jitsi room is made. The teacher signs in there with Google first; students join without a login. It is a public service, not the school's own server.", "लिंक न दें तो मुफ़्त Jitsi कमरा बनता है। शिक्षक पहले वहाँ Google से साइन इन करें, बच्चे बिना लॉगिन जुड़ते हैं। यह बाहर की सेवा है, स्कूल का अपना सर्वर नहीं।")}</p>
       <Btn className="mt-2 w-full" disabled={busy || !subject.trim()} onClick={() => void run(async () => { await planLive({ data: { schoolId: school!.id, classLabel: klass, subject, title, teacher: ws.profile.displayName, startsAt: startsAt.slice(0, 16), minutes: Number(minutes) || 40, link } }); setTitle(""); setLink(""); toast.success(t("Planned. The class has a notice.", "तय हो गई। कक्षा को सूचना गई।")); await onDone(); })}>{t("Plan and tell the class", "तय करें और कक्षा को बताएँ")}</Btn>
     </Fold>
+  );
+}
+
+/** The teacher's slides beside the video call. Turning a page here turns it on every child's phone. */
+function TeachSlides({ row, schoolId, onDone }: { row: Awaited<ReturnType<typeof liveList>>[number]; schoolId: string; onDone: () => Promise<void> }) {
+  const { setSection } = useCampus();
+  const { t } = useT();
+  const { busy, run } = useBusy();
+  const { data } = useLoad(`${schoolId}-${row.classLabel}`, () => lessonShelf({ data: { schoolId } }));
+  const decks = data?.decks.filter((deck) => deck.classLabel === row.classLabel) ?? [];
+  const [deckId, setDeckId] = useState(row.deckId);
+  const [show, setShow] = useState<{ slides: Slide[]; theme: Theme; start: number } | null>(null);
+  const turn = useRef<Promise<unknown>>(Promise.resolve());
+  // Pages are sent in the order they were turned, so a slow answer cannot take the class back a slide.
+  const onAt = useCallback((no: number) => { turn.current = turn.current.then(() => liveSlides({ data: { schoolId, id: row.id, deckId, on: true, no } })).catch(() => undefined); }, [deckId, row.id, schoolId]);
+  const start = () => run(async () => {
+    const deck = await openLesson({ data: { schoolId, kind: "deck", id: deckId, since: "" } });
+    const no = deckId === row.deckId ? row.slideNo : 0;
+    await liveSlides({ data: { schoolId, id: row.id, deckId, on: true, no } });
+    setShow({ slides: readSlides(deck.body), theme: themeOf(deck.theme), start: no });
+    await onDone();
+  });
+  return (
+    <div className="mt-2 rounded-xl bg-white/12 p-3">
+      <p className="font-semibold">{row.slidesOn ? t("Slides are showing in the class", "स्लाइड कक्षा में दिख रही हैं") : t("Teach with slides", "स्लाइड से पढ़ाएँ")}</p>
+      {decks.length ? (
+        <>
+          <select aria-label={t("Slides", "स्लाइड")} value={deckId} onChange={(event) => setDeckId(event.target.value)} className="mt-2 min-h-11 w-full rounded-lg bg-white px-3 text-[#17224d]"><option value="">{t("Choose slides", "स्लाइड चुनें")}</option>{decks.map((deck) => <option key={deck.id} value={deck.id}>{deck.title} ({deck.slides})</option>)}</select>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button type="button" disabled={busy || !deckId} onClick={() => void start()} className="min-h-11 rounded-lg bg-white font-semibold text-[#17224d] disabled:opacity-50">{t("Show to the class", "कक्षा को दिखाएँ")}</button>
+            {row.slidesOn ? <button type="button" disabled={busy} onClick={() => void run(async () => { await liveSlides({ data: { schoolId, id: row.id, deckId: row.deckId, on: false, no: row.slideNo } }); await onDone(); })} className="min-h-11 rounded-lg border border-white/50 font-semibold">{t("Stop slides", "स्लाइड बंद करें")}</button> : <button type="button" onClick={() => setSection("slides")} className="min-h-11 rounded-lg border border-white/50 font-semibold">{t("Make new slides", "नई स्लाइड बनाएँ")}</button>}
+          </div>
+        </>
+      ) : <button type="button" onClick={() => setSection("slides")} className="mt-2 min-h-11 w-full rounded-lg border border-white/50 font-semibold">{t("Make slides for this class", "इस कक्षा की स्लाइड बनाएँ")}</button>}
+      {show ? <Present slides={show.slides} theme={show.theme} start={show.start} onAt={onAt} onClose={() => setShow(null)} /> : null}
+    </div>
+  );
+}
+
+/** The page the teacher is on, on the child's phone. The slides are fetched once; after that only the page number comes. */
+function FollowSlides({ id }: { id: string }) {
+  const { t } = useT();
+  const [now, setNow] = useState<{ slides: Slide[]; theme: Theme; no: number } | null>(null);
+  const [big, setBig] = useState(false);
+  useEffect(() => {
+    let stop = false;
+    let timer = 0;
+    let have = "";
+    let slides: Slide[] = [];
+    const look = async () => {
+      if (!document.hidden) try {
+        const next = await followSlides({ data: { id, have } });
+        if (stop) return;
+        if (next.on) { if (next.body) slides = readSlides(next.body); have = next.key; setNow({ slides, theme: themeOf(next.theme), no: Math.min(next.no, slides.length - 1) }); } else setNow(null);
+      } catch { /* The next look tries again. */ }
+      if (!stop) timer = window.setTimeout(() => void look(), 3000);
+    };
+    void look();
+    return () => { stop = true; window.clearTimeout(timer); };
+  }, [id]);
+  const slide = now?.slides[now.no];
+  if (!now || !slide) return null;
+  const picture = <SlideView slide={slide} theme={now.theme} />;
+  return (
+    <div className="mt-3 text-[#17224d]">
+      <button type="button" aria-label={t("Make the slide big", "स्लाइड बड़ी करें")} onClick={() => setBig(true)} className="block w-full overflow-hidden rounded-xl text-left">{picture}</button>
+      <p className="mt-1.5 text-center text-sm text-white tabular-nums">{t("Slide", "स्लाइड")} {now.no + 1} / {now.slides.length}</p>
+      {big ? <div role="dialog" aria-modal="true" aria-label={t("Slides", "स्लाइड")} className="fixed inset-0 z-50 grid place-items-center bg-[#0b1020]" onClick={() => setBig(false)}><span className="block w-full max-w-[calc((100dvh-4rem)*16/9)]">{picture}</span><button type="button" autoFocus className="absolute top-3 right-3 min-h-11 rounded-full bg-white/15 px-4 font-semibold text-white">{t("Close", "बंद करें")}</button></div> : null}
+    </div>
   );
 }
 

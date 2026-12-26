@@ -511,11 +511,12 @@ export async function strength(userId: string, schoolId: string) {
 
 /* ---------- Full backup ---------- */
 
-/** Every register a school owns. Logins, codes, keys, push addresses, receipt links and files are never listed here. */
+/** Every register a school owns, with the children who left. Logins, codes, keys, push addresses, receipt links and files are never listed here. */
 const TABLES = [
   "learners", "learner_gov", "staff", "attendance_marks", "staff_attendance", "fee_invoices", "fee_concessions", "payment_claims", "expenses", "salary_slips", "leave_requests", "leave_notes",
   "homework", "homework_submissions", "assessments", "assessment_scores", "exam_days", "question_papers", "omr_tests", "omr_sheets", "school_sites", "notices", "messages", "timetable_slots", "substitutions", "library_books", "library_loans",
   "bus_routes", "bus_stops", "hostel_rooms", "hostel_beds", "inventory_items", "stock_moves", "visitors", "certificates", "school_events", "calendar_items", "incidents", "batches", "batch_members", "promotion_log",
+  "enquiries", "admission_applications", "class_subjects", "syllabus_items", "doubts", "school_reports",
 ] as const;
 const PAGE = 2000;
 
@@ -529,7 +530,7 @@ export async function backupPart(userId: string, input: { schoolId: string; tabl
   const table = TABLES.find((name) => name === input.table);
   if (!table) throw new Error("This table is not part of the backup.");
   const offset = Math.max(0, Math.round(input.offset) || 0);
-  const from = table === "batch_members" ? "batch_members t join batches b on b.id = t.batch_id and b.school_id = $1" : `${table} t where t.school_id = $1`;
+  const from = table === "batch_members" ? "batch_members t join batches b on b.id = t.batch_id and b.school_id = $1" : `${table === "learners" ? "learners_all" : table} t where t.school_id = $1`;
   const drop = "- 'owner_user_id' - 'attachment_data' - 'guardian_user_id' - 'linked_user_id' - 'user_id' - 'must_change_password'";
   const rows = await sql.query<{ row: unknown }>(`select (to_jsonb(t) ${drop})::text as row from ${from} order by t.ctid limit ${PAGE + 1} offset ${offset}`, [input.schoolId]);
   if (table === "learners" && !offset) await log(sql, userId, input.schoolId, "backup", "full");

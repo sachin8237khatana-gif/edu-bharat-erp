@@ -25,14 +25,12 @@ import {
   zipStore,
   type FeeField,
   type MarkField,
-  type StudentDraft,
   type StudentField,
   type StaffField,
 } from "@/lib/edubharat/office";
 import {
   aiDesk,
   cardCode,
-  confirmScan,
   importStudents,
   importDeskData,
   listDocuments,
@@ -42,8 +40,6 @@ import {
   reviewDocument,
   saveAiPrompt,
   saveUpi,
-  scanHistory,
-  scanRegister,
   uploadDocument,
 } from "@/lib/edubharat/office-api";
 import { enqueuePaper } from "@/lib/edubharat/paper-queue";
@@ -83,94 +79,6 @@ function download(name: string, blob: Blob) {
   link.download = name;
   link.click();
   URL.revokeObjectURL(url);
-}
-
-export function RegisterScan() {
-  const { school, ws } = useCampus();
-  const [rows, setRows] = useState<StudentDraft[]>([]);
-  const [batchId, setBatchId] = useState("");
-  const [consent, setConsent] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [history, setHistory] = useState<{ at: string; name: string; status: string }[]>([]);
-  const qc = useQueryClient();
-  if (!school || (ws.profile.activeRole !== "school" && ws.profile.activeRole !== "teacher")) return null;
-  const campus = school;
-
-  async function onFiles(files: FileList | null) {
-    if (!files?.length) return;
-    setBusy(true);
-    try {
-      const images: string[] = [];
-      for (const file of Array.from(files).slice(0, 5)) images.push(await prepareFile(file));
-      const result = await scanRegister({ data: { schoolId: campus.id, images } });
-      if (!result.ok) {
-        toast.error(result.error);
-        setRows(result.drafts);
-        return;
-      }
-      setBatchId(result.batchId);
-      setRows(result.drafts);
-      if (!result.drafts.length) toast("No names were read. Try a closer photo.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Scan failed");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Card className="mt-3">
-      <h2 className="text-lg">{tr("Register scanner")}</h2>
-      <p className="mt-1 text-sm text-muted">{tr("Photograph a paper admission form or a register page. Check every name before it is saved. Nothing is added to the student list until you confirm.")}</p>
-      <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-green px-4 font-semibold text-green-ink">
-        {busy ? tr("Reading…") : tr("Camera or files")}
-        <input className="sr-only" type="file" accept="image/*" capture="environment" multiple disabled={busy} onChange={(event) => void onFiles(event.target.files)} />
-      </label>
-      {rows.length ? (
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-sm">
-            <thead>
-              <tr className="text-muted">
-                {["Name", "Father", "Mother", "DOB", "Gender", "Class", "Village", "Phone", "Previous school"].map((label) => <th key={label} className="px-1 py-2 font-medium">{tr(label)}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, index) => (
-                <tr key={`${row.name}-${index}`}>
-                  {(["name", "fatherName", "motherName", "dob", "gender", "classLabel", "address", "phone", "previousSchool"] as const).map((key) => (
-                    <td key={key} className="px-1 py-1">
-                      <input
-                        className="min-h-11 w-full rounded-xl border border-line bg-bg px-2"
-                        value={row[key]}
-                        onChange={(event) => setRows((prev) => prev.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: event.target.value } : item))}
-                      />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <label className="mt-3 flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />{tr("The paper has a guardian signature, or the office already has consent.")}</label>
-          {ws.profile.activeRole === "school" ? (
-            <Btn className="mt-2" disabled={!consent || busy} onClick={() => {
-              setBusy(true);
-              void confirmScan({ data: { schoolId: campus.id, batchId, rows, consent: true } })
-                .then(async (result) => {
-                  toast(`Saved ${result.saved} students`);
-                  setRows([]);
-                  await qc.invalidateQueries({ queryKey: ["ws"] });
-                })
-                .catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not save"))
-                .finally(() => setBusy(false));
-            }}>{tr("Save confirmed rows")}</Btn>
-          ) : <p className="mt-2 text-sm text-muted">{tr("A school office login confirms the rows. Teachers can read and correct them here.")}</p>}
-        </div>
-      ) : null}
-      <Btn className="mt-3" kind="ghost" onClick={() => void scanHistory({ data: { schoolId: campus.id } }).then(setHistory).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "No history"))}>{tr("Scan history")}</Btn>
-      {history.map((item) => <p key={`${item.at}-${item.name}`} className="text-sm text-muted">{item.at.slice(0, 16)} · {item.name || tr("page")} · {item.status}</p>)}
-    </Card>
-  );
 }
 
 export function DataDesk() {

@@ -51,7 +51,7 @@ export async function wideScreen() {
 }
 
 /** The whole screen for the class: tap, swipe or arrow keys. A question waits one tap before it shows the answer. */
-export function Present({ slides, theme, start = 0, onClose }: { slides: Slide[]; theme: Theme; start?: number; onClose: () => void }) {
+export function Present({ slides, theme, start = 0, onAt, onClose }: { slides: Slide[]; theme: Theme; start?: number; onAt?: (at: number) => void; onClose: () => void }) {
   const { t } = useT();
   const [at, setAt] = useState(start);
   const [answer, setAnswer] = useState(false);
@@ -60,8 +60,8 @@ export function Present({ slides, theme, start = 0, onClose }: { slides: Slide[]
   const go = useCallback((by: number) => {
     if (by > 0 && slide?.kind === "question" && slide.side && !answer) { setAnswer(true); return; }
     const next = Math.max(0, Math.min(slides.length - 1, at + by));
-    if (next !== at) { setAt(next); setAnswer(false); }
-  }, [answer, at, slide, slides.length]);
+    if (next !== at) { setAt(next); setAnswer(false); onAt?.(next); }
+  }, [answer, at, onAt, slide, slides.length]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (["ArrowRight", "PageDown", " ", "Enter"].includes(event.key)) { event.preventDefault(); go(1); }

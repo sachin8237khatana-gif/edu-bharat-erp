@@ -4,14 +4,11 @@ import { authMiddleware } from "@/lib/auth/middleware";
 import { canStoreKeys } from "./crypto";
 import { writesAllowed } from "./domain";
 import { noteEvent } from "./events";
-import { attendanceCode, completeChat, readAttendanceCode } from "./gateway";
+import { attendanceCode, readAttendanceCode } from "./gateway";
 import {
-  DOC_CATEGORIES,
   MAX_DOC_BYTES,
   allowedMime,
-  draftsFromScan,
   emptyDraft,
-  extractJson,
   isDocCategory,
   maskSensitive,
   learnerBook,
@@ -87,99 +84,6 @@ async function insertLearner(sql: Sql, school: Row, draft: StudentDraft) {
   const { addChild } = await import("./numbers.server");
   return addChild(sql, school, { ...draft, father: draft.fatherName, mother: draft.motherName });
 }
-
-export const scanRegister = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator((input: unknown) => {
-    const body = input as { schoolId?: string; images?: string[] };
-    const images = Array.isArray(body?.images) ? body.images.slice(0, 5) : [];
-    if (!body?.schoolId || images.length === 0) throw new Error("Add a photo of the register first");
-    for (const image of images) {
-      if (typeof image !== "string" || !image.startsWith("data:image/") || image.length > 1_500_000) {
-        throw new Error("Use a smaller photo");
-      }
-    }
-    return { schoolId: body.schoolId.slice(0, 80), images };
-  })
-  .handler(async ({ context, data }) => {
-    const sql = await getSql();
-    const role = await roleOf(sql, context.userId, data.schoolId);
-    if (role !== "owner" && role !== "school" && role !== "teacher") throw new Error("Only staff can scan a register.");
-    await schoolRow(sql, data.schoolId);
-    const batchId = crypto.randomUUID();
-    const drafts: StudentDraft[] = [];
-    for (const image of data.images) {
-      const result = await completeChat(sql, {
-        userId: context.userId,
-        schoolId: data.schoolId,
-        alias: "vision_scan",
-        purpose: "register-scan",
-        maxTokens: 900,
-        messages: [{
-          role: "user",
-          content: [
-            { type: "text", text: "Read every student row in this page." },
-            { type: "image_url", image_url: { url: image } },
-          ],
-        }],
-      });
-      if (!result.ok) return { ok: false as const, error: result.error, drafts };
-      try {
-        drafts.push(...draftsFromScan(extractJson(result.text)));
-      } catch {
-        return { ok: false as const, error: "The photo was read, but no student rows could be listed. Try a closer photo.", drafts };
-      }
-    }
-    await sql`
-      insert into scan_batches (id, school_id, created_by, page_count)
-      values (${batchId}, ${data.schoolId}, ${context.userId}, ${data.images.length})
-    `;
-    for (const [index, draft] of drafts.entries()) {
-      await sql`
-        insert into scan_rows (
-          id, batch_id, school_id, page_no, name, father_name, mother_name, dob, gender,
-          class_label, address, phone, previous_school, status
-        ) values (
-          ${crypto.randomUUID()}, ${batchId}, ${data.schoolId}, ${index + 1}, ${draft.name}, ${draft.fatherName},
-          ${draft.motherName}, ${draft.dob}, ${draft.gender}, ${draft.classLabel}, ${draft.address},
-          ${draft.phone}, ${draft.previousSchool}, ${"draft"}
-        )
-      `;
-    }
-    return { ok: true as const, batchId, drafts };
-  });
-
-export const confirmScan = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator((input: unknown) => {
-    const body = input as { schoolId?: string; batchId?: string; rows?: unknown[]; consent?: boolean };
-    if (body?.consent !== true) throw new Error("Confirm that the paper register has a guardian signature or the office has consent.");
-    const rows = Array.isArray(body.rows) ? body.rows.slice(0, 80).map(draftOf) : [];
-    if (!body.schoolId || !body.batchId || rows.length === 0) throw new Error("Nothing to save");
-    return { schoolId: body.schoolId.slice(0, 80), batchId: body.batchId.slice(0, 80), rows };
-  })
-  .handler(async ({ context, data }) => {
-    const sql = await getSql();
-    assertDesk(await roleOf(sql, context.userId, data.schoolId));
-    const school = await schoolRow(sql, data.schoolId);
-    const batch = await sql`select id from scan_batches where id = ${data.batchId} and school_id = ${data.schoolId}`;
-    if (!batch[0]) throw new Error("Scan was not found");
-    const ids: string[] = [];
-    for (const draft of data.rows) {
-      if (!draft.name || !draft.classLabel) continue;
-      ids.push(await insertLearner(sql, school, draft));
-    }
-    await sql`update scan_rows set status = ${"saved"} where batch_id = ${data.batchId}`;
-    await noteEvent(sql, {
-      schoolId: data.schoolId,
-      actorUserId: context.userId,
-      entityType: "scan",
-      entityId: data.batchId,
-      audience: "office",
-      summary: `Register scan confirmed, ${ids.length} students saved`,
-    });
-    return { ok: true as const, saved: ids.length };
-  });
 
 export const importStudents = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -685,25 +589,3 @@ export const aiDesk = createServerFn({ method: "GET" })
     };
   });
 
-export const scanHistory = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator((input: unknown) => ({ schoolId: String((input as { schoolId?: string }).schoolId ?? "").slice(0, 80) }))
-  .handler(async ({ context, data }) => {
-    const sql = await getSql();
-    const role = await roleOf(sql, context.userId, data.schoolId);
-    if (role !== "owner" && role !== "school" && role !== "teacher") throw new Error("Only staff can see scan history.");
-    const rows = await sql<Row>`
-      select b.created_at, b.page_count, r.name, r.status
-      from scan_batches b
-      left join scan_rows r on r.batch_id = b.id
-      where b.school_id = ${data.schoolId}
-      order by b.created_at desc
-      limit 40
-    `;
-    return rows.map((row) => ({
-      at: String(row.created_at),
-      pages: asNum(row.page_count),
-      name: maskSensitive(String(row.name ?? "")),
-      status: String(row.status ?? ""),
-    }));
-  });

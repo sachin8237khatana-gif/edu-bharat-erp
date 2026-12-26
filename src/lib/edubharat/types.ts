@@ -420,7 +420,6 @@ export type Workspace = {
   certificates: Certificate[];
   events: SchoolEvent[];
   activity: InstituteEvent[];
-  openScans: number | null;
   documents: Doc[];
   materials: Material[];
   messages: Message[];

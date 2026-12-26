@@ -1,3 +1,4 @@
+import { DoubtsDesk } from "./classwork";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearch } from "@tanstack/react-router";
 import { Bot, Camera, ChevronRight, ClipboardList, Images, LibraryBig, Mic, SendHorizontal, Video, Volume2 } from "lucide-react";
@@ -23,6 +24,7 @@ import { toast, tr } from "./words";
 export function StudentDesk({ section }: { section: string }) {
   if (section === "timetable") return <WeekDesk />;
   if (section === "lessons") return <ClassLessons />;
+  if (section === "doubts") return <DoubtsDesk />;
   if (section === "learn") return <Learn />;
   if (section === "ai") return <AiTeacher />;
   if (section === "progress") return <Progress />;

@@ -1,7 +1,7 @@
 import {
-  Baby, BookOpen, Bot, BriefcaseBusiness, Building2, Bus, CalendarCheck, CalendarX2, ChartNoAxesColumn, ClipboardCheck, ClipboardPen, Clock,
-  FileSpreadsheet, FolderOpen, Globe, GraduationCap, House, IdCard, Images, IndianRupee, KeyRound, Landmark, LifeBuoy, LibraryBig, MapPinned,
-  Megaphone, MessageCircle, MessagesSquare, NotebookPen, NotebookText, Palette, PenLine, PhoneCall, Presentation, Printer, ScanLine, School, ScrollText, Shield, SlidersHorizontal, Trophy, UserPlus, UserRound, UserX, Users, Video, WalletCards, Warehouse, type LucideIcon,
+  Baby, BookMarked, BookOpen, Bot, BriefcaseBusiness, Building2, Bus, CalendarCheck, CalendarX2, Camera, ChartNoAxesColumn, ClipboardCheck, ClipboardPen, Clock,
+  FileSpreadsheet, FolderOpen, Globe, GraduationCap, House, IdCard, Images, IndianRupee, KeyRound, Landmark, LifeBuoy, LibraryBig, ListChecks, MapPinned,
+  Megaphone, MessageCircle, MessageCircleQuestion, MessagesSquare, NotebookPen, NotebookText, Palette, PenLine, PhoneCall, Presentation, Printer, ScanLine, School, ScrollText, Shield, SlidersHorizontal, Trophy, UserPlus, UserRound, UserX, Users, Video, WalletCards, Warehouse, type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/edubharat/types";
 
@@ -23,6 +23,7 @@ const desks: Record<Role | "school", RawGroup[]> = {
     ["Mine", "मेरा", [
       ["timetable", "Timetable", "समय-सारणी", Clock],
       ["lessons", "Boards and slides", "बोर्ड और स्लाइड", Presentation],
+      ["doubts", "Ask your teacher", "शिक्षक से पूछें", MessageCircleQuestion],
       ["live", "Live classes", "लाइव कक्षा", Video],
       ["exams", "Exams and report card", "परीक्षा और रिपोर्ट कार्ड", ClipboardPen],
       ["photos", "School photos", "स्कूल की तस्वीरें", Images],
@@ -43,6 +44,7 @@ const desks: Record<Role | "school", RawGroup[]> = {
       ["timetable", "Timetable", "समय-सारणी", Clock],
       ["leave", "Leave", "छुट्टी", CalendarX2],
       ["lessons", "Boards and slides", "बोर्ड और स्लाइड", Presentation],
+      ["doubts", "Ask your teacher", "शिक्षक से पूछें", MessageCircleQuestion],
       ["live", "Live classes", "लाइव कक्षा", Video],
       ["exams", "Exams and report card", "परीक्षा और रिपोर्ट कार्ड", ClipboardPen],
       ["photos", "School photos", "स्कूल की तस्वीरें", Images],
@@ -63,6 +65,10 @@ const desks: Record<Role | "school", RawGroup[]> = {
     ]],
     ["Class work", "कक्षा का काम", [
       ["messages", "Parents' messages", "अभिभावकों के संदेश", MessagesSquare],
+      ["scan", "Scan a register", "रजिस्टर स्कैन करें", Camera],
+      ["subjects", "Subjects", "विषय", BookMarked],
+      ["syllabus", "Syllabus", "पाठ्यक्रम", ListChecks],
+      ["doubts", "Students' questions", "विद्यार्थियों के सवाल", MessageCircleQuestion],
       ["mywork", "My periods and leave", "मेरी घंटियाँ और छुट्टी", Clock],
       ["reports", "Attendance register", "हाज़िरी रजिस्टर", FileSpreadsheet],
       ["live", "Live classes", "लाइव कक्षा", Video],
@@ -122,6 +128,10 @@ const desks: Record<Role | "school", RawGroup[]> = {
     ["Teaching", "पढ़ाई", [
       ["timetable", "Timetable", "समय-सारणी", Clock],
       ["marks", "Marks", "अंक", NotebookPen],
+      ["scan", "Scan a register", "रजिस्टर स्कैन करें", Camera],
+      ["subjects", "Subjects", "विषय", BookMarked],
+      ["syllabus", "Syllabus", "पाठ्यक्रम", ListChecks],
+      ["doubts", "Students' questions", "विद्यार्थियों के सवाल", MessageCircleQuestion],
       ["live", "Live classes", "लाइव कक्षा", Video],
       ["board", "Whiteboard", "व्हाइटबोर्ड", PenLine],
       ["slides", "Slides", "स्लाइड", Presentation],
@@ -154,9 +164,9 @@ const desks: Record<Role | "school", RawGroup[]> = {
 
 /** Every section keeps one colour in the menu, on the home screen and beside its own title, so it can be found without reading. */
 const hues: [string, string][] = [
-  ["#2f62e6", "home today overview people live support ai"], ["#14805a", "fees whatsapp class academics board leave plans records"], ["#7a45d4", "learn books omr papers exams prompts schools"],
-  ["#d4570c", "homework batches slides daily district content data"], ["#c92f74", "messages photos posters notices admit"], ["#0a7f90", "timetable mywork gov website lessons bus keys"],
-  ["#a86a00", "marks progress results cards print play certificates"], ["#c93344", "absence qpaper staff safety"], ["#4a55c8", "reports session ops ask profile more"],
+  ["#2f62e6", "home today overview people live support ai"], ["#14805a", "fees whatsapp class academics board leave plans records"], ["#7a45d4", "learn books omr papers exams prompts schools scan"],
+  ["#d4570c", "homework batches slides daily district content data"], ["#c92f74", "messages photos posters notices admit doubts"], ["#0a7f90", "timetable mywork gov website lessons bus keys syllabus"],
+  ["#a86a00", "marks progress results cards print play certificates"], ["#c93344", "absence qpaper staff safety"], ["#4a55c8", "reports subjects session ops ask profile more"],
 ];
 export function hueOf(id: string) {
   return hues.find(([, ids]) => ids.split(" ").includes(id))?.[0] ?? "#2f62e6";

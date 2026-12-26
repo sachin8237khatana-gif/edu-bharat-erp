@@ -1,7 +1,7 @@
 import { ArrowLeft, PenLine, Play, Presentation, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { classSort } from "@/lib/edubharat/power";
-import { blankSlide, readBoard, readSlides, slidesFromText, THEMES, type BoardPage, type Slide, type Theme } from "@/lib/edubharat/studio";
+import { blankSlide, readBoard, readSlides, slidesFromText, themeOf, THEMES, type BoardPage, type Slide, type Theme } from "@/lib/edubharat/studio";
 import { draftSlides, lessonShelf, openLesson, removeLesson, saveLesson } from "@/lib/edubharat/studio-api";
 import { Badge, Btn, Card, Empty, Field, Fold, PageTitle, Pick, SectionTitle, Tabs, Waiting } from "./bits";
 import { BoardEditor, BoardPicture, ShareChoice } from "./board";
@@ -12,7 +12,6 @@ import { fail, useBusy, useLoad, useT } from "./use-load";
 import { toast, tr } from "./words";
 
 type Kind = "board" | "deck";
-const themeOf = (value: string): Theme => (value in THEMES ? (value as Theme) : "green");
 
 function useClasses() {
   const { ws, school } = useCampus();

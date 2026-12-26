@@ -101,3 +101,4 @@ export function readSite(body: string): Site {
     photos: (Array.isArray(raw?.photos) ? raw.photos : []).filter((id): id is string => typeof id === "string" && id.length < 80).slice(0, 12),
   };
 }
+export const themeOf = (value: string): Theme => (value in THEMES ? (value as Theme) : "green");

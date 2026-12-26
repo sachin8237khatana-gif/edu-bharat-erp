@@ -34,7 +34,7 @@ function liveLink(value: string): string {
 export async function liveList(userId: string, schoolId: string) {
   const who = await viewer(userId, schoolId);
   const rows = await who.sql<Row>`
-    select c.id, c.class_label, c.subject, c.title, c.teacher_name, c.starts_at, c.minutes, c.link, c.recording, c.status,
+    select c.id, c.class_label, c.subject, c.title, c.teacher_name, c.starts_at, c.minutes, c.link, c.recording, c.status, c.slides_on, c.slide_no, (select d.id from class_decks d where d.id = c.deck_id and d.school_id = c.school_id) as deck_id,
       (select count(*)::int from live_joins j where j.live_id = c.id) as joined, (select count(*)::int from learners l where l.school_id = c.school_id and l.class_label = c.class_label) as size
     from live_classes c where c.school_id = ${schoolId} and c.starts_at > now() - interval '30 days' order by c.starts_at desc limit 200
   `;
@@ -45,6 +45,7 @@ export async function liveList(userId: string, schoolId: string) {
       startsAt: new Date(row.starts_at as string).toISOString(), minutes: count(row.minutes), status: String(row.status),
       // A family gets the room link only while the class is running.
       link: !who.family || live ? String(row.link) : "",
+      deckId: String(row.deck_id ?? ""), slidesOn: live && row.slides_on === true, slideNo: count(row.slide_no),
       recording: String(row.recording ?? ""), joined: who.family ? 0 : count(row.joined), size: who.family ? 0 : count(row.size),
     };
   });
@@ -74,7 +75,7 @@ export async function setLive(userId: string, input: { schoolId: string; id: str
     return { ok: true as const };
   }
   const recording = input.recording.trim() ? liveLink(input.recording) : "";
-  await sql`update live_classes set status = ${input.status}, recording = case when ${recording} = '' then recording else ${recording} end where id = ${input.id} and school_id = ${input.schoolId}`;
+  await sql`update live_classes set status = ${input.status}, slides_on = slides_on and ${input.status === "live"}, recording = case when ${recording} = '' then recording else ${recording} end where id = ${input.id} and school_id = ${input.schoolId}`;
   if (input.status === "live" && row.status !== "live") await tellFamilies(sql, input.schoolId, { classLabel: String(row.class_label) }, "Class has started", `${String(row.subject)} is live now. Open Live classes to join.`);
   return { ok: true as const };
 }

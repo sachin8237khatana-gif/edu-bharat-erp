@@ -6,7 +6,6 @@ import {
   applyFeeMap,
   applyStaffMap,
   applyStudentMap,
-  draftsFromScan,
   extractJson,
   guessFieldMap,
   guessStudentMap,
@@ -37,17 +36,6 @@ test("csv maps columns and skips a row with no class", () => {
   assert.match(toCsv(["name"], [["=cmd"]]), /'=cmd/);
 });
 
-test("scanner json and upi links", () => {
-  const parsed = extractJson("```json\n{\"rows\":[{\"name\":\"Rehan\",\"classLabel\":\"8\"}]}\n```");
-  const drafts = draftsFromScan(parsed);
-  assert.equal(drafts[0]?.name, "Rehan");
-  assert.equal(drafts[0]?.classLabel, "8");
-  assert.ok(upiUri("school@upi", "Kalyan", 150, "Fee")?.startsWith("upi://pay?"));
-  assert.equal(upiUri("not a vpa", "Kalyan", 10, "Fee"), null);
-  assert.ok(whatsAppLink("9000000012", "Fee due")?.includes("wa.me/919000000012"));
-  assert.equal(shouldFallback(429), true);
-  assert.equal(shouldFallback(400), false);
-});
 
 test("backup and zip round-trip", () => {
   const file = readBackup(JSON.stringify({ version: 1, schoolName: "A", learners: [], attendance: [], invoices: [] }));
@@ -98,4 +86,13 @@ test("a backup never puts one child's record on another child with the same roll
   assert.equal(book.find({ rollNo: "1", classLabel: "10", section: "a", name: "diya" }), "b");
   assert.equal(book.find({ rollNo: "1", classLabel: "10", section: "A", name: "Someone else" }), undefined);
   assert.equal(book.has({ rollNo: "1", classLabel: "9", section: "A", name: "Aarav" }), true);
+});
+
+test("links open the right app, and a busy AI company is not the end", () => {
+  assert.equal((extractJson("```json\n{\"rows\":[1]}\n```") as { rows: number[] }).rows[0], 1);
+  assert.ok(upiUri("school@upi", "Kalyan", 150, "Fee")?.startsWith("upi://pay?"));
+  assert.equal(upiUri("not a vpa", "Kalyan", 10, "Fee"), null);
+  assert.ok(whatsAppLink("9000000012", "Fee due")?.includes("wa.me/919000000012"));
+  assert.equal(shouldFallback(429), true);
+  assert.equal(shouldFallback(400), false);
 });

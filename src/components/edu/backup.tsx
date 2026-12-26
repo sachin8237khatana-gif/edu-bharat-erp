@@ -28,9 +28,11 @@ async function fullBackup(schoolId: string, onStep: (done: number, all: number) 
     all[table] = rows;
   }
   const kids = new Map((all.learners ?? []).map((row) => [words(row.id), { name: words(row.name), classLabel: words(row.class_label), section: words(row.section), rollNo: words(row.roll_no) }]));
+  const numbers = new Map((all.learner_gov ?? []).map((row) => [words(row.learner_id), words(row.admission_no)]));
   const file: BackupFile & { madeOn: string; tables: Record<string, Row[]> } = {
     version: 1, schoolName, madeOn: new Date().toISOString(),
-    learners: (all.learners ?? []).map((row) => ({ name: words(row.name), classLabel: words(row.class_label), section: words(row.section), rollNo: words(row.roll_no), fatherName: words(row.guardian_name), motherName: words(row.mother_name), dob: words(row.dob), gender: words(row.gender), address: words(row.address), phone: words(row.guardian_phone), previousSchool: words(row.previous_school), admissionNo: "" })),
+    // Children who left are in the tables below, but bringing a file back must not put them in a class again.
+    learners: (all.learners ?? []).filter((row) => !row.left_on).map((row) => ({ name: words(row.name), classLabel: words(row.class_label), section: words(row.section), rollNo: words(row.roll_no), fatherName: words(row.guardian_name), motherName: words(row.mother_name), dob: words(row.dob), gender: words(row.gender), address: words(row.address), phone: words(row.guardian_phone), previousSchool: words(row.previous_school), admissionNo: numbers.get(words(row.id)) ?? "" })),
     attendance: (all.attendance_marks ?? []).flatMap((row) => { const kid = kids.get(words(row.learner_id)); return kid ? [{ ...kid, day: words(row.day).slice(0, 10), status: words(row.status) }] : []; }),
     invoices: (all.fee_invoices ?? []).flatMap((row) => { const kid = kids.get(words(row.learner_id)); return kid ? [{ ...kid, title: words(row.title), amountRupees: Number(row.amount_paise) / 100, status: words(row.status) }] : []; }),
     tables: all,

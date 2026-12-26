@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import { DoubtsDesk, SyllabusDesk } from "./classwork";
+import { ScanDesk } from "./scan-desk";
+import { SubjectPick, SubjectsDesk } from "./subjects";
 import { AdmissionsDesk } from "./admissions";
 import { CertificatesDesk } from "./certificates";
 import { platformBills, readVoiceSwitch, saveVoiceSwitch } from "@/lib/edubharat/voice-api";
@@ -9,7 +12,7 @@ import { RecentActivity } from "./command-center";
 import { AttendanceStrip, LearnerSwitch, SampleBanner } from "./student";
 import { useCampus } from "./provider";
 import { WaOwnerDesk, WaParentSwitch, WaSchoolDesk } from "./whatsapp-desk";
-import { AiSettings, AllPresent, AttendanceExtra, DataDesk, PaperVault, PhoneAlerts, PrintCenter, RegisterScan, SchoolPapers } from "./tools";
+import { AiSettings, AllPresent, AttendanceExtra, DataDesk, PaperVault, PhoneAlerts, PrintCenter, SchoolPapers } from "./tools";
 import { CampusAsk, DistrictPulse } from "./intelligence";
 import { AdminCatalog, ClassBooks } from "./catalog";
 import { AdvanceDesk } from "./advance";
@@ -54,6 +57,10 @@ function sharedDesk(section: string) {
   if (section === "board") return <LessonDesk key="board" kind="board" />;
   if (section === "slides") return <LessonDesk key="deck" kind="deck" />;
   if (section === "omr") return <OmrDesk />;
+  if (section === "scan") return <ScanDesk />;
+  if (section === "subjects") return <SubjectsDesk />;
+  if (section === "syllabus") return <SyllabusDesk />;
+  if (section === "doubts") return <DoubtsDesk />;
   return null;
 }
 
@@ -75,6 +82,7 @@ export function ParentDesk({ section }: { section: string }) {
   if (section === "messages") return <FamilyChat />;
   if (section === "timetable") return <WeekDesk />;
   if (section === "lessons") return <ClassLessons />;
+  if (section === "doubts") return <DoubtsDesk />;
   if (section === "notices") {
     return (
       <div>
@@ -323,7 +331,7 @@ export function TeacherDesk({ section }: { section: string }) {
         <Fold title={tr("Give new homework")} open={!ws.homework.some((item) => item.schoolId === school.id)}>
           <div className="grid gap-2 md:grid-cols-2">
             <Field label={tr("Title")} value={title} onChange={(event) => setTitle(event.target.value)} />
-            <Field label={tr("Subject")} value={subject} onChange={(event) => setSubject(event.target.value)} />
+            <SubjectPick classLabel={classLabel} value={subject} onChange={setSubject} />
             <ClassPick value={classLabel} onChange={setClassLabel} />
             <Field label={tr("Due")} type="date" value={due} onChange={(event) => setDue(event.target.value)} />
           </div>
@@ -477,9 +485,6 @@ export function SchoolDesk({ section }: { section: string }) {
         <Btn onClick={() => setSection("academics")}>{hi ? "हाज़िरी लगाएँ" : "Take attendance"}</Btn>
         <Btn kind="line" onClick={() => setSection("people")}>{hi ? `${learners.length} विद्यार्थी` : `${learners.length} students`}</Btn>
       </div>
-      {ws.openScans ? (
-        <button type="button" onClick={() => setSection("people")} className="mt-3 flex min-h-12 w-full items-center justify-between rounded-card bg-yellow-tint px-4 text-left font-semibold text-marigold">{tr("{0} scanned names wait for a check", ws.openScans)}</button>
-      ) : null}
       <WatchList />
       {learners.length < 5 ? (
         <Card className="mt-3">
@@ -535,7 +540,7 @@ function WatchList() {
 }
 
 function People() {
-  const { ws, school, save } = useCampus();
+  const { ws, school, save, setSection } = useCampus();
   const [form, setForm] = useState({ name: "", classLabel: "5", section: "A", rollNo: "", guardianName: "", guardianPhone: "", stream: "", consent: false });
   const [query, setQuery] = useState("");
   const [inviteLearner, setInviteLearner] = useState("");
@@ -602,7 +607,7 @@ function People() {
         </label>
         <Btn className="mt-2" onClick={() => void save({ type: "learner.admit", schoolId: school.id, ...form })}>{t("Save student", "विद्यार्थी सहेजें")}</Btn>
       </Card>
-      <RegisterScan />
+      <Btn className="mt-3 w-full" kind="line" onClick={() => setSection("scan")}>{t("Scan an old register instead", "पुराना रजिस्टर स्कैन करें")}</Btn>
       </> : null}
       {tab === "invite" ? <LoginCodes learnerId={inviteLearner} setLearnerId={setInviteLearner} /> : null}
     </div>

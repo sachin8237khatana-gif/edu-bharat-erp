@@ -4,7 +4,6 @@ import { createCredentialUser, tempPassword } from "./credentials.server";
 import { assignOrg } from "./identity-api";
 import { formatOrgCode, parseOrgCode } from "./org-code";
 import { driverLoginId, teacherLoginId } from "./org";
-import { noteEvent } from "./events";
 import { PRINCE_DEMO, princeRoster } from "./prince";
 
 type Row = Record<string, unknown>;

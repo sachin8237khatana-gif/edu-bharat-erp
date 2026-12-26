@@ -154,12 +154,12 @@ function Accounts({ desk, schoolId, onSaved }: { desk: Desk; schoolId: string; o
 
       <Fold title={t("Telegram channel", "Telegram चैनल")} hint={t("Free, takes five minutes", "मुफ़्त, पाँच मिनट का काम")}>
         <ol className="mb-3 list-decimal space-y-1.5 pl-5">
-          <li>{t("In Telegram, open @BotFather, send /newbot and copy the key it gives.", "Telegram में @BotFather खोलें, /newbot भेजें और जो की मिले उसे कॉपी करें।")}</li>
+          <li>{t("In Telegram, open @BotFather, send /newbot and copy the key it gives.", "Telegram में @BotFather खोलें, /newbot भेजें और जो token मिले उसे कॉपी करें।")}</li>
           <li>{t("Open your channel, then Administrators, and add that bot. Let it post messages.", "अपना चैनल खोलें, Administrators में वही बॉट जोड़ें और उसे पोस्ट करने दें।")}</li>
           <li>{t("Write both here.", "दोनों बातें यहाँ लिखें।")}</li>
         </ol>
         <div className="grid gap-2">
-          <Field label={t("Bot key", "बॉट की")} type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} />
+          <Field label={t("Bot key", "बॉट का token")} type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} />
           <Field label={t("Channel", "चैनल")} value={channel} placeholder="@myschool" onChange={(event) => setChannel(event.target.value)} />
           <Btn disabled={busy || !token.trim() || !channel.trim()} onClick={() => void run(async () => { await joinTelegram({ data: { schoolId, token, channel } }); setToken(""); setChannel(""); toast.success("Connected. You can post now."); await onSaved(); })}>{t("Connect Telegram", "Telegram जोड़ें")}</Btn>
         </div>

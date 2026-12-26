@@ -121,6 +121,7 @@ function sheetOf(facts: Facts, hi: boolean) {
 function Picture({ facts, help, onChild }: { facts: Facts; help: NeedsHelp[]; onChild: (id: string) => void }) {
   const { hi, t } = useT();
   const [all, setAll] = useState(false);
+  const [more, setMore] = useState(false);
   const rate = percent(facts.here, facts.marked);
   const lead = facts.top[0];
   const keyName = (key: string) => (key.length === 7 ? monthName(key, hi) : dayName(key, hi));
@@ -179,7 +180,7 @@ function Picture({ facts, help, onChild }: { facts: Facts; help: NeedsHelp[]; on
       {facts.marked ? (
         <Card className="mt-3">
           <h2 className="mb-2 text-lg">{t("Attendance by class", "कक्षा से हाज़िरी")}</h2>
-          <Bars ink="bg-green" rows={facts.classes.filter((row) => row.students || row.marked).map((row) => ({ name: `${t("Class", "कक्षा")} ${row.label}`, share: percent(row.here, row.marked), text: row.marked ? `${percent(row.here, row.marked)}%` : t("Not taken", "नहीं लगी"), note: hi ? `${row.students} बच्चे` : `${row.students} children` }))} />
+          <Bars ink="bg-green" rows={facts.classes.filter((row) => row.students || row.marked).map((row) => ({ name: `${t("Class", "कक्षा")} ${row.label}`, share: percent(row.here, row.marked), text: row.marked ? `${percent(row.here, row.marked)}%` : t("Not taken", "नहीं लगी"), note: hi ? `${row.students} बच्चे` : `${row.students} ${row.students === 1 ? "child" : "children"}` }))} />
         </Card>
       ) : null}
 
@@ -223,13 +224,14 @@ function Picture({ facts, help, onChild }: { facts: Facts; help: NeedsHelp[]; on
         <>
           <SectionTitle title={t("Speak to these families", "इनके घर बात करें")} />
           <Card>
-            {help.map((row) => (
+            {help.slice(0, more ? 30 : 8).map((row) => (
               <button key={row.id} type="button" onClick={() => onChild(row.id)} className="flex w-full items-center gap-3 border-b border-line py-3 text-left first:pt-0 last:border-0 last:pb-0">
                 <Monogram name={row.name} />
                 <span className="min-w-0 flex-1 leading-tight"><span className="block font-semibold">{row.name} <span className="font-normal text-muted">{row.classLabel} {row.section}</span></span><span className="mt-0.5 block text-sm text-muted">{row.whys.map((why) => whyText(why, hi)).join(", ")}</span></span>
                 <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-muted" />
               </button>
             ))}
+            {help.length > 8 && !more ? <Btn kind="ghost" className="no-print mt-1 w-full" onClick={() => setMore(true)}>{t("See more", "और देखें")}</Btn> : null}
           </Card>
           <p className="mt-2 text-sm text-muted">{t("From the last 60 days of attendance, exams and fees, by fixed rules.", "पिछले 60 दिन की हाज़िरी, परीक्षा और फीस से, तय नियमों पर।")}</p>
         </>

@@ -188,6 +188,10 @@ export const auth = betterAuth({
   // local loopback variants, or clients get "Invalid origin".
   trustedOrigins,
 
+  // One school's phones share one internet address. The library counts a steady flow from it without ever starting
+  // again, so a busy morning would lock everybody out. Reading one's own session is free, and a class can sign in together.
+  rateLimit: { customRules: { "/get-session": false, "/sign-in/email": { window: 10, max: 30 } } },
+
   // Encrypt broker-issued OAuth tokens at rest, and treat the broker's upstreams
   // as trusted first-party identities. The broker owns identity and X emails are
   // synthetic/unverified, so WITHOUT this a login can fail with

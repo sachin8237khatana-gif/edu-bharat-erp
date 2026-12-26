@@ -176,7 +176,7 @@ export function ParentDesk({ section }: { section: string }) {
             const exam = ws.assessments.find((item) => item.id === score.assessmentId);
             return (
               <p key={score.id} className="flex items-center justify-between gap-3 border-b border-line py-2.5 first:pt-0 last:border-0 last:pb-0">
-                <span>{exam?.title}</span>
+                <span className="min-w-0"><span className="block leading-tight">{exam ? tr(exam.subject) : ""}</span><span className="text-sm text-muted">{exam?.title}</span></span>
                 <strong className="tabular-nums">{score.marks}/{exam?.maxMarks}</strong>
               </p>
             );

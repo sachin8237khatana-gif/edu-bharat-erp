@@ -104,7 +104,7 @@ Open the campus, switch the workspace to School, then use People (scanner and ch
 - Older pages wrap their English in `tr("…")` (`src/components/edu/words.ts`). The Hindi is in `words-hi.ts`, which a phone downloads only for Hindi. Newer pages use `t("English", "हिंदी")`.
 - `words.test.ts` fails when a `tr()` line has no Hindi or a blank such as `{0}` is lost.
 - Errors from the server are shown in the reader's language by `trLine`. Saved notices and activity use `trNote`, which knows only the app's own lines, so a person's own words are never changed.
-- Still in English: the printed bonafide and transfer certificates, phone push messages, and whatever a school typed itself (homework, book names, notices).
+- Still in English: phone push messages, and whatever a school typed itself (homework, book names, notices).
 
 ## Automatic WhatsApp updates
 
@@ -115,3 +115,20 @@ Open the campus, switch the workspace to School, then use People (scanner and ch
 - The line is the `wa_messages` table. It moves when something happens, when any staff screen is open, and at three daily Vercel crons (`/api/cron/whatsapp/*`, which need `CRON_SECRET`). A number over Meta's daily limit waits. When Meta refuses every message, the line is held for half an hour and the owner sees the reason.
 - Only messages Meta accepted are added to the school's bill. One that Meta later reports as failed is taken off.
 - Tested against a stand-in for Meta, not with a real account.
+
+## From the first enquiry to the transfer certificate
+
+- Migration `0027` renames the table `learners` to `learners_all` and makes `learners` a view of the children who are here. A child who leaves with a TC keeps the whole record and disappears from every desk.
+- The school's front page opens from its Organization ID. A student logs in the first time with register number, class and birth date, then makes a password. A birth date alone never opens a login that already has a password. A forgotten password uses a WhatsApp code to the mobile in the register (template `eb_login_code_v1`, category authentication).
+- One admission form for one school. A second school needs the first form taken back.
+- Certificates: TC, bonafide, character and fee, numbered, in both languages.
+- Scan: old student list, a month of attendance, a result sheet. The AI only reads. A person checks every page before it is saved.
+- Subjects belong to a class and can be added or removed. Results are written by subject or by child. Slides can be shown inside a live class. Syllabus, students' questions, a timetable made by rules, fees in parts.
+
+## School in numbers, reports and social media
+
+- `insight.server.ts` counts a day, a month or everything for the office. The most absent child stands on top and opens a full page. "Speak to these families" uses fixed rules in `insight.ts`, not a prediction. The AI gets numbers and codes, never a name.
+- Reports are written once for each day and month in `school_reports` by `/api/cron/reports` (needs `CRON_SECRET`) or by any open staff screen after 5 pm. The notice is in the app and by push, never by WhatsApp.
+- Social media: each school joins its own Facebook page, Instagram and Telegram channel. Keys are locked and belong to that school only. Facebook and Instagram need the owner's Meta app, Business verification and App Review before schools outside the app's own roles can connect. YouTube, X, LinkedIn and WhatsApp channels are links and the phone's share button.
+- Tested against stand-ins for Meta, Telegram and the AI, not with real accounts.
+- Not here: online payment gateway, PF and ESI, Tally, fingerprint or RFID attendance, one head office over many branches, a Play Store app.

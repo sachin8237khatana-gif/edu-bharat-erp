@@ -1489,9 +1489,9 @@ const words: Words = {
   "Edu Bharat has not joined Facebook and Instagram yet. Ask the platform owner.": "Edu Bharat अभी Facebook और Instagram से नहीं जुड़ा है। मंच के मालिक से कहें।",
   "This took too long. Connect once more.": "ज़्यादा देर हो गई। फिर से जोड़ें।",
   "Choose at least one page.": "कम से कम एक पेज चुनें।",
-  "This is not a bot key. Copy the whole line that BotFather gave.": "यह बॉट की नहीं है। BotFather ने जो दी है, पूरी लाइन कॉपी करें।",
+  "This is not a bot key. Copy the whole line that BotFather gave.": "यह बॉट का token नहीं है। BotFather ने जो दिया है, पूरी लाइन कॉपी करें।",
   "Write the public name of the channel, such as @myschool.": "चैनल का पब्लिक नाम लिखें, जैसे @myschool.",
-  "Telegram does not know this bot key. Copy it again from BotFather.": "Telegram यह बॉट की नहीं पहचानता। BotFather से फिर कॉपी करें।",
+  "Telegram does not know this bot key. Copy it again from BotFather.": "Telegram यह token नहीं पहचानता। BotFather से फिर कॉपी करें।",
   "The bot is not an admin of this channel yet. In the channel, open Administrators, add your bot and let it post.": "बॉट अभी इस चैनल का एडमिन नहीं है। चैनल में Administrators खोलें, अपना बॉट जोड़ें और उसे पोस्ट करने दें।",
   "This is not a {0} address.": "यह {0} का पता नहीं है।",
   "Use a JPG photo.": "JPG फ़ोटो लगाएँ।",
@@ -1512,6 +1512,12 @@ const words: Words = {
   "{0} did not answer. Look there before you send it again.": "{0} से जवाब नहीं आया। फिर भेजने से पहले वहाँ देख लें।",
   "The login has ended. Connect this account again.": "लॉगिन ख़त्म हो गया। यह अकाउंट फिर से जोड़ें।",
   "This did not go. Try once more.": "यह नहीं गई। एक बार फिर भेजें।",
+  "Physics": "भौतिक विज्ञान",
+  "Chemistry": "रसायन विज्ञान",
+  "Biology": "जीव विज्ञान",
+  "Computer": "कंप्यूटर",
+  "Drawing": "चित्रकला",
+  "Music": "संगीत",
 };
 
 export default words;

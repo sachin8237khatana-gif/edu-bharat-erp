@@ -42,7 +42,6 @@ const words: Words = {
   "{0} students in this class on the roll.": "इस कक्षा में {0} विद्यार्थी हैं।",
   "WhatsApp": "व्हाट्सऐप",
   "This sends only when WHATSAPP_TOKEN and WHATSAPP_PHONE_ID are set. Otherwise it says not configured. A link is not counted as sent.": "यह तभी भेजता है जब WHATSAPP_TOKEN और WHATSAPP_PHONE_ID भरे हों। नहीं तो बताता है कि सेटिंग नहीं हुई। सिर्फ़ लिंक को भेजा हुआ नहीं गिनते।",
-  "WhatsApp accepted the message.": "व्हाट्सऐप ने संदेश ले लिया।",
   "WhatsApp Business is not configured on Vercel.": "Vercel पर WhatsApp Business की सेटिंग नहीं हुई है।",
   "WhatsApp did not accept the message. A business template may be required.": "व्हाट्सऐप ने संदेश नहीं लिया। शायद मंज़ूर टेम्पलेट चाहिए।",
   "Could not send": "भेजा नहीं जा सका",
@@ -1378,10 +1377,6 @@ const words: Words = {
   "Class has started": "कक्षा शुरू हो गई",
   "Leave": "छुट्टी",
   "Calls and SMS": "कॉल और SMS",
-  "Write to one parent of this school. It goes only when WhatsApp updates are on.": "इस स्कूल के किसी एक अभिभावक को लिखें। व्हाट्सऐप अपडेट चालू हों तभी जाता है।",
-  "The message is in the line. It goes by itself.": "संदेश लाइन में है। अपने आप चला जाएगा।",
-  "Switch on WhatsApp updates first.": "पहले व्हाट्सऐप अपडेट चालू करें।",
-  "WhatsApp did not take the message. See the reason under WhatsApp updates.": "व्हाट्सऐप ने संदेश नहीं लिया। कारण \"व्हाट्सऐप अपडेट\" में देखें।",
   "WhatsApp updates": "व्हाट्सऐप संदेश",
   "This mobile is not written for any child of this school.": "यह मोबाइल इस स्कूल के किसी बच्चे का नहीं है।",
   "This is a demo school. Its phone numbers are made up, so WhatsApp stays off here.": "यह नमूना स्कूल है। इसके मोबाइल नंबर बनाए हुए हैं, इसलिए यहाँ व्हाट्सऐप बंद रहता है।",
@@ -1406,6 +1401,8 @@ const words: Words = {
   "The absent mark was changed, or the leave is approved.": "अनुपस्थिति का निशान बदल गया, या छुट्टी मंज़ूर है।",
   "The school switched this off.": "स्कूल ने इसे बंद कर दिया।",
   "The app stopped while sending. It may or may not have gone.": "भेजते समय ऐप रुक गया। संदेश गया भी हो सकता है, नहीं भी।",
+  "Write to one parent from your own WhatsApp. It opens with the message ready, and you press send.": "एक अभिभावक को अपने WhatsApp से लिखें। संदेश तैयार खुलेगा, भेजें आप दबाएँ।",
+  "Open WhatsApp": "WhatsApp खोलें",
 };
 
 export default words;

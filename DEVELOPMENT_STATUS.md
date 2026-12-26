@@ -108,8 +108,9 @@ Open the campus, switch the workspace to School, then use People (scanner and ch
 
 ## Automatic WhatsApp updates
 
-- One Edu Bharat number sends for every school through Meta's Cloud API. The owner sets it up once under Platform, WhatsApp setup: keys (locked with `EDU_BHARAT_KEY_SECRET`), delivery reports, 20 wordings for Meta's approval, a test, then the switch. Each school switches it on for itself after its parents agree, and picks which updates go.
-- What goes by itself: absent (2 minutes after the mark, dropped if the mark is corrected, and followed by a correction if it had gone), fee receipt, new fee and reminders (3 days before, on the day, 7 days after), office notices, the day's homework once in the evening, marks when the teacher chooses to tell, leave decisions, live classes, and a message about one child.
+- One Edu Bharat number sends for every school through Meta's Cloud API. The owner sets it up once under Platform, WhatsApp setup: keys (locked with `EDU_BHARAT_KEY_SECRET`), delivery reports, 8 wordings for Meta's approval, a test, then the switch. Each school switches it on for itself after its parents agree, and picks which updates go.
+- Only absence and fees go on WhatsApp: absent (2 minutes after the mark, dropped if the mark is corrected, followed by a correction if it had gone), fee receipt, new fee, and reminders 3 days before, on the day and 7 days after. Notices, homework, marks, leave, live classes and messages stay in the app.
+- Any number of schools can join. All share one number, so all share Meta's daily limit. Absence goes first when it is short. Fee reminders are marked done school by school, so a long list carries on in the next run.
 - Only approved wordings are used, in the parent's language. Messages go from 7 am to 9 pm India time. A parent stops them by replying STOP or in the app's profile. The sample school never sends.
 - The line is the `wa_messages` table. It moves when something happens, when any staff screen is open, and at three daily Vercel crons (`/api/cron/whatsapp/*`, which need `CRON_SECRET`). A number over Meta's daily limit waits. When Meta refuses every message, the line is held for half an hour and the owner sees the reason.
 - Only messages Meta accepted are added to the school's bill. One that Meta later reports as failed is taken off.

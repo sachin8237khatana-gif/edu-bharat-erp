@@ -224,7 +224,6 @@ export async function omrToMarks(userId: string, input: { schoolId: string; id: 
   if (!saved.length) throw new Error("No sheet is scanned yet.");
   await log(sql, userId, input.schoolId, "omr.marks", `${test.title}: ${saved.length}`);
   if (input.tell) await tellFamilies(sql, input.schoolId, { classLabel: String(test.class_label) }, "Marks", `${test.subject}, ${test.title}: marks are ready.`);
-  if (input.tell) await (await import("./whatsapp.server")).waMarks(input.schoolId, String(test.assessment_id));
   return { saved: saved.length };
 }
 

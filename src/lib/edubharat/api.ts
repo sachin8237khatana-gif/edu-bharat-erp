@@ -1275,11 +1275,10 @@ async function runAction(
     }
     case "notice.create": {
       assertCan(role, teach);
-      const noticeId = crypto.randomUUID();
       await sql`
         insert into notices (id, school_id, owner_user_id, title, body, audience, urgent)
         values (
-          ${noticeId}, ${schoolId}, ${String(school.owner_user_id)}, ${action.title},
+          ${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.title},
           ${action.body}, ${action.audience}, ${action.urgent}
         )
       `;
@@ -1312,8 +1311,6 @@ async function runAction(
         audience: "family",
         summary: `Notice: ${action.title}`,
       });
-      // A notice to every family costs money, so only the office can send one on WhatsApp.
-      if (parents && (role === "owner" || role === "school")) await (await import("./whatsapp.server")).waNotice(schoolId, noticeId, action.title, action.body);
       return { ok: true };
     }
     case "fee.create": {

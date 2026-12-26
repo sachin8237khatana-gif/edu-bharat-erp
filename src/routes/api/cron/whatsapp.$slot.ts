@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-/** Vercel Cron, three times a day in India: 9 am for fees, 4:45 pm for homework, 6:30 pm for what is left. The Hobby plan can be up to an hour off. */
+/** Vercel Cron, three times a day in India: 9 am for fee reminders, 4:45 pm and 6:30 pm for what is left. The Hobby plan can be up to an hour off. */
 export const Route = createFileRoute("/api/cron/whatsapp/$slot")({
   server: {
     handlers: {

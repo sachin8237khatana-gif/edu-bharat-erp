@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { cashBook, classReport, dutyBoard, hallTicket, liveRoom, salaryFile, saveSubstitution, sendWhatsApp } from "@/lib/edubharat/advance-api";
+import { cashBook, classReport, dutyBoard, hallTicket, liveRoom, salaryFile, saveSubstitution } from "@/lib/edubharat/advance-api";
+import { whatsAppLink } from "@/lib/edubharat/office";
 import { Badge, Btn, Fold, PageTitle, Stat, Tabs } from "./bits";
 import { useCampus } from "./provider";
 import { toast, tr } from "./words";
@@ -100,21 +101,17 @@ export function AdvanceDesk() {
         <p className="mt-2 text-sm text-muted">{tr("{0} students in this class on the roll.", learners.length)}</p>
       </Fold>
       <Fold title={tr("WhatsApp")}>
-        <p className="text-sm text-muted">{tr("Write to one parent of this school. It goes only when WhatsApp updates are on.")}</p>
+        <p className="text-sm text-muted">{tr("Write to one parent from your own WhatsApp. It opens with the message ready, and you press send.")}</p>
         <form className="mt-2 grid gap-2" onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
-          void sendWhatsApp({ data: { schoolId: school.id, phone: String(data.get("phone") ?? ""), text: String(data.get("text") ?? "") } }).then((result) => {
-            if (result.status === "sent") toast.success("WhatsApp accepted the message.");
-            else if (result.status === "waiting") toast.success("The message is in the line. It goes by itself.");
-            else if (result.status === "no_phone") toast.error("Enter a 10-digit mobile number.");
-            else if (result.status === "not_configured") toast.error("Switch on WhatsApp updates first.");
-            else toast.error("WhatsApp did not take the message. See the reason under WhatsApp updates.");
-          }).catch((error) => toast.error(error instanceof Error ? error.message : "Could not send"));
+          const link = whatsAppLink(String(data.get("phone") ?? ""), String(data.get("text") ?? ""));
+          if (link) window.open(link, "_blank", "noopener");
+          else toast.error("Enter a 10-digit mobile number.");
         }}>
           <input name="phone" required placeholder={tr("Parent mobile")} className="min-h-11 rounded-xl border border-line px-3" />
           <input name="text" required placeholder={tr("Message")} className="min-h-11 rounded-xl border border-line px-3" />
-          <Btn>{tr("Send")}</Btn>
+          <Btn>{tr("Open WhatsApp")}</Btn>
         </form>
       </Fold>
     </div>

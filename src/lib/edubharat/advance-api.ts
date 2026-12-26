@@ -90,14 +90,3 @@ export const postBillNotice = createServerFn({ method: "POST" })
     const { postBillNotice: run } = await import("./advance.server");
     return run(context.userId, data.schoolId);
   });
-
-export const sendWhatsApp = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator((input: unknown) => {
-    const body = input as { schoolId?: string; phone?: string; text?: string };
-    return { schoolId: text(body.schoolId, 80), phone: text(body.phone, 20), text: text(body.text, 400) };
-  })
-  .handler(async ({ context, data }) => {
-    const { sendWhatsApp: run } = await import("./advance.server");
-    return run(context.userId, data.schoolId, data.phone, data.text);
-  });

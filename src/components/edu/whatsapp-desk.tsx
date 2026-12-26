@@ -53,7 +53,7 @@ export function WaSchoolDesk() {
   const shown = WA_KINDS.filter((kind) => kind !== "corrected");
   return (
     <div>
-      <PageTitle title={t("WhatsApp updates", "व्हाट्सऐप अपडेट")} eyebrow={t("The app writes to parents by itself", "ऐप अभिभावकों को अपने आप संदेश भेजता है")} />
+      <PageTitle title={t("WhatsApp updates", "व्हाट्सऐप अपडेट")} eyebrow={t("Absence and fees go to parents by themselves", "अनुपस्थिति और फीस के संदेश अपने आप जाते हैं")} />
       {data.demo ? <p className="mb-3 rounded-card bg-yellow-tint p-4">{t("This is a demo school. Its phone numbers are made up, so nothing is sent from here.", "यह नमूना स्कूल है। इसके मोबाइल नंबर बनाए हुए हैं, इसलिए यहाँ से कुछ नहीं भेजा जाता।")}</p>
         : !data.platform ? <p className="mb-3 rounded-card bg-yellow-tint p-4">{t("Edu Bharat has not switched WhatsApp on yet. You can choose here now. Messages start when it is on.", "Edu Bharat ने अभी व्हाट्सऐप चालू नहीं किया है। आप यहाँ अभी चुन सकते हैं। चालू होने पर संदेश जाने लगेंगे।")}</p>
           : data.held ? <p role="alert" className="mb-3 rounded-card bg-red-tint p-4">{t("WhatsApp is refusing messages just now. Edu Bharat has been shown the reason. Waiting messages will go when it is fixed.", "व्हाट्सऐप अभी संदेश नहीं ले रहा। कारण Edu Bharat को दिख रहा है। ठीक होने पर रुके हुए संदेश चले जाएँगे।")}</p> : null}
@@ -123,7 +123,7 @@ export function WaSchoolDesk() {
           })}
           {data.list.length > most ? <button type="button" className="min-h-12 w-full font-semibold text-blue" onClick={() => setMost(80)}>{t("Show more", "और देखें")}</button> : null}
         </div>
-      ) : <Empty>{t("No message yet. The first one goes when a child is marked absent, a fee is made or a notice is published.", "अभी कोई संदेश नहीं। बच्चा अनुपस्थित लगे, फीस बने या सूचना डले, तब पहला संदेश जाएगा।")}</Empty>}
+      ) : <Empty>{t("No message yet. The first one goes when a child is marked absent or a fee is made.", "अभी कोई संदेश नहीं। बच्चा अनुपस्थित लगे या फीस बने, तब पहला संदेश जाएगा।")}</Empty>}
     </div>
   );
 }
@@ -261,7 +261,7 @@ export function WaOwnerDesk() {
           <Btn disabled={busy || (!wa.enabled && !passed)} onClick={() => void saveOwner(true)}>{wa.enabled ? t("Save", "सहेजें") : t("Switch on for schools", "स्कूलों के लिए चालू करें")}</Btn>
           {wa.enabled ? <Btn kind="line" disabled={busy} onClick={() => void saveOwner(false)}>{t("Switch off for all", "सबके लिए बंद करें")}</Btn> : null}
         </div>
-        {!wa.cron ? <p className="mt-3 rounded-xl bg-yellow-tint p-3">{t("CRON_SECRET is not set on Vercel. Without it, fee reminders and evening homework go only on a day when somebody opens the app.", "Vercel पर CRON_SECRET नहीं भरा है। उसके बिना फीस की याद और शाम का गृहकार्य उसी दिन जाएगा जब कोई ऐप खोले।")}</p> : null}
+        {!wa.cron ? <p className="mt-3 rounded-xl bg-yellow-tint p-3">{t("CRON_SECRET is not set on Vercel. Without it, fee reminders go only on a day when somebody opens the app.", "Vercel पर CRON_SECRET नहीं भरा है। उसके बिना फीस की याद उसी दिन जाएगी जब कोई ऐप खोले।")}</p> : null}
       </Step>
 
       {wa.schools.length ? <><SectionTitle title={t("Schools", "स्कूल")} /><Card>{wa.schools.map((row) => <p key={row.id} className="flex items-center justify-between gap-3 border-b border-line py-2.5 first:pt-0 last:border-0 last:pb-0"><span className="font-semibold">{row.name}</span><span className="flex items-center gap-2 text-sm text-muted">{hi ? `30 दिन में ${row.sent}` : `${row.sent} in 30 days`}<Badge tone={row.enabled ? "green" : "plain"}>{row.enabled ? t("On", "चालू") : t("Off", "बंद")}</Badge></span></p>)}</Card></> : null}

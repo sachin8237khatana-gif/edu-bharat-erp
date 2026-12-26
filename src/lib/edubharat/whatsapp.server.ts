@@ -30,11 +30,10 @@ function afterwards(work: () => Promise<unknown>) {
 
 /* ---------- Putting messages in the line ---------- */
 
-type Who = { learnerId?: string; classLabel?: string; learnerIds?: string[]; everyone?: boolean };
-type Plan = { who: Who; values: (row: Row, lang: WaLang) => string[] | null; ref: string | ((row: Row) => string); key: (row: Row) => string; perPhone?: boolean; waitSeconds?: number };
+type Plan = { learnerIds: string[]; values: (row: Row, lang: WaLang) => string[]; ref: string | ((row: Row) => string); key: (row: Row) => string; waitSeconds?: number };
 
 /**
- * Finds the families, makes one line for each, and lets it go. It never throws: attendance, a fee or a notice
+ * Finds the families, makes one line for each, and lets it go. It never throws: attendance or a fee
  * is saved whether or not WhatsApp works.
  */
 export async function waTell(schoolId: string, kind: WaKind, plan: Plan): Promise<number> {
@@ -61,27 +60,21 @@ async function line(sql: Sql, schoolId: string, kind: WaKind, plan: Plan): Promi
   const approved = (await sql<{ lang: WaLang }>`select lang from wa_templates where kind = ${kind} and status = ${"APPROVED"}`).map((row) => row.lang);
   if (!approved.length) return 0;
 
-  const { who } = plan;
   const people = await sql.query<Row>(
-    `select l.id, l.name, l.class_label, l.section, l.guardian_phone, p.language as reads${WA[kind].flag ? `, p.${WA[kind].flag} as wants` : ""}
+    `select l.id, l.name, l.class_label, l.section, l.guardian_phone, p.language as reads, p.${WA[kind].flag} as wants
      from learners l left join profiles p on p.user_id = l.guardian_user_id
-     where l.school_id = $1 and l.sample is not true and ($2::text is null or l.id = $2) and ($3::text is null or l.class_label = $3)
-       and ($4::jsonb is null or l.id in (select jsonb_array_elements_text($4::jsonb)))`,
-    [schoolId, who.learnerId ?? null, who.classLabel ?? null, who.learnerIds ? JSON.stringify(who.learnerIds) : null],
+     where l.school_id = $1 and l.sample is not true and l.id in (select jsonb_array_elements_text($2::jsonb))`,
+    [schoolId, JSON.stringify(plan.learnerIds)],
   );
   const stopped = new Set((await sql<{ phone: string }>`select phone from wa_optouts`).map((row) => row.phone));
-  const seen = new Set<string>();
   const start = waOpen(new Date(now.getTime() + (plan.waitSeconds ?? 0) * 1000));
   const ends = new Date(start.getTime() + WA[kind].hours * 3_600_000);
   const rows = people.flatMap((row) => {
     const phone = tenDigits(row.guardian_phone);
-    if (!phone || row.wants === false || stopped.has(phone) || (plan.perPhone && seen.has(phone))) return [];
-    seen.add(phone);
+    if (!phone || row.wants === false || stopped.has(phone)) return [];
     const wish = row.reads === "en" || row.reads === "hi" ? row.reads : (String(mine.lang) as WaLang);
     const lang = approved.includes(wish) ? wish : approved[0]!;
-    const values = plan.values(row, lang);
-    if (!values) return [];
-    return [{ learner: String(row.id), lang, phone, params: [waValue(mine.school, 80), ...values], ref: typeof plan.ref === "string" ? plan.ref : plan.ref(row), dedupe: `${kind}:${plan.key({ ...row, phone })}` }];
+    return [{ learner: String(row.id), lang, phone, params: [waValue(mine.school, 80), ...plan.values(row, lang)], ref: typeof plan.ref === "string" ? plan.ref : plan.ref(row), dedupe: `${kind}:${plan.key({ ...row, phone })}` }];
   });
   if (!rows.length) return 0;
   const made = await sql.query(
@@ -101,7 +94,7 @@ export async function waAttendance(schoolId: string, learnerIds: string[], on: s
   const today = indiaDay(new Date());
   if (on !== today || !learnerIds.length) return;
   if (status === "absent") {
-    await waTell(schoolId, "absent", { who: { learnerIds }, ref: on, key: (row) => `${row.id}:${on}`, waitSeconds: 120, values: (row, lang) => [waValue(row.name), waValue(label(row)), waDay(on, lang)] });
+    await waTell(schoolId, "absent", { learnerIds, ref: on, key: (row) => `${row.id}:${on}`, waitSeconds: 120, values: (row, lang) => [waValue(row.name), waValue(label(row)), waDay(on, lang)] });
     return;
   }
   try {
@@ -109,42 +102,10 @@ export async function waAttendance(schoolId: string, learnerIds: string[], on: s
     // Not sent yet: take it out of the line. Marking absent again later may then send it.
     await sql.query("delete from wa_messages where school_id = $1 and kind = 'absent' and ref = $2 and status = 'queued' and learner_id in (select jsonb_array_elements_text($3::jsonb))", [schoolId, on, JSON.stringify(learnerIds)]);
     const told = await sql.query<{ learner_id: string }>("select learner_id from wa_messages where school_id = $1 and kind = 'absent' and ref = $2 and accepted_at is not null and learner_id in (select jsonb_array_elements_text($3::jsonb))", [schoolId, on, JSON.stringify(learnerIds)]);
-    if (told.length) await waTell(schoolId, "corrected", { who: { learnerIds: told.map((row) => row.learner_id) }, ref: on, key: (row) => `${row.id}:${on}`, values: (row, lang) => [waValue(row.name), waValue(label(row)), waDay(on, lang)] });
+    if (told.length) await waTell(schoolId, "corrected", { learnerIds: told.map((row) => row.learner_id), ref: on, key: (row) => `${row.id}:${on}`, values: (row, lang) => [waValue(row.name), waValue(label(row)), waDay(on, lang)] });
   } catch (error) {
     console.error("[whatsapp]", error instanceof Error ? error.message : error);
   }
-}
-
-export const waNotice = (schoolId: string, id: string, title: string, body: string) =>
-  waTell(schoolId, "notice", { who: { everyone: true }, ref: id, perPhone: true, key: (row) => `${id}:${row.phone}`, values: () => [waValue(title, 80), waValue(body, 500)] });
-
-export const waMessage = (schoolId: string, learnerId: string, id: string, body: string) =>
-  waTell(schoolId, "message", { who: { learnerId }, ref: id, key: () => id, values: (row) => [waValue(row.name), waValue(body, 400)] });
-
-export const waLeave = (schoolId: string, learnerId: string, id: string, from: string, to: string, yes: boolean) =>
-  waTell(schoolId, "leave", { who: { learnerId }, ref: id, key: () => `${id}:${yes}`, values: (row, lang) => [waValue(row.name), waDay(from, lang), waDay(to, lang), lang === "hi" ? (yes ? "मंज़ूर" : "मंज़ूर नहीं") : yes ? "approved" : "not approved"] });
-
-export const waLive = (schoolId: string, classLabel: string, id: string, subject: string, startsAt: string) =>
-  waTell(schoolId, "live", {
-    who: { classLabel }, ref: id, perPhone: true, key: (row) => `${id}:${row.phone}`,
-    values: (_, lang) => {
-      const [on, at] = startsAt.split("T") as [string, string];
-      const hour = Number(at.slice(0, 2));
-      return [waValue(classLabel), waValue(subject), `${waDay(on, lang)}, ${hour % 12 || 12}:${at.slice(3, 5)} ${hour < 12 ? "am" : "pm"}`];
-    },
-  });
-
-/** The marks as they stand in the register, one message for each child who has a mark. */
-export async function waMarks(schoolId: string, examId: string) {
-  const sql = await getSql();
-  const exam = (await sql<Row>`select title, subject, class_label, max_marks from assessments where id = ${examId} and school_id = ${schoolId}`)[0];
-  if (!exam) return;
-  const marks = new Map((await sql<Row>`select learner_id, marks from assessment_scores where assessment_id = ${examId} and school_id = ${schoolId}`).map((row) => [String(row.learner_id), count(row.marks)]));
-  await waTell(schoolId, "marks", {
-    // A corrected mark is a new message. The same mark is not sent twice.
-    who: { classLabel: String(exam.class_label) }, ref: examId, key: (row) => `${examId}:${row.id}:${marks.get(String(row.id))}`,
-    values: (row) => (marks.has(String(row.id)) ? [waValue(row.name), waValue(label(row)), waValue(`${exam.subject}, ${exam.title}`, 80), String(marks.get(String(row.id))), String(count(exam.max_marks))] : null),
-  });
 }
 
 async function feeLines(sql: Sql, schoolId: string, rows: Row[], stage: string) {
@@ -160,7 +121,7 @@ async function feeLines(sql: Sql, schoolId: string, rows: Row[], stage: string) 
     }
     const feeOf = (row: Row) => now.get(String(row.id))!;
     await line(sql, schoolId, "fee", {
-      who: { learnerIds: [...now.keys()] }, ref: (row) => String(feeOf(row).id), key: (row) => `${feeOf(row).id}:${stage}`,
+      learnerIds: [...now.keys()], ref: (row) => String(feeOf(row).id), key: (row) => `${feeOf(row).id}:${stage}`,
       values: (row, lang) => {
         const fee = feeOf(row);
         return [waValue(row.name), waValue(label(row)), waValue(fee.title), rupees(fee.amount_paise), fee.due_on ? waDay(day(fee.due_on), lang) : lang === "hi" ? "दफ़्तर से पूछें" : "ask the office"];
@@ -199,7 +160,7 @@ export async function waReceipt(schoolId: string, invoiceId: string) {
     const token = (crypto.randomUUID() + crypto.randomUUID()).replaceAll("-", "").slice(0, 40);
     await sql`insert into receipt_links (token, school_id, invoice_id) values (${token}, ${schoolId}, ${invoiceId}) on conflict (invoice_id) do nothing`;
     const link = (await sql<{ token: string }>`select token from receipt_links where invoice_id = ${invoiceId}`)[0]!.token;
-    return await waTell(schoolId, "receipt", { who: { learnerId: String(fee.learner_id) }, ref: invoiceId, key: () => invoiceId, values: (row) => [waValue(row.name), waValue(fee.title), rupees(fee.amount_paise), waValue(fee.receipt_no), `${origin}/receipt/${link}`] });
+    return await waTell(schoolId, "receipt", { learnerIds: [String(fee.learner_id)], ref: invoiceId, key: () => invoiceId, values: (row) => [waValue(row.name), waValue(fee.title), rupees(fee.amount_paise), waValue(fee.receipt_no), `${origin}/receipt/${link}`] });
   } catch (error) {
     console.error("[whatsapp]", error instanceof Error ? error.message : error);
     return 0;
@@ -208,34 +169,24 @@ export async function waReceipt(schoolId: string, invoiceId: string) {
 
 /* ---------- Work that belongs to a time of day ---------- */
 
+/** Fee reminders for every school, once a day. Many schools may not fit in one go, so each is marked only when its own work is done and the next run takes up the rest. */
 async function dailyJobs(sql: Sql, now: Date) {
   const hour = indiaHour(now);
+  if (hour < 9 || hour >= 21) return;
   const today = indiaDay(now);
-  const jobs = [hour >= 9 && hour < 21 ? "fees" : "", hour >= 16.5 && hour < 21 ? "homework" : ""].filter(Boolean);
-  for (const job of jobs) {
-    const schools = await sql.query<{ school_id: string }>(
-      `insert into wa_runs (school_id, job, day) select school_id, $1, $2::date from wa_schools where enabled = true on conflict do nothing returning school_id`, [job, today],
+  const stopAt = Date.now() + 20_000;
+  const schools = await sql.query<{ school_id: string }>(
+    "select school_id from wa_schools w where enabled = true and not exists (select 1 from wa_runs r where r.school_id = w.school_id and r.job = 'fees' and r.day = $1::date) order by school_id", [today],
+  );
+  for (const { school_id: schoolId } of schools) {
+    if (Date.now() > stopAt) return;
+    const due = await sql.query<Row>(
+      `select id, learner_id, title, amount_paise, due_on::text as due_on, (due_on - $2::date)::int as left_days from fee_invoices
+       where school_id = $1 and status <> 'paid' and due_on in ($2::date + 3, $2::date, $2::date - 7)`, [schoolId, today],
     );
-    for (const { school_id: schoolId } of schools) {
-      if (job === "fees") {
-        const due = await sql.query<Row>(
-          `select id, learner_id, title, amount_paise, due_on::text as due_on, (due_on - $2::date)::int as left_days from fee_invoices
-           where school_id = $1 and status <> 'paid' and due_on in ($2::date + 3, $2::date, $2::date - 7) limit 3000`, [schoolId, today],
-        );
-        for (const left of [3, 0, -7]) await feeLines(sql, schoolId, due.filter((row) => count(row.left_days) === left), `day${left}`);
-      } else {
-        const given = await sql.query<Row>(
-          `select class_label, subject, title, due_on::text as due_on from homework where school_id = $1 and (created_at at time zone 'Asia/Kolkata')::date = $2::date order by created_at limit 300`, [schoolId, today],
-        );
-        for (const classLabel of new Set(given.map((row) => String(row.class_label)))) {
-          const work = given.filter((row) => row.class_label === classLabel);
-          await line(sql, schoolId, "homework", {
-            who: { classLabel }, ref: today, key: (row) => `${row.id}:${today}`,
-            values: (row, lang) => [waValue(row.name), waValue(label(row)), waValue(work.map((item) => `${item.subject}, ${item.title} (${lang === "hi" ? `${waDay(day(item.due_on), lang)} तक` : `by ${waDay(day(item.due_on), lang)}`})`).join("; "), 420)],
-          });
-        }
-      }
-    }
+    // A reminder has one place in the line, so doing a school twice sends nothing twice.
+    for (const left of [3, 0, -7]) await feeLines(sql, schoolId, due.filter((row) => count(row.left_days) === left), `day${left}`);
+    await sql`insert into wa_runs (school_id, job, day) values (${schoolId}, ${"fees"}, ${today}) on conflict do nothing`;
   }
 }
 
@@ -275,7 +226,7 @@ async function tidy(sql: Sql) {
       left join wa_optouts o on o.phone = q.phone
       left join wa_schools w on w.school_id = q.school_id
     where q.id = m.id and m.status = 'queued' and (
-      q.expires_at < now() or o.phone is not null or w.enabled is not true
+      q.expires_at < now() or o.phone is not null or w.enabled is not true or q.kind <> all(string_to_array(${WA_KINDS.join(",")}, ','))
       or (q.kind = 'fee' and not exists (select 1 from fee_invoices f where f.id = q.ref and f.status <> 'paid'))
       or (q.kind = 'absent' and (
         not exists (select 1 from attendance_marks a where a.learner_id = q.learner_id and a.day = q.ref::date and a.status = 'absent')
@@ -591,7 +542,7 @@ export async function waTest(userId: string, input: { phone: string; lang: WaLan
   if (!phone) throw new Error("Enter a 10-digit mobile number.");
   const keys = await serviceKeys(sql);
   if (!keys.WHATSAPP_TOKEN || !keys.WHATSAPP_PHONE_ID) throw new Error("Save the WhatsApp token and phone number ID first.");
-  const rows = await sql<Row>`select kind, lang from wa_templates where status = ${"APPROVED"} order by (lang = ${input.lang}) desc, (kind = ${"notice"}) desc limit 1`;
+  const rows = await sql<Row>`select kind, lang from wa_templates where status = ${"APPROVED"} order by (lang = ${input.lang}) desc, (kind = ${"absent"}) desc limit 1`;
   const row = rows[0];
   const answer = row && isKind(row.kind)
     ? await send(keys, phone, { type: "template", template: { name: WA[row.kind].name, language: { code: String(row.lang) }, components: [{ type: "body", parameters: WA[row.kind][row.lang as WaLang].sample.map((value) => ({ type: "text", text: waValue(value, 200) })) }] } })
@@ -674,24 +625,6 @@ export async function waFamily(userId: string, want?: boolean) {
   const school = await child.sql`select 1 as ok from wa_schools where school_id = ${child.schoolId} and enabled = true`;
   const stopped = phone ? await child.sql`select 1 as ok from wa_optouts where phone = ${phone}` : [];
   return { school: Boolean(school[0]), tail: phone.slice(-4), on: Boolean(phone) && !stopped[0] };
-}
-
-/** The older box under “Results and duty”: the office writes to a number. Only a parent of this school can be written to. */
-export async function waToNumber(userId: string, input: { schoolId: string; phone: string; body: string }) {
-  const { sql } = await officeOf(userId, input.schoolId, { write: true, feature: "whatsapp" });
-  const phone = tenDigits(input.phone);
-  if (!phone) return { status: "no_phone" as const };
-  const keys = await serviceKeys(sql);
-  const on = await sql`select 1 as ok from wa_schools where school_id = ${input.schoolId} and enabled = true`;
-  if (!keys.WHATSAPP_TOKEN || !keys.WHATSAPP_PHONE_ID || !on[0]) return { status: "not_configured" as const };
-  const child = (await sql<Row>`select id, guardian_phone from learners where school_id = ${input.schoolId} and right(regexp_replace(guardian_phone, '[^0-9]', '', 'g'), 10) = ${phone} limit 1`)[0];
-  if (!child) throw new Error("This mobile is not written for any child of this school.");
-  const id = crypto.randomUUID();
-  const made = await line(sql, input.schoolId, "message", { who: { learnerId: String(child.id) }, ref: id, key: () => id, values: (row) => [waValue(row.name), waValue(input.body, 400)] });
-  if (!made) return { status: "failed" as const };
-  await drain(sql);
-  const now = (await sql<Row>`select status from wa_messages where ref = ${id}`)[0]?.status;
-  return { status: now === "sent" ? ("sent" as const) : now === "queued" ? ("waiting" as const) : ("failed" as const) };
 }
 
 /** One paid receipt, now. True when the new line can carry it. */

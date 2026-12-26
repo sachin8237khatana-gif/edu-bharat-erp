@@ -15,7 +15,7 @@ test("every wording follows Meta's rules", () => {
     assert.match(WA[kind].name, /^[a-z0-9_]+$/);
   }
   assert.equal(new Set(WA_KINDS.map((kind) => WA[kind].name)).size, WA_KINDS.length);
-  assert.equal(WA.marks.en.sample.length, WA.marks.hi.sample.length);
+  assert.deepEqual([...WA_KINDS], ["absent", "corrected", "receipt", "fee"]);
   for (const line of Object.values(WA_FOOTER)) assert.ok(line.length <= 60);
 });
 
@@ -23,7 +23,7 @@ test("a value is one clean line that Meta accepts", () => {
   assert.equal(waValue(" Bring\n two\t books. "), "Bring two books");
   assert.equal(waValue(""), "-");
   assert.equal(waValue("a".repeat(80), 10), "aaaaaaaaa…");
-  assert.equal(waText("marks", "hi", ["स्कूल", "आन्या", "5", "गणित", "24", "30"]).includes("30 में से 24"), true);
+  assert.equal(waText("absent", "hi", ["स्कूल", "आन्या", "5 A", "26 दिसंबर"]).includes("कक्षा 5 A के विद्यार्थी आन्या"), true);
 });
 
 test("only an Indian mobile gets a message", () => {

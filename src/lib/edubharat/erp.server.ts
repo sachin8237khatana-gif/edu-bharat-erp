@@ -68,10 +68,8 @@ export async function reply(userId: string, input: { schoolId: string; learnerId
   if (!body) throw new Error("Write a message.");
   const child = (await sql<Row>`select class_label from learners where id = ${input.learnerId} and school_id = ${input.schoolId}`)[0];
   if (!child || !sees(String(child.class_label))) throw new Error("This student is not in your classes.");
-  const id = uid();
-  await sql`insert into messages (id, school_id, owner_user_id, from_role, learner_id, body) values (${id}, ${input.schoolId}, ${String(school.owner_user_id)}, ${office ? "school" : "teacher"}, ${input.learnerId}, ${body})`;
+  await sql`insert into messages (id, school_id, owner_user_id, from_role, learner_id, body) values (${uid()}, ${input.schoolId}, ${String(school.owner_user_id)}, ${office ? "school" : "teacher"}, ${input.learnerId}, ${body})`;
   await tellFamilies(sql, input.schoolId, { learnerId: input.learnerId }, office ? "Message from the school" : "Message from the teacher", body);
-  await (await import("./whatsapp.server")).waMessage(input.schoolId, input.learnerId, id, body);
   return { ok: true as const };
 }
 
@@ -163,7 +161,6 @@ export async function saveMarks(userId: string, input: { schoolId: string; examI
   );
   await log(sql, userId, input.schoolId, "marks.save", `${exam.title}: ${saved.length}`);
   if (input.tell && saved.length) await tellFamilies(sql, input.schoolId, { classLabel: String(exam.class_label) }, "Marks", `${exam.subject}, ${exam.title}: marks are ready.`);
-  if (input.tell && saved.length) await (await import("./whatsapp.server")).waMarks(input.schoolId, input.examId);
   return { saved: saved.length };
 }
 

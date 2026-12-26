@@ -1,6 +1,5 @@
 import "@tanstack/react-start/server-only";
 import { getSql } from "@/lib/db";
-import { serviceKeys } from "./secrets.server";
 
 type Row = Record<string, unknown>;
 
@@ -213,8 +212,4 @@ export async function postBillNotice(userId: string, schoolId: string) {
     `;
   }
   return { ok: true as const, body };
-}
-
-export async function sendWhatsApp(userId: string, schoolId: string, phone: string, body: string) {
-  return (await import("./whatsapp.server")).waToNumber(userId, { schoolId, phone, body });
 }

@@ -99,8 +99,8 @@ function asNull(value: unknown): string | null {
   return String(value);
 }
 
-async function rowsFor(sql: Sql, schoolIds: string[], table: string, extra = ""): Promise<Row[]> {
-  return (await Promise.all(schoolIds.map((schoolId) => sql.query<Row>(`select * from ${table} where school_id = $1 ${extra}`, [schoolId])))).flat();
+async function rowsFor(sql: Sql, schoolIds: string[], table: string, extra = "", columns = "*"): Promise<Row[]> {
+  return (await Promise.all(schoolIds.map((schoolId) => sql.query<Row>(`select ${columns} from ${table} where school_id = $1 ${extra}`, [schoolId])))).flat();
 }
 
 async function audit(sql: Sql, userId: string, schoolId: string | null, action: string, detail: string) {
@@ -390,6 +390,8 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
   const mine = `learner_id in (select id from learners where school_id in (select jsonb_array_elements_text($1::jsonb)) and ${link} = $2)`;
   const savedSchool = asNull(profileRow.active_school_id);
   const openSchool = savedSchool && schoolIds.includes(savedSchool) ? savedSchool : schoolIds[0] ?? null;
+  const LEARNER_COLS = "id, school_id, name, class_label, section, roll_no, guardian_name, guardian_phone, guardian_user_id, linked_user_id, board_id, stream, consent_on, sample, dob, gender, address, mother_name, previous_school";
+  const SUB_COLS = "id, homework_id, learner_id, school_id, note, case when coalesce(attachment_data, '') <> '' then coalesce(nullif(attachment_name, ''), 'photo') else attachment_name end as attachment_name, null::text as attachment_data, status, feedback";
   const none = Promise.resolve([] as Row[]);
 
   const [
@@ -420,12 +422,12 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
     off,
   ] = await Promise.all([
     needsLessons
-      ? own(`select * from learners where school_id in (select jsonb_array_elements_text($1::jsonb)) and ${link} = $2 order by section, name`)
-      : rowsFor(sql, schoolIds, "learners", "order by section, case when roll_no ~ '^[0-9]{1,6}$' then roll_no::int else 999999 end, name"),
+      ? own(`select ${LEARNER_COLS} from learners where school_id in (select jsonb_array_elements_text($1::jsonb)) and ${link} = $2 order by section, name`)
+      : rowsFor(sql, schoolIds, "learners", "order by section, case when roll_no ~ '^[0-9]{1,6}$' then roll_no::int else 999999 end, name", LEARNER_COLS),
     rowsFor(sql, schoolIds, "staff", "and left_on is null order by name"),
     needsLessons ? own(`select * from attendance_marks where ${mine} and day >= current_date - 9`) : rowsFor(sql, schoolIds, "attendance_marks", "and day = current_date"),
     rowsFor(sql, schoolIds, "homework", "order by due_on desc limit 80"),
-    needsLessons ? own(`select * from homework_submissions where ${mine} and submitted_at >= current_date - 60`) : rowsFor(sql, schoolIds, "homework_submissions", "and submitted_at >= current_date - interval '21 days' order by (status = 'submitted') desc, submitted_at desc limit 200"),
+    needsLessons ? own(`select ${SUB_COLS} from homework_submissions where ${mine} and submitted_at >= current_date - 60`) : rowsFor(sql, schoolIds, "homework_submissions", "and submitted_at >= current_date - interval '21 days' order by (status = 'submitted') desc, submitted_at desc limit 200", SUB_COLS),
     // School money stays with the office, so a teacher's phone is not sent any of it.
     needsLessons ? own(`select * from fee_invoices where ${mine}`) : activeRole === "teacher" ? Promise.resolve([] as Row[]) : rowsFor(sql, schoolIds, "fee_invoices", "and (status <> 'paid' or paid_on >= current_date - interval '45 days')"),
     rowsFor(sql, schoolIds, "notices", "order by created_at desc limit 40"),
@@ -1662,6 +1664,37 @@ export const getWorkspace = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<string> => {
     const sql = await getSql();
     return swapQuotes(JSON.stringify(await buildWorkspace(sql, context.userId)));
+  });
+
+/** One homework photo, only after the desk asks for it. The school list never carries the file. */
+export const submissionPhoto = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = typeof input === "object" && input && "id" in input ? String((input as { id: unknown }).id ?? "") : "";
+    if (!id || id.length > 80) throw new Error("This photo could not be opened.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<string | null> => {
+    const sql = await getSql();
+    const row = (await sql<{ school_id: string; learner_id: string; class_label: string; attachment_data: string | null }>`
+      select s.school_id, s.learner_id, h.class_label, s.attachment_data
+      from homework_submissions s join homework h on h.id = s.homework_id
+      where s.id = ${data.id}
+    `)[0];
+    if (!row || typeof row.attachment_data !== "string" || !row.attachment_data.startsWith("data:image/")) return null;
+    const userId = context.userId;
+    const schoolId = String(row.school_id);
+    const [owned, mem, staff, learner] = await Promise.all([
+      sql`select 1 as ok from schools where id = ${schoolId} and owner_user_id = ${userId}`,
+      sql<{ role: string }>`select role from memberships where school_id = ${schoolId} and user_id = ${userId}`,
+      sql<{ assigned_classes: string }>`select assigned_classes from staff where school_id = ${schoolId} and user_id = ${userId} and left_on is null`,
+      sql<{ guardian_user_id: string | null; linked_user_id: string | null }>`select guardian_user_id, linked_user_id from learners where id = ${String(row.learner_id)}`,
+    ]);
+    const family = learner[0]?.guardian_user_id === userId || learner[0]?.linked_user_id === userId;
+    const office = owned.length > 0 || mem.some((item) => item.role === "school");
+    const teacher = mem.some((item) => item.role === "teacher") && teacherSeesClass(staff[0]?.assigned_classes ?? "*", String(row.class_label));
+    if (!family && !office && !teacher) return null;
+    return row.attachment_data;
   });
 
 export const perform = createServerFn({ method: "POST" })

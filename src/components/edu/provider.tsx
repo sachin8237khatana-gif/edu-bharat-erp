@@ -177,7 +177,8 @@ function CampusProvider({ userId, children }: { userId: string | null; children:
       // One tap changes one mark, at once. The whole school is not loaded again for it.
       if (row) return await marks.tap(row, known);
       const result = await perform({ data: action });
-      if (action.type !== "bus.ping") await queryClient.invalidateQueries({ queryKey: ["ws"] });
+      // The button must not wait for the whole school to load again. The new rows arrive behind it.
+      if (action.type !== "bus.ping") void queryClient.invalidateQueries({ queryKey: ["ws"] });
       return result;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not save";

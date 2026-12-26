@@ -7,7 +7,13 @@ type Saved = { user: string; ws: Workspace };
 export function readSavedWorkspace(): Saved | null {
   if (typeof window === "undefined") return null;
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as Saved | null;
+    const raw = localStorage.getItem(KEY);
+    // A copy of a thousand children freezes the phone while it is read. Open from the server instead.
+    if (!raw || raw.length > 500_000) {
+      if (raw) localStorage.removeItem(KEY);
+      return null;
+    }
+    const saved = JSON.parse(raw) as Saved | null;
     return saved?.user && saved.ws?.profile ? saved : null;
   } catch {
     return null;
@@ -19,14 +25,22 @@ export function hasSavedWorkspace(): boolean {
 }
 
 export function saveWorkspace(user: string, ws: Workspace) {
-  try {
-    localStorage.removeItem("eb-ws-v1");
-    const raw = JSON.stringify({ user, ws } satisfies Saved);
-    // An older copy of a school that has outgrown the phone's storage would only show old marks.
-    if (raw.length < 1_500_000) localStorage.setItem(KEY, raw); else localStorage.removeItem(KEY);
-  } catch {
-    dropSavedWorkspace();
-  }
+  const write = () => {
+    try {
+      localStorage.removeItem("eb-ws-v1");
+      if (ws.learners.length > 400) {
+        localStorage.removeItem(KEY);
+        return;
+      }
+      const raw = JSON.stringify({ user, ws } satisfies Saved);
+      if (raw.length < 500_000) localStorage.setItem(KEY, raw);
+      else localStorage.removeItem(KEY);
+    } catch {
+      dropSavedWorkspace();
+    }
+  };
+  if (typeof requestIdleCallback === "function") requestIdleCallback(write, { timeout: 2500 });
+  else setTimeout(write, 1);
 }
 
 export function dropSavedWorkspace() {

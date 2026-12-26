@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { leaveDraft } from "./social-draft";
 import { SubjectPick } from "./subjects";
+import { submissionPhoto } from "@/lib/edubharat/api";
 import { platformBills, readVoiceSwitch, saveVoiceSwitch } from "@/lib/edubharat/voice-api";
 import { CalendarX2, ChevronDown, Clock, Images, MessagesSquare, NotebookText, PenLine, Phone, ScanLine, Trophy, Video } from "lucide-react";
 import { Area, Badge, Btn, Card, Empty, Field, Fold, Monogram, PageTitle, rupees, SceneHead, shortDay, SectionTitle, Stat, Tabs, toneOf, Welcome } from "./bits";
@@ -36,6 +37,44 @@ function sharedDesk(section: string) {
   if (section === "syllabus") return <SyllabusDesk />;
   if (section === "doubts") return <DoubtsDesk />;
   return null;
+}
+
+let photoRunning = 0;
+const photoWait: Array<() => void> = [];
+function runPhoto(job: () => Promise<void>) {
+  const start = () => {
+    photoRunning += 1;
+    void job().finally(() => {
+      photoRunning -= 1;
+      photoWait.shift()?.();
+    });
+  };
+  if (photoRunning < 2) start();
+  else photoWait.push(start);
+}
+
+function HomeworkPhoto({ id, name }: { id: string; name: string | null }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!name || !open || src || failed) return;
+    let live = true;
+    runPhoto(async () => {
+      try {
+        const photo = await submissionPhoto({ data: { id } });
+        if (!live) return;
+        if (photo) setSrc(photo);
+        else setFailed(true);
+      } catch {
+        if (live) setFailed(true);
+      }
+    });
+    return () => { live = false; };
+  }, [id, name, open, src, failed]);
+  if (!name || failed) return null;
+  if (!open) return <button type="button" className="mt-2 text-sm font-semibold text-green" onClick={() => setOpen(true)}>{tr("Homework photo")}</button>;
+  return src ? <img src={src} alt={tr("Homework photo")} className="mt-2 max-h-48 rounded-2xl" /> : <p className="mt-2 text-sm text-muted">{tr("Opening…")}</p>;
 }
 
 export function ParentDesk({ section }: { section: string }) {
@@ -335,7 +374,7 @@ export function TeacherDesk({ section }: { section: string }) {
                 <Badge tone={toneOf(sub.status)}>{sub.status}</Badge>
               </div>
               <p className="mt-1">{sub.note}</p>
-              {sub.attachmentData ? <img src={sub.attachmentData} alt={tr("Homework photo")} className="mt-2 max-h-48 rounded-2xl" /> : null}
+              <HomeworkPhoto id={sub.id} name={sub.attachmentName} />
               <Field label={tr("Feedback")} value={feedback} onChange={(event) => setFeedback(event.target.value)} />
               <Btn className="mt-2" kind="line" onClick={() => void save({ type: "homework.review", schoolId: school.id, submissionId: sub.id, feedback, status: "accepted" })}>{tr("Accept")}</Btn>
             </Card>
@@ -485,15 +524,15 @@ export function SchoolDesk({ section }: { section: string }) {
 function WatchList() {
   const { ws, school } = useCampus();
   if (!school) return null;
-  const mine = ws.learners.filter((learner) => learner.schoolId === school.id);
-  const rows = mine.flatMap((learner) => {
-    const mark = ws.attendance.find((row) => row.learnerId === learner.id && row.day === ws.today);
-    const due = ws.invoices.find((row) => row.learnerId === learner.id && row.status !== "paid");
-    const reasons = [
-      mark && mark.status !== "present" ? mark.status : "",
-      due ? `fee ${rupees(due.amountPaise)}` : "",
-    ].filter(Boolean);
-    return reasons.length ? [{ id: learner.id, name: learner.name, phone: learner.guardianPhone, away: mark && mark.status !== "present" ? mark.status : "", fee: due ? rupees(due.amountPaise) : "", klass: `${learner.classLabel}-${learner.section}` }] : [];
+  const marks = new Map(ws.attendance.filter((row) => row.day === ws.today).map((row) => [row.learnerId, row.status]));
+  const due = new Map<string, number>();
+  for (const row of ws.invoices) if (row.status !== "paid" && !due.has(row.learnerId)) due.set(row.learnerId, row.amountPaise);
+  const rows = ws.learners.flatMap((learner) => {
+    if (learner.schoolId !== school.id) return [];
+    const away = marks.get(learner.id);
+    const fee = due.get(learner.id);
+    if ((!away || away === "present") && fee === undefined) return [];
+    return [{ id: learner.id, name: learner.name, phone: learner.guardianPhone, away: away && away !== "present" ? away : "", fee: fee === undefined ? "" : rupees(fee), klass: `${learner.classLabel}-${learner.section}` }];
   });
   if (!rows.length) return null;
   return (

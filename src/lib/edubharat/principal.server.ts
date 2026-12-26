@@ -80,7 +80,7 @@ export async function absenceNote(userId: string, input: { schoolId: string; day
 export async function principalHome(userId: string, schoolId: string) {
   const { sql, school } = await officeOf(userId, schoolId);
   const one = async (query: string) => (await sql.query<Row>(query, [schoolId]))[0] ?? {};
-  const [now, today, fees, waiting, trend, classes, birthdays, live, absence] = await Promise.all([
+  const [now, today, fees, waiting, trend, classes, birthdays, live, topRows] = await Promise.all([
     one(`select ${TODAY}::text as d, extract(hour from now() at time zone 'Asia/Kolkata')::int as h, $1::text as s`),
     one(`select (select count(*)::int from learners where school_id = $1) as students, count(*)::int as marked, count(*) filter (where status = 'present')::int as present,
       count(*) filter (where status = 'absent')::int as absent, count(*) filter (where status = 'late')::int as late from attendance_marks where school_id = $1 and day = ${TODAY}`),
@@ -93,7 +93,10 @@ export async function principalHome(userId: string, schoolId: string) {
       from learners l left join attendance_marks m on m.learner_id = l.id and m.day = ${TODAY} where l.school_id = $1 group by l.class_label`, [schoolId]),
     sql.query<Row>(`select name, class_label from learners where school_id = $1 and dob ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' and right(dob, 5) = to_char(${TODAY}, 'MM-DD') order by name limit 12`, [schoolId]),
     sql.query<Row>(`select count(*)::int as n from live_classes where school_id = $1 and status <> 'ended' and (starts_at at time zone 'Asia/Kolkata')::date = ${TODAY}`, [schoolId]),
-    absenceReport(userId, { schoolId, days: 30, classLabel: "" }),
+    sql.query<Row>(`select l.id, l.name, l.class_label, l.section, count(m.id)::int as marked, count(m.id) filter (where m.status = 'absent')::int as absent
+      from learners l join attendance_marks m on m.learner_id = l.id and m.school_id = l.school_id and m.day > ${TODAY} - 30 and m.day <= ${TODAY}
+      where l.school_id = $1 group by l.id, l.name, l.class_label, l.section
+      having count(m.id) filter (where m.status = 'absent') > 0 order by absent desc, marked desc, l.name limit 3`, [schoolId]),
   ]);
   return {
     day: day(now.d), hour: count(now.h), name: String(school.app_display_name || school.name),
@@ -104,7 +107,7 @@ export async function principalHome(userId: string, schoolId: string) {
     classes: classes.map((row) => ({ label: String(row.label), total: count(row.total), marked: count(row.marked), present: count(row.present), late: count(row.late), absent: count(row.absent) })).sort((a, b) => classSort(a.label, b.label)),
     birthdays: birthdays.map((row) => ({ name: String(row.name), classLabel: String(row.class_label) })),
     live: count(live[0]?.n),
-    top: absence.students.filter((row) => row.absent > 0).slice(0, 3),
+    top: topRows.map((row) => ({ id: String(row.id), name: String(row.name), classLabel: String(row.class_label), section: String(row.section ?? ""), marked: count(row.marked), absent: count(row.absent) })),
   };
 }
 

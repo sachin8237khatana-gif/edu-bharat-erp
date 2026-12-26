@@ -11,7 +11,6 @@ import type { Role } from "@/lib/edubharat/types";
 import { Empty, Fold, IconTile, Mark, OpenSection } from "./bits";
 import { PasswordForm } from "./password";
 import { reportTick } from "@/lib/edubharat/insight-api";
-import { warmDesks } from "./later";
 import { useCampus } from "./provider";
 import { DemoStrip } from "./demo-guide";
 import { Sheet } from "./sheet";
@@ -53,8 +52,6 @@ export function Shell({ section }: { section: string }) {
     const timer = setInterval(wake, 900_000);
     return () => { clearTimeout(first); clearInterval(timer); };
   }, [staff, schoolId]);
-
-  useEffect(() => { const timer = setTimeout(() => void warmDesks(), 2500); return () => clearTimeout(timer); }, []);
 
   useEffect(() => { window.scrollTo(0, 0); }, [current, ws.profile.activeRole]);
 

@@ -142,7 +142,7 @@ function SendReceipt({ schoolId, invoiceId }: { schoolId: string; invoiceId: str
   if (!data) return <Waiting label="Making the receipt" />;
   const look = "flex min-h-12 items-center justify-center rounded-xl px-4 font-semibold";
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-3">
       <p className="rounded-card bg-surface p-4 whitespace-pre-line break-words shadow-lift">{data.text}</p>
       {data.direct ? <Btn disabled={busy} onClick={() => void run(async () => { await sendReceipt({ data: { schoolId, invoiceId, origin: origin() } }); toast.success(t("WhatsApp accepted the receipt.", "व्हाट्सऐप ने रसीद ले ली।")); })}>{t(`Send to the number ending ${data.phoneTail}`, `${data.phoneTail} वाले नंबर पर भेजें`)}</Btn> : null}
       {data.whatsapp ? <a className={`${look} ${data.direct ? "border border-line bg-surface" : "bg-green text-green-ink"}`} href={data.whatsapp} target="_blank" rel="noreferrer">{t("Share on WhatsApp", "व्हाट्सऐप पर भेजें")}</a> : <p className="text-sm text-muted">{t("This child has no 10-digit parent mobile. Add it under Government data.", "इस बच्चे का 10 अंकों का मोबाइल नहीं है। सरकारी डेटा में जोड़ें।")}</p>}

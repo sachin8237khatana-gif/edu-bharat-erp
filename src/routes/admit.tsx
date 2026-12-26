@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { Check } from "lucide-react";
 import { toast } from "sonner";
-import { Mark } from "@/components/edu/bits";
+import { Area, Btn, Field, Pick } from "@/components/edu/bits";
+import { PublicPage, useSay } from "@/components/edu/public";
 import { listLiveSchools, submitAdmission, trackAdmission } from "@/lib/edubharat/platform-api";
 
 export const Route = createFileRoute("/admit")({
@@ -12,7 +14,17 @@ type School = Awaited<ReturnType<typeof listLiveSchools>>[number];
 
 const CLASSES = ["Nursery", "LKG", "UKG", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
 
+/** What the office's own status words mean to a parent. */
+const STATUS: Record<string, [string, string]> = {
+  new: ["The school has the form.", "फ़ॉर्म स्कूल के पास है।"], pending: ["The school is checking the form.", "स्कूल फ़ॉर्म जाँच रहा है।"], documents: ["The school needs papers. Call the office.", "स्कूल को काग़ज़ चाहिए। दफ़्तर से बात करें।"],
+  waiting: ["On the waiting list. Seats are full.", "प्रतीक्षा सूची में है। सीटें भर गई हैं।"], approved: ["Admission is approved.", "प्रवेश मंज़ूर हो गया।"], rejected: ["The school did not approve this form.", "स्कूल ने फ़ॉर्म मंज़ूर नहीं किया।"],
+};
+
 function Admit() {
+  const say = useSay();
+  const { t, hi } = say;
+  const [gender, setGender] = useState("");
+  const [klass, setKlass] = useState("1");
   const [schools, setSchools] = useState<School[]>([]);
   const [district, setDistrict] = useState("all");
   const [query, setQuery] = useState("");
@@ -42,7 +54,7 @@ function Admit() {
     setPicked((current) => {
       if (current.includes(orgCode)) return current.filter((item) => item !== orgCode);
       if (current.length >= 5) {
-        toast.error("Ek bacche ke liye ek baar mein 5 school tak.");
+        toast.error(t("One child can apply to 5 schools at a time.", "एक बच्चे के लिए एक बार में 5 स्कूल तक।"));
         return current;
       }
       return [...current, orgCode];
@@ -59,18 +71,19 @@ function Admit() {
           orgCodes: picked,
           studentName: String(form.get("studentName") ?? ""),
           dob: String(form.get("dob") ?? ""),
-          gender: String(form.get("gender") ?? ""),
+          gender,
           fatherName: String(form.get("fatherName") ?? ""),
           motherName: String(form.get("motherName") ?? ""),
           phone: String(form.get("phone") ?? ""),
           address: String(form.get("address") ?? ""),
           previousSchool: String(form.get("previousSchool") ?? ""),
           previousClass: String(form.get("previousClass") ?? ""),
-          applyingClass: String(form.get("applyingClass") ?? ""),
+          applyingClass: klass,
           documentNote: String(form.get("documentNote") ?? ""),
         },
       });
       setSlip(result.applications);
+      window.scrollTo(0, 0);
       setPicked([]);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Application could not be sent.");
@@ -79,82 +92,90 @@ function Admit() {
     }
   }
 
+  const card = "mt-3 rounded-card bg-surface p-4 shadow-lift first:mt-0";
+  const step = (n: number, title: string) => <h2 className="mb-3 flex items-center gap-2.5 text-xl"><span className="grid h-8 w-8 place-items-center rounded-full bg-navy text-base font-bold text-white tabular-nums">{n}</span>{title}</h2>;
   return (
-    <main className="min-h-dvh bg-bg text-ink">
-      <div className="relative h-36 overflow-hidden bg-cover text-white">
-        <img src="/photos/classroom.webp" alt="" className="absolute inset-0 h-full w-full object-cover" />
-        <span aria-hidden className="absolute inset-0 bg-linear-to-b from-[#0c3a2a]/90 to-[#0c3a2a]/20" />
-        <Link to="/" className="relative mx-auto flex h-14 max-w-3xl items-center gap-3 px-4">
-          <Mark className="h-8 w-8 rounded-lg ring-1 ring-white/30" />
-          <span className="text-lg font-bold">Edu Bharat</span>
-        </Link>
-      </div>
-      <div className="mx-auto max-w-3xl px-4 py-6">
-        <h1 className="mt-2 text-3xl">Ek app se school chuno aur form bhejo.</h1>
-        <p className="mt-3 text-sm text-muted">Alag-alag school ke liye alag app nahi. Ek bacche ka form 5 school tak ja sakta hai. Har school apna faisla khud karega.</p>
-
-        <label className="mt-6 block text-sm">
-          Zila
-          <select className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" value={district} onChange={(event) => setDistrict(event.target.value)}>
-            {districts.map((item) => <option key={item} value={item}>{item === "all" ? "Saare zile" : item}</option>)}
-          </select>
-        </label>
-        <label className="mt-3 block text-sm">
-          School ka naam
-          <input className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Prince, Dausa..." />
-        </label>
-        <div className="mt-3 space-y-2">
-          {visible.map((school) => (
-            <button key={school.orgCode} type="button" onClick={() => toggle(school.orgCode)} className={`flex w-full min-h-11 items-center gap-3 rounded-xl border px-3 py-2 text-left ${picked.includes(school.orgCode) ? "border-green bg-mint" : "border-line bg-surface"}`}>
-              <span className="text-lg font-semibold">{school.displayName}</span>
-              <span className="text-sm text-muted">{school.city}</span>
-              <span className="ml-auto text-sm text-muted">{school.code}</span>
-            </button>
+    <PublicPage wide say={say} scene="student" title={t("Take admission", "प्रवेश लें")} sub={t("One form, up to 5 schools.", "एक फ़ॉर्म, 5 स्कूल तक।")}>
+      {slip.length ? (
+        <section className="mb-3 rounded-card bg-surface p-5 shadow-lift">
+          <h2 className="text-2xl text-green">{t("Form sent", "फ़ॉर्म पहुँच गया")}</h2>
+          <p className="mt-1 text-muted">{t("Write down these numbers. You need them to see the status.", "ये नंबर लिख लें। स्थिति देखने के लिए चाहिए।")}</p>
+          {slip.map((item) => (
+            <p key={item.number} className="mt-3 border-t border-line pt-3"><span className="block text-2xl font-bold tracking-wide tabular-nums">{item.number}</span>{item.school}{item.status === "waiting" ? <span className="block text-marigold">{t("Seats are full. This form is on the waiting list.", "सीटें भर गई हैं। फ़ॉर्म प्रतीक्षा सूची में है।")}</span> : null}</p>
           ))}
-          {!visible.length ? <p className="text-sm text-muted">Is zile mein abhi koi live school nahi hai.</p> : null}
-        </div>
-
-        <form className="mt-6 grid gap-3" onSubmit={(event) => void send(event)}>
-          <p className="text-sm">{picked.length} school selected</p>
-          <input name="studentName" required placeholder="Bacche ka naam" className="min-h-11 rounded-xl border border-line px-3" />
-          <input name="dob" required type="date" aria-label="Date of birth" className="min-h-11 rounded-xl border border-line px-3" />
-          <input name="gender" placeholder="Gender" className="min-h-11 rounded-xl border border-line px-3" />
-          <input name="fatherName" placeholder="Father's name" className="min-h-11 rounded-xl border border-line px-3" />
-          <input name="motherName" placeholder="Mother's name" className="min-h-11 rounded-xl border border-line px-3" />
-          <input name="phone" required inputMode="numeric" placeholder="Parent mobile, 10 digits" className="min-h-11 rounded-xl border border-line px-3" />
-          <input name="address" placeholder="Address" className="min-h-11 rounded-xl border border-line px-3" />
-          <input name="previousSchool" placeholder="Previous school" className="min-h-11 rounded-xl border border-line px-3" />
-          <input name="previousClass" placeholder="Previous class" className="min-h-11 rounded-xl border border-line px-3" />
-          <select name="applyingClass" className="min-h-11 rounded-xl border border-line px-3" defaultValue="1">
-            {CLASSES.map((label) => <option key={label}>{label}</option>)}
-          </select>
-          <textarea name="documentNote" placeholder="Kaun se documents aapke paas hain: photo, birth certificate, marksheet" className="min-h-24 rounded-xl border border-line px-3 py-2" />
-          <button type="submit" disabled={busy} className="min-h-12 rounded-xl bg-green px-4 font-semibold text-green-ink">{busy ? "Sending…" : "Application bhejo"}</button>
-        </form>
-
-        {slip.length ? (
-          <div className="mt-4 rounded-card bg-surface p-4 shadow-lift">
-            <h2 className="text-lg font-semibold">Application number</h2>
-            {slip.map((item) => (
-              <p key={item.number} className="mt-2 text-sm">{item.school} · {item.code}<br />{item.number} · {item.status === "waiting" ? "Waiting list, seats full" : "School ke paas pahunch gaya"}</p>
-            ))}
-            <p className="mt-2 text-sm text-muted">Yahi number aur wahi mobile se status dekho. School approve karega to baccha us school ki list mein aa jayega.</p>
+        </section>
+      ) : null}
+      <form onSubmit={(event) => void send(event)}>
+        <section className={card}>
+          {step(1, t("Choose the school", "स्कूल चुनें"))}
+          {schools.length > 5 ? (
+            <div className="mb-3 grid grid-cols-2 gap-2">
+              <Pick label={t("District", "ज़िला")} value={district} onChange={setDistrict} items={districts.map((item) => [item, item === "all" ? t("All districts", "सारे ज़िले") : item] as const)} />
+              <Field label={t("School name", "स्कूल का नाम")} value={query} onChange={(event) => setQuery(event.target.value)} />
+            </div>
+          ) : null}
+          <div className="grid gap-2">
+            {visible.map((school) => {
+              const on = picked.includes(school.orgCode);
+              return (
+                <button key={school.orgCode} type="button" aria-pressed={on} onClick={() => toggle(school.orgCode)} className={`flex min-h-16 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left ${on ? "border-green bg-mint" : "border-line"}`}>
+                  <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl text-lg font-bold text-white" style={{ background: school.color }}>{school.logoUrl ? <img src={school.logoUrl} alt="" className="h-full w-full object-cover" /> : school.displayName.slice(0, 1)}</span>
+                  <span className="min-w-0 flex-1"><span className="block text-lg leading-tight font-semibold">{school.displayName}</span><span className="block text-sm text-muted">{school.city}</span></span>
+                  <span aria-hidden className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 ${on ? "border-green bg-green text-green-ink" : "border-line"}`}>{on ? <Check className="h-4.5 w-4.5" /> : null}</span>
+                </button>
+              );
+            })}
           </div>
-        ) : null}
+          {!visible.length ? <p className="text-muted">{t("No school here takes online forms yet.", "यहाँ अभी कोई स्कूल ऑनलाइन फ़ॉर्म नहीं ले रहा।")}</p> : null}
+        </section>
+        <section className={card}>
+          {step(2, t("The child", "बच्चा"))}
+          <div className="grid gap-3">
+            <Field label={t("Child's name", "बच्चे का नाम")} name="studentName" required />
+            <div className="grid grid-cols-2 gap-2">
+              <Field label={t("Date of birth", "जन्म तिथि")} name="dob" type="date" required />
+              <Pick label={t("Class wanted", "किस कक्षा में")} value={klass} onChange={setKlass} items={CLASSES.map((label) => [label, /^\d/.test(label) ? (hi ? `कक्षा ${label}` : `Class ${label}`) : label] as const)} />
+            </div>
+            <div role="radiogroup" aria-label={t("Girl or boy", "लड़की या लड़का")} className="grid grid-cols-3 gap-2">
+              {([["Girl", t("Girl", "लड़की")], ["Boy", t("Boy", "लड़का")], ["Other", t("Other", "अन्य")]] as const).map(([id, name]) => <button key={id} type="button" role="radio" aria-checked={gender === id} onClick={() => setGender(id)} className={`min-h-12 rounded-xl border font-semibold ${gender === id ? "border-green bg-mint text-green" : "border-line"}`}>{name}</button>)}
+            </div>
+          </div>
+        </section>
+        <section className={card}>
+          {step(3, t("Parents", "माता-पिता"))}
+          <div className="grid gap-3">
+            <Field label={t("Mobile, 10 digits", "मोबाइल, 10 अंक")} name="phone" required inputMode="tel" autoComplete="tel" />
+            <Field label={t("Father's name", "पिता का नाम")} name="fatherName" />
+            <Field label={t("Mother's name", "माता का नाम")} name="motherName" />
+            <Field label={t("Address", "पता")} name="address" autoComplete="street-address" />
+          </div>
+        </section>
+        <section className={card}>
+          {step(4, t("Old school and papers", "पुराना स्कूल और काग़ज़"))}
+          <p className="-mt-1 mb-3 text-muted">{t("Leave empty if this is the first school.", "पहली बार स्कूल जा रहा है तो खाली छोड़ें।")}</p>
+          <div className="grid gap-3">
+            <div className="grid grid-cols-2 gap-2">
+              <Field label={t("Old school", "पुराना स्कूल")} name="previousSchool" />
+              <Field label={t("Old class", "पुरानी कक्षा")} name="previousClass" />
+            </div>
+            <Area label={t("Papers you have: photo, birth certificate, marksheet", "कौन से काग़ज़ हैं: फ़ोटो, जन्म प्रमाणपत्र, अंकतालिका")} name="documentNote" />
+          </div>
+          <Btn type="submit" disabled={busy || !picked.length} className="mt-4 min-h-14 w-full text-lg">{busy ? t("Sending…", "भेज रहे हैं…") : !picked.length ? t("Choose a school first", "पहले स्कूल चुनें") : picked.length === 1 ? t("Send the form", "फ़ॉर्म भेजें") : hi ? `${picked.length} स्कूलों को भेजें` : `Send to ${picked.length} schools`}</Btn>
+        </section>
+      </form>
 
-        <form className="mt-8 grid gap-3" onSubmit={(event) => {
-          event.preventDefault();
-          void trackAdmission({ data: { number: trackNo, phone: trackPhone } })
-            .then((row) => setTracked(`${row.school}: ${row.studentName}, class ${row.applyingClass}, ${row.status}`))
-            .catch((error) => toast.error(error instanceof Error ? error.message : "Not found"));
-        }}>
-          <h2 className="text-lg font-semibold">Status dekho</h2>
-          <input value={trackNo} onChange={(event) => setTrackNo(event.target.value)} placeholder="ADM000000" className="min-h-11 rounded-xl border border-line px-3" />
-          <input value={trackPhone} onChange={(event) => setTrackPhone(event.target.value)} placeholder="Wahi mobile number" className="min-h-11 rounded-xl border border-line px-3" />
-          <button type="submit" className="min-h-11 rounded-xl border border-line px-4 font-semibold">Check</button>
-          {tracked ? <p className="text-sm">{tracked}</p> : null}
-        </form>
-      </div>
-    </main>
+      <form className="mt-8 grid gap-3 rounded-card bg-surface p-4 shadow-lift" onSubmit={(event) => {
+        event.preventDefault();
+        void trackAdmission({ data: { number: trackNo, phone: trackPhone } })
+          .then((row) => setTracked(`${row.school}: ${row.studentName}, ${hi ? "कक्षा" : "class"} ${row.applyingClass}. ${t(...(STATUS[row.status] ?? [row.status, row.status]))}`))
+          .catch((error) => toast.error(error instanceof Error ? error.message : "Not found"));
+      }}>
+        <h2 className="text-xl">{t("Already sent? See the status", "फ़ॉर्म भेज चुके हैं? स्थिति देखें")}</h2>
+        <Field label={t("Form number", "फ़ॉर्म नंबर")} value={trackNo} onChange={(event) => setTrackNo(event.target.value)} placeholder="ADM000000" />
+        <Field label={t("The same mobile", "वही मोबाइल")} value={trackPhone} inputMode="tel" onChange={(event) => setTrackPhone(event.target.value)} />
+        <Btn type="submit" kind="line">{t("See status", "स्थिति देखें")}</Btn>
+        {tracked ? <p role="status" className="rounded-xl bg-mint p-3 font-semibold">{tracked}</p> : null}
+      </form>
+    </PublicPage>
   );
 }

@@ -4,7 +4,8 @@ import { Bot, Camera, ChevronRight, ClipboardList, Images, LibraryBig, Mic, Send
 import { toast } from "sonner";
 import { lessonsFor, stageOf } from "@/lib/edubharat/domain";
 import type { Node, QuizReview } from "@/lib/edubharat/types";
-import { Area, Badge, Btn, Card, Cover, Empty, Monogram, PageTitle, SectionTitle, shortDay, subjectColor, Tabs, toneOf } from "./bits";
+import { Area, Badge, Btn, Card, Empty, Monogram, PageTitle, SectionTitle, shortDay, subjectColor, Tabs, toneOf, Welcome } from "./bits";
+import { Scene } from "./art";
 import { useCampus } from "./provider";
 import { ClassBooks } from "./catalog";
 import { RecentActivity } from "./command-center";
@@ -81,15 +82,21 @@ function Home() {
   return (
     <div>
       <h1 className="sr-only">{hi ? "घर" : "Home"}</h1>
-      <Cover photo={photo} lines={[[hi ? "नाम" : "Name", learner.name], [hi ? "कक्षा" : "Class", `${learner.classLabel} ${learner.section}`], [hi ? "रोल नं." : "Roll no.", learner.rollNo || "—"], [hi ? "बोर्ड" : "Board", learner.boardId.toUpperCase()], [hi ? "सत्र" : "Session", school.academicYear]]} />
+      <Welcome scene="student" photo={photo} hi={hi} name={learner.name} sub={school.appDisplayName || school.name} facts={[[hi ? "कक्षा" : "Class", `${learner.classLabel} ${learner.section}`], [hi ? "रोल नं." : "Roll no.", learner.rollNo || "–"], [hi ? "बोर्ड" : "Board", learner.boardId.toUpperCase()], [hi ? "सत्र" : "Session", school.academicYear]]} />
       {school.sample && !school.sampleAck ? <SampleNote /> : null}
       {small ? (
-        <button type="button" onClick={() => setSection("play")} className="relative mb-3 block h-40 w-full overflow-hidden rounded-card text-left text-white transition active:scale-[0.99]">
-          <img src="/photos/blocks.webp" alt="" className="absolute inset-0 h-full w-full object-cover object-[60%_55%]" />
-          <span aria-hidden className="absolute inset-0 bg-linear-to-t from-[#17224d] via-[#17224d]/35 to-transparent" />
-          <span className="absolute inset-x-4 bottom-3 flex items-end justify-between gap-3"><span><span className="block text-2xl leading-tight font-bold">{hi ? "सुनो और खेलो" : "Listen and play"}</span><span className="text-white/90">{hi ? "अ आ इ, ए बी सी, गिनती, कविता" : "ABC, अ आ इ, counting, rhymes"}</span></span><Volume2 aria-hidden className="h-8 w-8 shrink-0" /></span>
+        <button type="button" onClick={() => setSection("play")} className="relative mb-3 block h-36 w-full overflow-hidden rounded-card text-left text-[#17224d] transition active:scale-[0.99]">
+          <Scene name="play" className="absolute inset-0 h-full w-full" />
+          <span className="absolute top-4 left-4 max-w-[50%]"><span className="block text-2xl leading-[1.1] font-bold">{hi ? "सुनो और खेलो" : "Listen and play"}</span><span className="mt-1 block leading-snug">{hi ? "अ आ इ, ए बी सी, गिनती, कविता" : "ABC, अ आ इ, counting, rhymes"}</span></span>
         </button>
       ) : null}
+
+      <Tiles items={[
+        { id: "live", label: hi ? "लाइव कक्षा" : "Live classes", icon: Video, feature: "live" },
+        { id: "exams", label: hi ? "परीक्षा और रिपोर्ट" : "Exams and report", icon: ClipboardList, feature: "" },
+        { id: "ai", label: hi ? "एआई शिक्षक" : "AI teacher", icon: Bot, feature: "ai" },
+        { id: "photos", label: hi ? "स्कूल की तस्वीरें" : "School photos", icon: Images, feature: "photos" },
+      ].filter((item) => !(ws.offFeatures ?? []).includes(item.feature))} />
 
       <Card>
         <h2 className="mb-2 text-lg">{hi ? "हाज़िरी" : "Attendance"}</h2>
@@ -104,13 +111,6 @@ function Home() {
         </span>
         <ChevronRight aria-hidden className="h-5 w-5 shrink-0" />
       </button>}
-
-      <Tiles items={[
-        { id: "live", label: hi ? "लाइव कक्षा" : "Live classes", icon: Video, tone: "blue" as const, feature: "live" },
-        { id: "exams", label: hi ? "परीक्षा और रिपोर्ट" : "Exams and report", icon: ClipboardList, tone: "green" as const, feature: "" },
-        { id: "ai", label: hi ? "एआई शिक्षक" : "AI teacher", icon: Bot, tone: "yellow" as const, feature: "ai" },
-        { id: "photos", label: hi ? "स्कूल की तस्वीरें" : "School photos", icon: Images, tone: "red" as const, feature: "photos" },
-      ].filter((item) => !(ws.offFeatures ?? []).includes(item.feature))} />
 
       <SectionTitle title={hi ? "आज की घंटियाँ" : "Today's periods"}><button type="button" className="min-h-11 font-semibold text-blue" onClick={() => setSection("timetable")}>{hi ? "पूरा हफ़्ता" : "Whole week"}</button></SectionTitle>
       {slots.length ? (

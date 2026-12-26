@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Mark } from "@/components/edu/bits";
+import { Area, Btn, Field } from "@/components/edu/bits";
+import { PublicPage, useSay } from "@/components/edu/public";
 import { submitSchoolRequest } from "@/lib/edubharat/platform-api";
 
 export const Route = createFileRoute("/register")({
@@ -9,6 +10,8 @@ export const Route = createFileRoute("/register")({
 });
 
 function Register() {
+  const say = useSay();
+  const { t } = say;
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -19,7 +22,7 @@ function Register() {
     let logoUrl = "";
     if (file instanceof File && file.size > 0) {
       if (file.size > 120_000) {
-        toast.error("Use a logo smaller than 120 KB.");
+        toast.error(t("Use a logo smaller than 120 KB.", "120 KB से छोटा लोगो चुनें।"));
         return;
       }
       logoUrl = await readFile(file);
@@ -38,6 +41,7 @@ function Register() {
         },
       });
       setSent(true);
+      window.scrollTo(0, 0);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not send the request");
     } finally {
@@ -46,53 +50,32 @@ function Register() {
   }
 
   return (
-    <main className="min-h-dvh bg-bg text-ink">
-      <div className="relative h-36 overflow-hidden bg-cover text-white">
-        <img src="/photos/yellow-room.webp" alt="" className="absolute inset-0 h-full w-full object-cover" />
-        <span aria-hidden className="absolute inset-0 bg-linear-to-b from-[#0c3a2a]/90 to-[#0c3a2a]/20" />
-        <Link to="/" className="relative mx-auto flex h-14 max-w-3xl items-center gap-3 px-4">
-          <Mark className="h-8 w-8 rounded-lg ring-1 ring-white/30" />
-          <span className="text-lg font-bold">Edu Bharat</span>
-        </Link>
-      </div>
-      <form className="mx-auto grid max-w-lg gap-3 px-4 py-6" onSubmit={(event) => void submit(event)}>
-        <h1 className="text-3xl">Bring your school</h1>
-        <p className="text-sm text-muted">This does not open a school by itself. The platform admin reviews the request and issues an Organization ID.</p>
-        {sent ? (
-          <div className="rounded-card border border-line bg-mint p-5">
-            <p className="text-2xl">Request received.</p>
-            <p className="mt-2 text-sm">Our Super Admin will contact you to activate your school and issue your Organization ID.</p>
-            <Link to="/" className="mt-4 inline-flex min-h-11 items-center text-green">Back to Edu Bharat</Link>
-          </div>
-        ) : (
-          <>
-            <Label name="schoolName" label="School name" required />
-            <Label name="principalName" label="Principal name" required />
-            <Label name="city" label="City" required />
-            <Label name="mobile" label="Mobile" required />
-            <Label name="email" label="Email" type="email" required />
-            <label className="text-sm">
-              <span className="text-muted">Message</span>
-              <textarea name="message" className="mt-1 min-h-28 w-full rounded-xl border border-line px-3 py-2" />
-            </label>
-            <label className="text-sm">
-              <span className="text-muted">Logo, optional, under 120 KB</span>
-              <input name="logo" type="file" accept="image/*" className="mt-1 block w-full text-sm" />
-            </label>
-            <button type="submit" disabled={busy} className="min-h-12 rounded-xl bg-green px-4 font-semibold text-green-ink">{busy ? "Sending…" : "Send request"}</button>
-          </>
-        )}
-      </form>
-    </main>
-  );
-}
-
-function Label({ name, label, type = "text", required = false }: { name: string; label: string; type?: string; required?: boolean }) {
-  return (
-    <label className="text-sm">
-      <span className="text-muted">{label}</span>
-      <input name={name} type={type} required={required} className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" />
-    </label>
+    <PublicPage say={say} scene="platform" title={t("Bring your school", "अपना स्कूल जोड़ें")} sub={t("One short form. We call you back.", "एक छोटा फ़ॉर्म। फिर हम फ़ोन करेंगे।")}>
+      {sent ? (
+        <div className="rounded-card bg-surface p-5 shadow-lift">
+          <h2 className="text-2xl text-green">{t("Request received", "अनुरोध मिल गया")}</h2>
+          <p className="mt-2 text-lg leading-snug">{t("We will call the number you gave, check the school, and give you its Organization ID and office login.", "हम आपके दिए नंबर पर फ़ोन करेंगे, स्कूल जाँचेंगे, और Organization ID व दफ़्तर का लॉगिन देंगे।")}</p>
+          <Link to="/" className="mt-4 inline-flex min-h-12 items-center font-semibold text-blue">{t("Back to the first page", "पहले पेज पर जाएँ")}</Link>
+        </div>
+      ) : (
+        <form className="grid gap-3.5 rounded-card bg-surface p-5 shadow-lift" onSubmit={(event) => void submit(event)}>
+          <Field label={t("School name", "स्कूल का नाम")} name="schoolName" required autoComplete="organization" />
+          <Field label={t("Principal name", "प्रधानाचार्य का नाम")} name="principalName" required autoComplete="name" />
+          <Field label={t("City or village", "शहर या गाँव")} name="city" required autoComplete="address-level2" />
+          <Field label={t("Mobile", "मोबाइल")} name="mobile" required inputMode="tel" autoComplete="tel" />
+          <Field label={t("Email", "ईमेल")} name="email" type="email" required autoComplete="email" />
+          <details className="rounded-xl bg-sunk px-3.5">
+            <summary className="flex min-h-12 items-center font-semibold text-blue">{t("Add a logo or a message", "लोगो या संदेश जोड़ें")}</summary>
+            <div className="grid gap-3 pb-4">
+              <Area label={t("Message", "संदेश")} name="message" />
+              <label className="text-[0.95rem]"><span className="font-medium">{t("Logo, under 120 KB", "लोगो, 120 KB से छोटा")}</span><input name="logo" type="file" accept="image/*" className="mt-1 block w-full text-sm" /></label>
+            </div>
+          </details>
+          <Btn type="submit" disabled={busy} className="min-h-14 text-lg">{busy ? t("Sending…", "भेज रहे हैं…") : t("Send request", "अनुरोध भेजें")}</Btn>
+          <p className="text-sm text-muted">{t("The school opens in the app only after we approve the request.", "अनुरोध मंज़ूर होने के बाद ही स्कूल ऐप में खुलता है।")}</p>
+        </form>
+      )}
+    </PublicPage>
   );
 }
 

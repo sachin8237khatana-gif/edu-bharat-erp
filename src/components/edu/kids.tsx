@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, Eraser, Star, Volume2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { classStars, kidStars, saveStars } from "@/lib/edubharat/power-api";
 import { isSmall } from "@/lib/edubharat/power";
-import { Btn, Card, Empty, PageTitle, Pick, Waiting } from "./bits";
+import { Btn, Card, Empty, PageTitle, Pick, SceneHead, Waiting } from "./bits";
 import { DECKS, RHYMES, type Deck, type KidCard } from "./kids-data";
 import { useCampus } from "./provider";
 import { useLoad, useT } from "./use-load";
@@ -71,13 +71,7 @@ export function PlayDesk() {
   const total = DECKS.reduce((sum, deck) => sum + got(`${deck.id}-learn`) + got(`${deck.id}-find`) + got(`${deck.id}-trace`), 0);
   return (
     <div>
-      <header className="relative -mx-4 -mt-4 mb-4 overflow-hidden md:mx-0 md:mt-0 md:rounded-card">
-        <img src="/photos/blocks.webp" alt="" className="h-44 w-full object-cover object-[60%_55%]" />
-        <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-[#17224d] to-transparent px-4 pt-14 pb-3 text-white">
-          <h1 className="text-3xl">{t("Listen and play", "सुनो और खेलो")}</h1>
-          <p className="flex items-center gap-1.5 text-lg font-semibold"><Star aria-hidden className="h-5 w-5 fill-yellow text-yellow" />{total} {t("stars", "सितारे")}</p>
-        </div>
-      </header>
+      <SceneHead scene="play" title={t("Listen and play", "सुनो और खेलो")}><span className="flex items-center gap-1.5 text-lg font-semibold"><Star aria-hidden className="h-6 w-6 fill-yellow text-[#8a5a00]" />{total} {t("stars", "सितारे")}</span></SceneHead>
       {voice === "none" ? <p className="mb-3 rounded-card bg-yellow-tint p-3 text-sm">{t("This phone's browser cannot speak. Open the app in Chrome.", "इस फ़ोन का ब्राउज़र बोल नहीं सकता। ऐप को Chrome में खोलें।")}</p> : null}
       {voice === "no-hindi" ? <p className="mb-3 rounded-card bg-yellow-tint p-3 text-sm">{t("This phone has no Hindi voice. Add Hindi in the phone's Text-to-speech settings.", "इस फ़ोन में हिंदी आवाज़ नहीं है। फ़ोन की Text-to-speech सेटिंग में हिंदी जोड़ें।")}</p> : null}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

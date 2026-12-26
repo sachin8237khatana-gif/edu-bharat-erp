@@ -1,12 +1,13 @@
-import { ChevronDown } from "lucide-react";
-import { useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { ChevronDown, type LucideIcon } from "lucide-react";
+import { createContext, useContext, useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { inr } from "@/lib/edubharat/domain";
+import { EmptyArt, Scene, type SceneName } from "./art";
 
 export function rupees(paise: number) {
   return inr(paise);
 }
 
-const field = "mt-1 w-full rounded-xl border border-line bg-sunk px-3 text-ink";
+const field = "mt-1 w-full rounded-xl border border-line bg-sunk px-3.5 text-ink";
 
 export function Btn({
   kind = "primary",
@@ -22,24 +23,24 @@ export function Btn({
   return (
     <button
       {...props}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[0.95rem] font-semibold transition active:scale-[0.97] disabled:opacity-45 disabled:active:scale-100 ${look} ${className}`}
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4.5 text-[0.95rem] font-semibold transition active:scale-[0.97] disabled:opacity-45 disabled:active:scale-100 ${look} ${className}`}
     />
   );
 }
 
 export function Field({ label, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
   return (
-    <label className="block text-sm">
-      <span className="text-muted">{label}</span>
-      <input {...props} className={`${field} min-h-11`} />
+    <label className="block text-[0.95rem]">
+      <span className="font-medium">{label}</span>
+      <input {...props} className={`${field} min-h-12`} />
     </label>
   );
 }
 
 export function Area({ label, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string }) {
   return (
-    <label className="block text-sm">
-      <span className="text-muted">{label}</span>
+    <label className="block text-[0.95rem]">
+      <span className="font-medium">{label}</span>
       <textarea {...props} className={`${field} min-h-24 py-2`} />
     </label>
   );
@@ -47,9 +48,9 @@ export function Area({ label, ...props }: TextareaHTMLAttributes<HTMLTextAreaEle
 
 export function Pick({ label, items, value, onChange }: { label: string; items: readonly (readonly [string, string])[]; value: string; onChange: (value: string) => void }) {
   return (
-    <label className="block text-sm">
-      <span className="text-muted">{label}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)} className={`${field} min-h-11`}>
+    <label className="block text-[0.95rem]">
+      <span className="font-medium">{label}</span>
+      <select value={value} onChange={(event) => onChange(event.target.value)} className={`${field} min-h-12`}>
         {items.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
       </select>
     </label>
@@ -65,15 +66,21 @@ export function Check({ label, on, onChange }: { label: ReactNode; on: boolean; 
   );
 }
 
-/** A photo strip with the page's name on it. The photo is decoration, so a slow network still shows the words. */
-export function PhotoHead({ photo, title, children }: { photo: string; title: string; children?: ReactNode }) {
+/** The section that is open. The shell sets it, and the page's title shows the same coloured picture as the menu. */
+export const OpenSection = createContext<{ icon: LucideIcon; hue: string } | null>(null);
+
+export function IconTile({ icon: Icon, hue, className = "h-11 w-11 rounded-[0.9rem]" }: { icon: LucideIcon; hue: string; className?: string }) {
+  return <span aria-hidden className={`grid shrink-0 place-items-center text-white ${className}`} style={{ background: hue }}><Icon className="h-[52%] w-[52%]" strokeWidth={2.1} /></span>;
+}
+
+/** A drawn strip with the page's name on it. The drawing keeps its left side clear for the words. */
+export function SceneHead({ scene, title, children }: { scene: SceneName; title: string; children?: ReactNode }) {
   return (
-    <header className="relative -mx-4 -mt-4 mb-4 overflow-hidden bg-cover-deep text-white md:mx-0 md:mt-0 md:rounded-card">
-      <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover" />
-      <span aria-hidden className="absolute inset-0 bg-linear-to-t from-[#0c3a2a] via-[#0c3a2a]/60 to-transparent" />
-      <div className="relative px-4 pt-20 pb-4 md:px-6">
-        <h1 className="text-[1.75rem] leading-tight">{title}</h1>
-        {children ? <div className="mt-1 max-w-xl text-white/95">{children}</div> : null}
+    <header className="relative -mx-4 -mt-4 mb-4 min-h-40 overflow-hidden text-[#17224d] md:mx-0 md:mt-0 md:rounded-card">
+      <Scene name={scene} className="absolute inset-0 h-full w-full" />
+      <div className="relative max-w-[56%] px-4 pt-5 pb-4 md:px-6">
+        <h1 className="text-[1.75rem] leading-[1.1]">{title}</h1>
+        {children ? <div className="mt-1.5 leading-snug">{children}</div> : null}
       </div>
     </header>
   );
@@ -100,11 +107,15 @@ export function Fold({ title, hint, open = false, children }: { title: string; h
 }
 
 export function PageTitle({ eyebrow, title, children }: { eyebrow?: string; title: string; children?: ReactNode }) {
+  const here = useContext(OpenSection);
   return (
-    <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-[1.75rem] leading-tight">{title}</h1>
-        {eyebrow ? <p className="text-sm text-muted">{eyebrow}</p> : null}
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-3">
+        {here ? <IconTile icon={here.icon} hue={here.hue} /> : null}
+        <div className="min-w-0">
+          <h1 className="text-[1.65rem] leading-[1.15]">{title}</h1>
+          {eyebrow ? <p className="text-sm text-muted">{eyebrow}</p> : null}
+        </div>
       </div>
       {children}
     </div>
@@ -145,13 +156,14 @@ export function Badge({ children, tone = "plain" }: { children: ReactNode; tone?
 
 export function Stat({ label, value, tone = "plain", onClick }: { label: string; value: ReactNode; tone?: Tone; onClick?: () => void }) {
   const text = { green: "text-green", red: "text-berry", yellow: "text-marigold", blue: "text-blue", plain: "text-ink" }[tone];
+  const ground = { green: "bg-mint", red: "bg-red-tint", yellow: "bg-yellow-tint", blue: "bg-blue-tint", plain: "bg-surface shadow-lift" }[tone];
   const body = (
     <>
       <span className={`block text-[1.6rem] leading-none font-bold tabular-nums ${text}`}>{value}</span>
-      <span className="mt-1 block text-sm leading-tight text-muted">{label}</span>
+      <span className={`mt-1 block text-sm leading-tight ${tone === "plain" ? "text-muted" : "text-ink"}`}>{label}</span>
     </>
   );
-  const look = "flex flex-col items-start rounded-card bg-surface p-3 text-left shadow-lift";
+  const look = `flex flex-col items-start rounded-card p-3.5 text-left ${ground}`;
   return onClick ? <button type="button" onClick={onClick} className={`${look} transition active:scale-[0.98]`}>{body}</button> : <div className={look}>{body}</div>;
 }
 
@@ -171,7 +183,7 @@ export function Tabs<T extends string>({ items, value, onChange }: { items: read
           role="tab"
           aria-selected={value === id}
           onClick={() => onChange(id)}
-          className={`min-h-11 shrink-0 rounded-xl px-4 text-[0.95rem] font-semibold transition active:scale-[0.97] ${value === id ? "border border-navy bg-navy text-white" : "border border-line bg-surface text-muted"}`}
+          className={`min-h-11 shrink-0 rounded-full px-4.5 text-[0.95rem] font-semibold transition active:scale-[0.97] ${value === id ? "border border-navy bg-navy text-white" : "border border-line bg-surface text-muted"}`}
         >
           {label}
         </button>
@@ -182,8 +194,9 @@ export function Tabs<T extends string>({ items, value, onChange }: { items: read
 
 export function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-card border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
-      <p>{children}</p>
+    <div className="rounded-card bg-surface px-4 py-5 text-center text-muted shadow-lift">
+      <EmptyArt />
+      <p className="mx-auto max-w-sm">{children}</p>
       {action ? <div className="mt-3">{action}</div> : null}
     </div>
   );
@@ -235,27 +248,32 @@ export function Monogram({ name }: { name: string }) {
     .join("")
     .toUpperCase();
   return (
-    <div aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-blue-tint font-semibold text-blue">
+    <div aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full font-semibold text-white" style={{ background: subjectColor(name) }}>
       {letters}
     </div>
   );
 }
 
-/** The first screen: the school's own photo under a green cover, with a notebook label that says whose desk this is. */
-export function Cover({ lines, photo = "/photos/classroom.webp", children }: { lines: [string, string][]; photo?: string; children?: ReactNode }) {
+/** The first screen of a desk: a greeting in the sky over that person's own scene, or over the school's photo when it has one. */
+export function Welcome({ scene, photo, hi, name, sub, facts }: { scene: SceneName; photo?: string; hi: boolean; name: string; sub: string; facts: [string, string][] }) {
   return (
-    <section className="relative -mx-4 -mt-4 mb-4 overflow-hidden bg-cover px-4 pt-14 pb-5 text-white md:mx-0 md:mt-0 md:rounded-card md:px-6">
-      <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover" />
-      <span aria-hidden className="absolute inset-0 bg-linear-to-t from-cover via-cover/70 to-cover/20" />
-      <dl className="notebook-label relative mx-auto grid max-w-xl grid-cols-2 gap-x-4 px-6 pt-4 pb-5">
-        {lines.map(([label, value], index) => (
-          <div key={label} className={`flex min-w-0 items-baseline gap-2 border-b border-[#9fb0dd] pt-2 pb-0.5 ${index === 0 || value.length > 14 ? "col-span-2" : ""}`}>
-            <dt className="shrink-0 text-sm text-[#56617f]">{label}</dt>
-            <dd className={`min-w-0 flex-1 truncate font-semibold ${index === 0 ? "text-xl" : ""}`}>{value}</dd>
+    <section className="-mx-4 -mt-4 mb-4 md:mx-0 md:mt-0">
+      <div className={`relative h-48 overflow-hidden md:h-60 md:rounded-card ${photo ? "bg-cover text-white" : "text-[#17224d]"}`}>
+        {photo ? <><img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover" /><span aria-hidden className="absolute inset-0 bg-linear-to-r from-[#0c2f24]/90 via-[#0c2f24]/55 to-transparent" /></> : <Scene name={scene} className="absolute inset-0 h-full w-full" />}
+        <div className="relative max-w-[54%] px-4 pt-5 md:px-7 md:pt-9">
+          <p className="text-lg leading-tight">{hi ? "नमस्ते" : "Namaste"}</p>
+          <p className="line-clamp-2 text-[1.75rem] leading-[1.1] font-bold text-balance break-words md:text-4xl">{name}</p>
+          <p className="mt-1 line-clamp-2 leading-snug">{sub}</p>
+        </div>
+      </div>
+      <dl className="relative mx-4 -mt-6 flex divide-x divide-line rounded-card bg-surface py-2.5 text-ink shadow-lift md:max-w-2xl">
+        {facts.map(([label, value]) => (
+          <div key={label} className="min-w-0 flex-auto px-1.5 text-center">
+            <dt className="text-[0.8rem] leading-tight text-muted">{label}</dt>
+            <dd className="truncate leading-tight font-semibold tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>
-      {children ? <div className="relative">{children}</div> : null}
     </section>
   );
 }

@@ -60,7 +60,10 @@ Web platform for students, parents, teachers, school offices and the platform te
 
 ## Studio and the first page
 
-- The first page is in Hindi and English. Its register is a working example: a tap changes the parent's phone, the principal's screen and the month's record. The names and numbers are made up.
+- The first page is a drawing of the whole school, in Hindi and English. Tapping a room, the bus or the home opens the app's real screen for that work. The pictures are in `public/home/<place>-<en|hi>.webp`, taken from a sample school with made-up names. No attendance is shown there.
+- `src/components/edu/art.tsx` holds every drawing (people, bus, home, school, desk scenes). A desk shows its scene until the school adds its own front photo.
+- `hueOf()` in `nav.ts` gives each section one colour, used in the menu, the home shortcuts and beside the page title.
+- Sign-in, the school request and the admission form are in Hindi and English. The phone remembers the last Organization ID.
 - OMR sheets: up to 60 questions with A to D, two sheets on an A4 page, each with the child's name and a printed code. The phone reads them by camera or from photos, on the phone itself; the photo is not uploaded. A row with two marks is flagged for a person to check. Print at 100% size. Tested with generated photos (tilted, dim, sideways) and a recorded camera picture, not yet with real paper.
 - Whiteboard: pen, highlighter, shapes, text, eraser, undo, five papers, up to 40 pages, PNG. A board is private until the teacher shares it. A live board reaches the class by asking the server every 3 seconds.
 - Slides: five kinds of slide, photos, full screen, print to PDF, and a first draft by AI when a key is set.

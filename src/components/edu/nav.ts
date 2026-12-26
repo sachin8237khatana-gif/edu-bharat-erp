@@ -149,6 +149,16 @@ const desks: Record<Role | "school", RawGroup[]> = {
   ],
 };
 
+/** Every section keeps one colour in the menu, on the home screen and beside its own title, so it can be found without reading. */
+const hues: [string, string][] = [
+  ["#2f62e6", "home today overview people live support ai"], ["#14805a", "fees class academics board leave plans records"], ["#7a45d4", "learn books omr papers exams prompts schools"],
+  ["#d4570c", "homework batches slides daily district content data"], ["#c92f74", "messages photos posters notices admit"], ["#0a7f90", "timetable mywork gov website lessons bus keys"],
+  ["#a86a00", "marks progress results cards print play"], ["#c93344", "absence qpaper staff safety"], ["#4a55c8", "reports session ops ask profile more"],
+];
+export function hueOf(id: string) {
+  return hues.find(([, ids]) => ids.split(" ").includes(id))?.[0] ?? "#2f62e6";
+}
+
 /** Which menu item needs which feature. A feature Edu Bharat switched off for a school leaves its menu. */
 const needs: Record<string, string> = { live: "live", play: "play", photos: "photos", qpaper: "papers", batches: "batches" };
 

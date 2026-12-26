@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { decideAdmission, officeAdmissions, saveAdmissionSettings } from "@/lib/edubharat/platform-api";
 import { platformBills, readVoiceSwitch, saveVoiceSwitch } from "@/lib/edubharat/voice-api";
 import { toast } from "sonner";
-import { CalendarX2, Clock, Images, MessagesSquare, NotebookText, PenLine, Phone, ScanLine, Trophy, Video } from "lucide-react";
-import { Area, Badge, Btn, Card, Cover, Empty, Field, Fold, Monogram, PageTitle, rupees, shortDay, SectionTitle, Stat, Tabs, toneOf } from "./bits";
+import { CalendarX2, ChevronDown, Clock, Images, MessagesSquare, NotebookText, PenLine, Phone, ScanLine, Trophy, Video } from "lucide-react";
+import { Area, Badge, Btn, Card, Empty, Field, Fold, Monogram, PageTitle, rupees, SceneHead, shortDay, SectionTitle, Stat, Tabs, toneOf, Welcome } from "./bits";
+import { groupsFor } from "./nav";
 import { RecentActivity } from "./command-center";
 import { AttendanceStrip, LearnerSwitch, SampleBanner } from "./student";
 import { useCampus } from "./provider";
@@ -118,13 +119,9 @@ export function ParentDesk({ section }: { section: string }) {
   return (
     <div>
       <h1 className="sr-only">{hi ? "घर" : "Home"}</h1>
-      <Cover photo={photo} lines={[[hi ? "नाम" : "Name", child.name], [hi ? "कक्षा" : "Class", `${child.classLabel} ${child.section}`], [hi ? "रोल नं." : "Roll no.", child.rollNo || "—"], [hi ? "बोर्ड" : "Board", child.boardId.toUpperCase()], [hi ? "सत्र" : "Session", school.academicYear]]} />
+      <Welcome scene="home" photo={photo} hi={hi} name={child.name} sub={school.appDisplayName || school.name} facts={[[hi ? "कक्षा" : "Class", `${child.classLabel} ${child.section}`], [hi ? "रोल नं." : "Roll no.", child.rollNo || "–"], [hi ? "बोर्ड" : "Board", child.boardId.toUpperCase()], [hi ? "सत्र" : "Session", school.academicYear]]} />
       <div className="mb-3 empty:hidden"><LearnerSwitch /></div>
-      <Card>
-        <h2 className="mb-2 text-lg">{hi ? "हाज़िरी" : "Attendance"}</h2>
-        <AttendanceStrip learnerId={child.id} />
-      </Card>
-      <div className={`mt-3 flex items-center justify-between gap-3 rounded-card p-4 ${due.length ? "bg-yellow-tint" : "bg-mint"}`}>
+      <div className={`flex items-center justify-between gap-3 rounded-card p-4 ${due.length ? "bg-yellow-tint" : "bg-mint"}`}>
         <div>
           <p className="text-sm">{due.length ? (hi ? "बाक़ी फीस" : "Fee to pay") : hi ? "फीस" : "Fees"}</p>
           <p className="text-2xl leading-tight font-bold tabular-nums">{due.length ? rupees(dueTotal) : hi ? "कुछ बाक़ी नहीं" : "Nothing due"}</p>
@@ -132,11 +129,15 @@ export function ParentDesk({ section }: { section: string }) {
         <Btn kind={due.length ? "primary" : "line"} onClick={() => setSection("fees")}>{hi ? "फीस देखें" : "See fees"}</Btn>
       </div>
       <Tiles items={[
-        { id: "leave", label: hi ? "छुट्टी भेजें" : "Send leave", icon: CalendarX2, tone: "red" as const, feature: "" },
-        { id: "live", label: hi ? "लाइव कक्षा" : "Live classes", icon: Video, tone: "blue" as const, feature: "live" },
-        { id: "exams", label: hi ? "रिपोर्ट कार्ड" : "Report card", icon: Trophy, tone: "green" as const, feature: "" },
-        { id: "photos", label: hi ? "स्कूल की तस्वीरें" : "School photos", icon: Images, tone: "yellow" as const, feature: "photos" },
+        { id: "leave", label: hi ? "छुट्टी भेजें" : "Send leave", icon: CalendarX2, feature: "" },
+        { id: "live", label: hi ? "लाइव कक्षा" : "Live classes", icon: Video, feature: "live" },
+        { id: "exams", label: hi ? "रिपोर्ट कार्ड" : "Report card", icon: Trophy, feature: "" },
+        { id: "photos", label: hi ? "स्कूल की तस्वीरें" : "School photos", icon: Images, feature: "photos" },
       ].filter((item) => !(ws.offFeatures ?? []).includes(item.feature))} />
+      <Card>
+        <h2 className="mb-2 text-lg">{hi ? "हाज़िरी" : "Attendance"}</h2>
+        <AttendanceStrip learnerId={child.id} />
+      </Card>
       {homework.length ? <SectionTitle title={hi ? "गृहकार्य" : "Homework"} /> : null}
       {homework.length ? (
         <Card>
@@ -365,7 +366,7 @@ export function TeacherDesk({ section }: { section: string }) {
   return (
     <div>
       <h1 className="sr-only">{hi ? "घर" : "Home"}</h1>
-      <Cover photo={photo} lines={[[hi ? "शिक्षक" : "Teacher", ws.profile.displayName], [hi ? "स्कूल" : "School", school.appDisplayName || school.name], [hi ? "सत्र" : "Session", school.academicYear]]} />
+      <Welcome scene="teacher" photo={photo} hi={hi} name={ws.profile.displayName} sub={school.appDisplayName || school.name} facts={[[hi ? "विद्यार्थी" : "Students", String(ws.learners.filter((row) => row.schoolId === school.id).length)], [hi ? "कक्षाएँ" : "Classes", String(new Set(ws.learners.filter((row) => row.schoolId === school.id).map((row) => row.classLabel)).size)], [hi ? "सत्र" : "Session", school.academicYear]]} />
       <button type="button" onClick={() => setSection("class")} className="block w-full rounded-card bg-navy p-4 text-left text-white transition active:scale-[0.99]">
         <span className="flex items-baseline justify-between gap-3">
           <span className="text-xl font-semibold">{marked >= mine.length && mine.length ? (hi ? "हाज़िरी पूरी हुई" : "Attendance is done") : hi ? "हाज़िरी लगाएँ" : "Take attendance"}</span>
@@ -379,14 +380,14 @@ export function TeacherDesk({ section }: { section: string }) {
         <Stat label={hi ? "दिया गृहकार्य" : "Homework given"} value={ws.homework.filter((item) => item.schoolId === school.id).length} onClick={() => setSection("homework")} />
       </div>
       <Tiles items={[
-        { id: "live", label: hi ? "लाइव कक्षा" : "Live classes", icon: Video, tone: "blue" as const, feature: "live" },
-        { id: "qpaper", label: hi ? "प्रश्न पत्र" : "Question paper", icon: NotebookText, tone: "yellow" as const, feature: "papers" },
-        { id: "exams", label: hi ? "रिपोर्ट कार्ड" : "Report cards", icon: Trophy, tone: "green" as const, feature: "" },
-        { id: "board", label: hi ? "व्हाइटबोर्ड" : "Whiteboard", icon: PenLine, tone: "green" as const, feature: "" },
-        { id: "omr", label: hi ? "ओएमआर शीट" : "OMR sheets", icon: ScanLine, tone: "blue" as const, feature: "" },
-        { id: "messages", label: hi ? "अभिभावकों के संदेश" : "Parents' messages", icon: MessagesSquare, tone: "red" as const, feature: "" },
-        { id: "mywork", label: hi ? "मेरा काम" : "My periods and leave", icon: Clock, tone: "blue" as const, feature: "" },
-        { id: "leave", label: hi ? "छुट्टी के नोट" : "Leave notes", icon: CalendarX2, tone: "yellow" as const, feature: "" },
+        { id: "live", label: hi ? "लाइव कक्षा" : "Live classes", icon: Video, feature: "live" },
+        { id: "qpaper", label: hi ? "प्रश्न पत्र" : "Question paper", icon: NotebookText, feature: "papers" },
+        { id: "exams", label: hi ? "रिपोर्ट कार्ड" : "Report cards", icon: Trophy, feature: "" },
+        { id: "board", label: hi ? "व्हाइटबोर्ड" : "Whiteboard", icon: PenLine, feature: "" },
+        { id: "omr", label: hi ? "ओएमआर शीट" : "OMR sheets", icon: ScanLine, feature: "" },
+        { id: "messages", label: hi ? "अभिभावकों के संदेश" : "Parents' messages", icon: MessagesSquare, feature: "" },
+        { id: "mywork", label: hi ? "मेरा काम" : "My periods and leave", icon: Clock, feature: "" },
+        { id: "leave", label: hi ? "छुट्टी के नोट" : "Leave notes", icon: CalendarX2, feature: "" },
       ].filter((item) => !(ws.offFeatures ?? []).includes(item.feature))} />
       <SectionTitle title={hi ? "कक्षा के लिए नोट" : "Notes for the class"} />
       <Card>
@@ -464,7 +465,7 @@ export function SchoolDesk({ section }: { section: string }) {
   return (
     <div>
       <h1 className="sr-only">{hi ? "घर" : "Home"}</h1>
-      <Cover photo={photo} lines={[[hi ? "स्कूल" : "School", school.name], [hi ? "ऑर्ग. आईडी" : "Org. ID", formatOrgCode(school.orgCode) || "—"], [hi ? "सत्र" : "Session", school.academicYear], [hi ? "बोर्ड" : "Board", school.boardId.toUpperCase()], [hi ? "ज़िला" : "District", school.district]]} />
+      <Welcome scene="school" photo={photo} hi={hi} name={school.name} sub={school.district} facts={[["ID", formatOrgCode(school.orgCode) || "–"], [hi ? "विद्यार्थी" : "Students", String(learners.length)], [hi ? "बोर्ड" : "Board", school.boardId.toUpperCase()], [hi ? "सत्र" : "Session", school.academicYear]]} />
       {school.sample && !school.sampleAck ? <SampleBanner /> : null}
       <OfficeNotices schoolId={school.id} unreadOnly />
       <PrincipalHome />
@@ -511,7 +512,7 @@ function WatchList() {
   if (!rows.length) return null;
   return (
     <>
-      <SectionTitle title="Parents to call" />
+      <SectionTitle title={ws.profile.language === "hi" ? "इन्हें फ़ोन करें" : "Parents to call"} />
       <div className="rounded-card bg-surface px-4 shadow-lift">
         {rows.slice(0, 8).map((row) => (
           <div key={row.id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-0">
@@ -537,6 +538,8 @@ function People() {
   const [query, setQuery] = useState("");
   const [inviteLearner, setInviteLearner] = useState("");
   const [tab, setTab] = useState<"students" | "admit" | "invite">("students");
+  const hi = ws.profile.language === "hi";
+  const t = (en: string, hindi: string) => (hi ? hindi : en);
   if (!school) return null;
   const people = ws.learners.filter((learner) => {
     if (learner.schoolId !== school.id) return false;
@@ -545,12 +548,12 @@ function People() {
   });
   return (
     <div>
-      <div className="no-print"><PageTitle title="People" /></div>
-      <Tabs items={[["students", "Students"], ["admit", "Add student"], ["invite", "Login codes"]] as const} value={tab} onChange={setTab} />
-      {tab === "students" ? <Field label="Find a student" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, class, or roll" /> : null}
+      <div className="no-print"><PageTitle title={t("People", "लोग")} /></div>
+      <Tabs items={[["students", t("Students", "विद्यार्थी")], ["admit", t("Add student", "नया जोड़ें")], ["invite", t("Login codes", "लॉगिन कोड")]] as const} value={tab} onChange={setTab} />
+      {tab === "students" ? <Field label={t("Find a student", "विद्यार्थी खोजें")} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("Name, class, or roll", "नाम, कक्षा या रोल नंबर")} /> : null}
       {tab === "students" ? (
         <>
-          <p className="my-2 text-sm text-muted">{people.length} found{people.length > 40 ? ". Showing the first 40, so search by name for the rest" : ""}.</p>
+          <p className="my-2 text-sm text-muted">{hi ? `${people.length} मिले${people.length > 40 ? "। पहले 40 दिख रहे हैं, बाक़ी नाम से खोजें" : ""}।` : `${people.length} found${people.length > 40 ? ". Showing the first 40, so search by name for the rest" : ""}.`}</p>
           <div className="overflow-hidden rounded-card bg-surface shadow-lift">
             {people.slice(0, 40).map((learner) => (
               <details key={learner.id} className="group border-b border-line last:border-0">
@@ -558,43 +561,44 @@ function People() {
                   <Monogram name={learner.name} />
                   <span className="min-w-0 flex-1">
                     <span className="block leading-tight font-semibold">{learner.name}</span>
-                    <span className="block text-sm text-muted">Class {learner.classLabel}-{learner.section}, roll {learner.rollNo || "not set"}</span>
+                    <span className="block text-sm text-muted">{hi ? `कक्षा ${learner.classLabel}-${learner.section}, रोल ${learner.rollNo || "नहीं लिखा"}` : `Class ${learner.classLabel}-${learner.section}, roll ${learner.rollNo || "not set"}`}</span>
                   </span>
+                  <ChevronDown aria-hidden className="h-5 w-5 shrink-0 text-muted transition group-open:rotate-180" />
                 </summary>
                 <div className="bg-sunk px-4 py-3 text-sm">
-                  <p>Guardian: {learner.guardianName || "not set"}{learner.guardianPhone ? `, ${learner.guardianPhone}` : ""}</p>
-                  <p className="text-muted">Consent recorded on {learner.consentOn}</p>
+                  <p>{t("Guardian", "अभिभावक")}: {learner.guardianName || t("not set", "नहीं लिखा")}{learner.guardianPhone ? `, ${learner.guardianPhone}` : ""}</p>
+                  <p className="text-muted">{t("Consent recorded on", "सहमति की तारीख़")} {learner.consentOn}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {learner.guardianPhone ? <a href={`tel:${learner.guardianPhone}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-4 font-semibold"><Phone aria-hidden className="h-4 w-4" />Call</a> : null}
-                    <Btn kind="line" onClick={() => { setInviteLearner(learner.id); setTab("invite"); }}>Login code</Btn>
+                    {learner.guardianPhone ? <a href={`tel:${learner.guardianPhone}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-4 font-semibold"><Phone aria-hidden className="h-4 w-4" />{t("Call", "फ़ोन करें")}</a> : null}
+                    <Btn kind="line" onClick={() => { setInviteLearner(learner.id); setTab("invite"); }}>{t("Login code", "लॉगिन कोड")}</Btn>
                     <Btn kind="line" className="text-berry" onClick={() => {
                       if (!window.confirm(`Remove ${learner.name} from this school? Attendance, fees and marks of this child are removed too.`)) return;
                       void save({ type: "learner.remove", schoolId: school.id, learnerId: learner.id });
-                    }}>Remove</Btn>
+                    }}>{t("Remove", "हटाएँ")}</Btn>
                   </div>
                 </div>
               </details>
             ))}
           </div>
-          {!people.length ? <Empty>No student matches this search.</Empty> : null}
+          {!people.length ? <Empty>{t("No student matches this search.", "इस खोज से कोई विद्यार्थी नहीं मिला।")}</Empty> : null}
         </>
       ) : null}
       {tab === "admit" ? <>
       <Card>
-        <h2 className="text-lg">Admit</h2>
+        <h2 className="text-lg">{t("Admit", "प्रवेश")}</h2>
         <div className="mt-2 grid gap-2 md:grid-cols-2">
-          <Field label="Student" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
-          <Field label="Class" value={form.classLabel} onChange={(event) => setForm({ ...form, classLabel: event.target.value })} />
-          <Field label="Section" value={form.section} onChange={(event) => setForm({ ...form, section: event.target.value })} />
-          <Field label="Roll" value={form.rollNo} onChange={(event) => setForm({ ...form, rollNo: event.target.value })} />
-          <Field label="Guardian" value={form.guardianName} onChange={(event) => setForm({ ...form, guardianName: event.target.value })} />
-          <Field label="Phone" value={form.guardianPhone} onChange={(event) => setForm({ ...form, guardianPhone: event.target.value })} />
+          <Field label={t("Student", "विद्यार्थी का नाम")} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+          <Field label={t("Class", "कक्षा")} value={form.classLabel} onChange={(event) => setForm({ ...form, classLabel: event.target.value })} />
+          <Field label={t("Section", "वर्ग")} value={form.section} onChange={(event) => setForm({ ...form, section: event.target.value })} />
+          <Field label={t("Roll", "रोल नंबर")} value={form.rollNo} onChange={(event) => setForm({ ...form, rollNo: event.target.value })} />
+          <Field label={t("Guardian", "अभिभावक")} value={form.guardianName} onChange={(event) => setForm({ ...form, guardianName: event.target.value })} />
+          <Field label={t("Phone", "मोबाइल")} value={form.guardianPhone} onChange={(event) => setForm({ ...form, guardianPhone: event.target.value })} />
         </div>
         <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" checked={form.consent} onChange={(event) => setForm({ ...form, consent: event.target.checked })} />
-          Guardian has been told what the school stores and has agreed.
+          {t("Guardian has been told what the school stores and has agreed.", "अभिभावक को बताया है कि स्कूल क्या जानकारी रखता है और वे सहमत हैं।")}
         </label>
-        <Btn className="mt-2" onClick={() => void save({ type: "learner.admit", schoolId: school.id, ...form })}>Save student</Btn>
+        <Btn className="mt-2" onClick={() => void save({ type: "learner.admit", schoolId: school.id, ...form })}>{t("Save student", "विद्यार्थी सहेजें")}</Btn>
       </Card>
       <RegisterScan />
       </> : null}
@@ -744,6 +748,7 @@ export function PlatformDesk({ section }: { section: string }) {
   const { ws, save } = useCampus();
   const [prices, setPrices] = useState<Record<string, string>>({});
   const counts = ws.platformCounts;
+  const hi = ws.profile.language === "hi";
   if (!ws.profile.isPlatformAdmin) {
     return <p>This account is not a platform administrator.</p>;
   }
@@ -767,7 +772,7 @@ export function PlatformDesk({ section }: { section: string }) {
   }
   if (section === "schools") return <SchoolControls />;
   if (section === "ai") return <AiControl />;
-  if (section === "keys") return <ServiceKeys />;
+  if (section === "keys") return <><ServiceKeys /><div className="mt-4"><CallSwitch /></div></>;
   if (section === "prompts") return <AiSettings />;
   if (section === "district") return <DistrictPulse />;
   if (section === "support") return <DailyDesk />;
@@ -793,14 +798,9 @@ export function PlatformDesk({ section }: { section: string }) {
   }
   return (
     <div>
-      <PageTitle title="Edu Bharat today" />
-      <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-4">
-        <Stat label="Schools" value={`${counts?.schools ?? 0}`} />
-        <Stat label="Students" value={`${counts?.learners ?? 0}`} />
-        <Stat label="Staff" value={`${counts?.staff ?? 0}`} />
-        <Stat label="Founding schools" value={`${counts?.founding ?? 0}/10`} />
-      </div>
-      <CallSwitch />
+      <h1 className="sr-only">Edu Bharat today</h1>
+      <Welcome scene="platform" hi={hi} name={ws.profile.displayName} sub={hi ? "सारे स्कूल एक जगह" : "Every school in one place"} facts={[[hi ? "स्कूल" : "Schools", String(counts?.schools ?? 0)], [hi ? "विद्यार्थी" : "Students", String(counts?.learners ?? 0)], [hi ? "स्टाफ़" : "Staff", String(counts?.staff ?? 0)], [hi ? "शुरुआती" : "Founding", `${counts?.founding ?? 0}/10`]]} />
+      <Tiles items={groupsFor("platform", hi ? "hi" : "en").flatMap((group) => group.items).filter((item) => item.id !== "overview")} />
     </div>
   );
 }
@@ -888,6 +888,7 @@ export function BusCard() {
 
 export function DriverDesk() {
   const { ws, school, save } = useCampus();
+  const hi = ws.profile.language === "hi";
   const [routeId, setRouteId] = useState(ws.buses[0]?.routeId ?? "");
   const [sharing, setSharing] = useState(false);
   const [status, setStatus] = useState("Location is off.");
@@ -913,15 +914,20 @@ export function DriverDesk() {
   if (!school) return null;
   return (
     <div>
-      <PageTitle title="Bus" />
-      <p className="mb-3 text-sm text-muted">Keep this page open while you drive. The phone sends its location. Parents see the same point on the map.</p>
-      {ws.buses.filter((bus) => bus.schoolId === school.id).map((bus) => (
-        <button key={bus.routeId} type="button" className={`mb-2 mr-2 min-h-11 rounded-full border px-3 text-sm ${routeId === bus.routeId ? "border-green bg-mint" : "border-line"}`} onClick={() => setRouteId(bus.routeId)}>
-          {bus.name} · {bus.vehicle}
-        </button>
-      ))}
-      <Btn className="mt-2" onClick={() => setSharing((on) => !on)}>{sharing ? "Stop sharing" : "Start sharing location"}</Btn>
-      <p className="mt-3 text-sm">{status}</p>
+      <SceneHead scene="bus" title={hi ? "बस" : "Bus"}>{hi ? "गाड़ी चलते समय यह पेज खुला रखें।" : "Keep this page open while you drive."}</SceneHead>
+      <Card>
+        <p className="text-muted">{hi ? "कौन सी बस" : "Which bus"}</p>
+        <div className="mt-1 grid gap-2">
+          {ws.buses.filter((bus) => bus.schoolId === school.id).map((bus) => (
+            <button key={bus.routeId} type="button" aria-pressed={routeId === bus.routeId} className={`flex min-h-14 items-center justify-between gap-3 rounded-xl border px-4 text-left ${routeId === bus.routeId ? "border-green bg-mint" : "border-line"}`} onClick={() => setRouteId(bus.routeId)}>
+              <span className="font-semibold">{bus.name}</span><span className="text-muted">{bus.vehicle}</span>
+            </button>
+          ))}
+        </div>
+        <button type="button" onClick={() => setSharing((on) => !on)} className={`mt-4 min-h-20 w-full rounded-card text-xl font-bold transition active:scale-[0.98] ${sharing ? "bg-[#c0273a] text-white" : "bg-green text-green-ink"}`}>{sharing ? (hi ? "जगह दिखाना बंद करें" : "Stop sharing") : hi ? "बस की जगह दिखाएँ" : "Start sharing location"}</button>
+        <p role="status" className="mt-3 text-center tabular-nums">{status}</p>
+        <p className="mt-1 text-center text-sm text-muted">{hi ? "अभिभावकों को यही जगह नक़्शे पर दिखती है।" : "Parents see this same place on the map."}</p>
+      </Card>
     </div>
   );
 }

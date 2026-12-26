@@ -77,8 +77,8 @@ function OfficeMore({ schoolId }: { schoolId: string }) {
         {staff.map((row) => {
           const mark = home.staffToday.find((item) => item.staffId === row.id);
           return (
-            <div key={row.id} className="mt-2 flex flex-wrap items-center gap-2">
-              <span className="text-sm">{row.name} {mark ? `· ${mark.status}` : ""}</span>
+            <div key={row.id} className="mt-2 grid grid-cols-[1fr_auto_auto] items-center gap-2">
+              <span className="min-w-0"><span className="block leading-tight font-semibold">{row.name}</span>{mark ? <span className="text-sm text-muted first-letter:uppercase">{mark.status}</span> : null}</span>
               <Btn kind="line" onClick={() => void markStaffDay({ data: { schoolId, staffId: row.id, status: "present" } }).then(load)}>Present</Btn>
               <Btn kind="line" onClick={() => void markStaffDay({ data: { schoolId, staffId: row.id, status: "absent" } }).then(load)}>Absent</Btn>
             </div>

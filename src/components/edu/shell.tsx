@@ -7,11 +7,11 @@ import { formatOrgCode } from "@/lib/edubharat/org-code";
 import { t } from "@/lib/edubharat/i18n";
 import { isSmall } from "@/lib/edubharat/power";
 import type { Role } from "@/lib/edubharat/types";
-import { Empty, Fold, Mark } from "./bits";
+import { Empty, Fold, IconTile, Mark, OpenSection } from "./bits";
 import { PasswordForm } from "./password";
 import { useCampus } from "./provider";
 import { Sheet } from "./sheet";
-import { groupsFor, roleName, type Group, type Item } from "./nav";
+import { groupsFor, hueOf, roleName, type Group, type Item } from "./nav";
 import { StudentDesk } from "./student";
 import { DriverDesk, ParentDesk, PlatformDesk, SchoolDesk, TeacherDesk } from "./desks";
 
@@ -21,6 +21,7 @@ export function Shell({ section }: { section: string }) {
   const groups = groupsFor(ws.profile.activeRole, lang, { off: ws.offFeatures, small: isSmall(learner?.classLabel ?? "") });
   const items = groups.flatMap((group) => group.items);
   const current = items.some((item) => item.id === section) ? section : (items[0]?.id ?? "home");
+  const Here = items.find((item) => item.id === current)?.icon;
   const bar = items.length > 5 ? items.slice(0, 4) : items;
   const [menu, setMenu] = useState(false);
   const name = school && ws.profile.activeRole !== "platform" ? school.appDisplayName || school.name : "Edu Bharat";
@@ -57,7 +58,7 @@ export function Shell({ section }: { section: string }) {
           <SideNav groups={groups} current={current} />
         </aside>
         <main className="min-w-0 flex-1 px-4 pt-4 pb-28 md:pb-12">
-          <Desk section={current} />
+          <OpenSection.Provider value={Here ? { icon: Here, hue: hueOf(current) } : null}><Desk section={current} /></OpenSection.Provider>
         </main>
       </div>
       <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
@@ -78,7 +79,7 @@ export function Shell({ section }: { section: string }) {
 function BarShape({ icon, label, on, onClick }: { icon: ReactNode; label: string; on: boolean; onClick: () => void }) {
   return (
     <button type="button" aria-current={on ? "page" : undefined} onClick={onClick} className={`flex h-16 min-w-0 flex-col items-center justify-center gap-0.5 ${on ? "text-green" : "text-muted"}`}>
-      <span className={`grid h-8 w-14 place-items-center rounded-full transition-colors ${on ? "bg-mint" : ""}`}>{icon}</span>
+      <span className={`grid h-8 w-14 place-items-center rounded-full transition-colors ${on ? "bg-green text-green-ink" : ""}`}>{icon}</span>
       <span className="max-w-full truncate px-0.5 text-[0.8rem] leading-[1.45] font-semibold">{label}</span>
     </button>
   );
@@ -96,15 +97,14 @@ function MenuGrid({ groups, current, onPick }: { groups: Group[]; current: strin
     <div className="grid gap-5">
       {groups.map((group) => (
         <section key={group.title}>
-          <h3 className="mb-2 text-[0.95rem] text-muted">{group.title}</h3>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          <h3 className="mb-2 text-lg">{group.title}</h3>
+          <div className="grid grid-cols-4 gap-x-1 gap-y-3 rounded-card bg-surface px-2 py-4 shadow-lift sm:grid-cols-5">
             {group.items.map((item) => {
-              const Icon = item.icon;
               const on = item.id === current;
               return (
-                <button key={item.id} type="button" aria-current={on ? "page" : undefined} onClick={() => { setSection(item.id); onPick(); }} className={`flex min-h-24 flex-col items-center justify-center gap-2 rounded-card p-2 text-center text-sm leading-tight font-medium shadow-lift transition active:scale-[0.97] ${on ? "bg-mint text-green" : "bg-surface"}`}>
-                  <Icon aria-hidden className={`h-6 w-6 ${on ? "" : "text-blue"}`} />
-                  {item.label}
+                <button key={item.id} type="button" aria-current={on ? "page" : undefined} onClick={() => { setSection(item.id); onPick(); }} className="flex min-w-0 flex-col items-center gap-1.5 rounded-xl text-center transition active:scale-[0.94]">
+                  <IconTile icon={item.icon} hue={hueOf(item.id)} className={`h-13 w-13 rounded-[1.05rem] ${on ? "ring-3 ring-yellow ring-offset-2 ring-offset-surface" : ""}`} />
+                  <span className={`text-[0.82rem] leading-[1.2] break-words ${on ? "font-bold" : "font-medium"}`}>{item.label}</span>
                 </button>
               );
             })}
@@ -123,11 +123,10 @@ function SideNav({ groups, current }: { groups: Group[]; current: string }) {
         <div key={group.title}>
           <p className="mb-1 px-3 text-sm text-muted">{group.title}</p>
           {group.items.map((item) => {
-            const Icon = item.icon;
             const on = item.id === current;
             return (
               <button key={item.id} type="button" aria-current={on ? "page" : undefined} onClick={() => setSection(item.id)} className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left font-medium ${on ? "bg-mint text-green" : "hover:bg-surface"}`}>
-                <Icon aria-hidden className="h-5 w-5 shrink-0" />
+                <IconTile icon={item.icon} hue={hueOf(item.id)} className="h-7.5 w-7.5 rounded-[0.6rem]" />
                 {item.label}
               </button>
             );

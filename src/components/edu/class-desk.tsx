@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { addExamDay, addPhoto, askLeave, decideLeave, draftPaper, examList, joinLive, leaveList, liveList, openPhoto, paperList, photoList, planLive, removeExamDay, removePaper, removePhoto, reportCard, savePaper, setLive } from "@/lib/edubharat/power-api";
 import { CLASS_ORDER, classSort } from "@/lib/edubharat/power";
-import { Area, Badge, Btn, Card, Check, Empty, Field, Fold, PageTitle, PhotoHead, Pick, shortDay, Tabs, toneOf, Waiting } from "./bits";
+import { Area, Badge, Btn, Card, Check, Empty, Field, Fold, PageTitle, Pick, SceneHead, shortDay, Tabs, toneOf, Waiting } from "./bits";
 import { useCampus } from "./provider";
 import { Sheet } from "./sheet";
 import { fail, shrink, useBusy, useLoad, useT } from "./use-load";
@@ -33,7 +33,7 @@ export function LiveDesk() {
   const change = (id: string, status: "live" | "ended" | "removed", recording = "") => run(async () => { await setLive({ data: { schoolId, id, status, recording } }); await reload(); });
   return (
     <div>
-      <PhotoHead photo="/photos/yellow-room.webp" title={t("Live classes", "लाइव कक्षा")}>{home ? t("Join when your teacher starts the class.", "शिक्षक के शुरू करते ही जुड़ें।") : t("Plan it, start it, and the class gets a message.", "तय करें, शुरू करें, कक्षा को सूचना अपने आप जाएगी।")}</PhotoHead>
+      <SceneHead scene="teacher" title={t("Live classes", "लाइव कक्षा")}>{home ? t("Join when your teacher starts the class.", "शिक्षक के शुरू करते ही जुड़ें।") : t("Plan it, start it, and the class gets a message.", "तय करें, शुरू करें, कक्षा को सूचना अपने आप जाएगी।")}</SceneHead>
       {error ? <Empty>{error}</Empty> : !data ? <Waiting label="Opening live classes" /> : null}
       {now.map((row) => (
         <div key={row.id} className="mb-3 rounded-card bg-navy p-4 text-white">
@@ -266,7 +266,7 @@ export function PaperDesk() {
   );
   return (
     <div>
-      <PhotoHead photo="/photos/books.webp" title={t("Question paper maker", "प्रश्न पत्र बनाएँ")}>{t("Write the chapters. AI writes a first draft for you to check.", "पाठ लिखें। एआई पहला ड्राफ़्ट बनाएगा, आप जाँचें।")}</PhotoHead>
+      <SceneHead scene="office" title={t("Question paper maker", "प्रश्न पत्र बनाएँ")}>{t("Write the chapters. AI writes a first draft for you to check.", "पाठ लिखें। एआई पहला ड्राफ़्ट बनाएगा, आप जाँचें।")}</SceneHead>
       <Card>
         <div className="grid grid-cols-2 gap-2">
           <Pick label={t("Class", "कक्षा")} items={labels.map((label) => [label, hi ? `कक्षा ${label}` : `Class ${label}`] as const)} value={form.classLabel} onChange={(classLabel) => setForm({ ...form, classLabel })} />

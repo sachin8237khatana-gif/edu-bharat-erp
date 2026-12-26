@@ -6,26 +6,27 @@ import { absenceNote, absenceReport, batchDesk, principalHome, promotePreview, p
 import { classSort, percent, weekday } from "@/lib/edubharat/power";
 import { whatsAppLink } from "@/lib/edubharat/office";
 import { markBulk } from "@/lib/edubharat/office-api";
-import { Badge, Btn, Card, Check, Empty, Field, Fold, Monogram, PageTitle, rupees, SectionTitle, shortDay, Stat, Tabs, Waiting } from "./bits";
+import { Badge, Btn, Card, Check, Empty, Field, Fold, IconTile, Monogram, PageTitle, rupees, SectionTitle, shortDay, Stat, Tabs, Waiting } from "./bits";
+import { hueOf } from "./nav";
 import { useCampus } from "./provider";
 import { fail, useBusy, useLoad, useT } from "./use-load";
 
-export function Tiles({ items }: { items: { id: string; label: string; icon: LucideIcon; note?: string; tone: "green" | "red" | "yellow" | "blue" }[] }) {
+/** Shortcuts drawn like a phone's own app icons: one colour, one picture and one or two words each. */
+export function Tiles({ items }: { items: { id: string; label: string; icon: LucideIcon; note?: string }[] }) {
   const { setSection } = useCampus();
-  const looks = { green: "bg-mint text-green", red: "bg-red-tint text-berry", yellow: "bg-yellow-tint text-marigold", blue: "bg-blue-tint text-blue" };
   return (
-    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {items.map(({ id, label, icon: Icon, note, tone }) => (
-        <button key={id} type="button" onClick={() => setSection(id)} className="flex min-h-16 items-center gap-3 rounded-card bg-surface p-3 text-left shadow-lift transition active:scale-[0.98]">
-          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${looks[tone]}`}><Icon aria-hidden className="h-5 w-5" /></span>
-          <span className="min-w-0"><span className="block leading-tight font-semibold">{label}</span>{note ? <span className="block text-sm leading-tight text-muted">{note}</span> : null}</span>
+    <div className="my-3 grid grid-cols-4 gap-x-1 gap-y-3 rounded-card bg-surface px-2 py-4 shadow-lift lg:grid-cols-8">
+      {items.map(({ id, label, icon, note }) => (
+        <button key={id} type="button" onClick={() => setSection(id)} className="flex min-w-0 flex-col items-center gap-1.5 rounded-xl text-center transition active:scale-[0.94]">
+          <IconTile icon={icon} hue={hueOf(id)} className="h-14 w-14 rounded-[1.1rem]" />
+          <span className="text-[0.85rem] leading-[1.2] font-medium break-words">{label}{note ? <span className="block text-muted">{note}</span> : null}</span>
         </button>
       ))}
     </div>
   );
 }
 
-/** The principal's first look: who came, who did not, what money is due, and what is waiting for a yes. */
+/** The principal's first look: what is waiting for a yes, the money, the shortcuts, then the day's attendance. */
 export function PrincipalHome() {
   const { school, setSection, ws } = useCampus();
   const { hi, t } = useT();
@@ -41,6 +42,34 @@ export function PrincipalHome() {
   ].filter(([n]) => Number(n) > 0) as [number, string, string][];
   return (
     <div>
+      {waiting.length ? (
+        <div className="mb-3 rounded-card bg-navy px-4 text-white">
+          {waiting.map(([n, label, section]) => (
+            <button key={section} type="button" onClick={() => setSection(section)} className="flex min-h-14 w-full items-center gap-3 border-b border-white/20 text-left last:border-0">
+              <span className="grid h-8 min-w-8 place-items-center rounded-lg bg-yellow px-1.5 font-bold text-[#17224d] tabular-nums">{n}</span>
+              <span className="flex-1 font-semibold">{label}</span>
+              <span className="text-sm text-white/85">{t("Open", "खोलें")}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="grid grid-cols-2 gap-2">
+        <Stat label={t("Fees this month", "इस महीने की फीस")} value={rupees(data.feeMonth)} tone="green" onClick={() => setSection("fees")} />
+        <Stat label={data.feeLate ? (hi ? `बाक़ी, ${data.feeLate} की तारीख़ निकल गई` : `Due, ${data.feeLate} past the date`) : t("Fees due", "बाक़ी फीस")} value={rupees(data.feeDue)} tone={data.feeDue ? "yellow" : "plain"} onClick={() => setSection("fees")} />
+      </div>
+
+      <Tiles items={[
+        { id: "live", label: t("Live classes", "लाइव कक्षा"), note: data.live ? (hi ? `आज ${data.live}` : `${data.live} today`) : undefined, icon: Video, off: off.includes("live") },
+        { id: "qpaper", label: t("Question paper", "प्रश्न पत्र"), icon: NotebookText, off: off.includes("papers") },
+        { id: "exams", label: t("Report cards", "रिपोर्ट कार्ड"), icon: ClipboardList, off: false },
+        { id: "cards", label: t("ID cards", "पहचान पत्र"), icon: IdCard, off: false },
+        { id: "gov", label: t("Government data", "सरकारी डेटा"), icon: Landmark, off: false },
+        { id: "photos", label: t("School photos", "स्कूल की तस्वीरें"), icon: Images, off: off.includes("photos") },
+        { id: "batches", label: t("Batches", "बैच"), icon: Users, off: off.includes("batches") },
+        { id: "session", label: t("New session", "नया सत्र"), icon: WalletCards, off: false },
+      ].filter((item) => !item.off)} />
+
       <Card>
         <div className="flex items-end justify-between gap-3">
           <div>
@@ -76,23 +105,6 @@ export function PrincipalHome() {
         {unmarked.length && data.hour >= 9 ? <p className="mt-3 rounded-xl bg-yellow-tint p-3 text-sm">{t("No attendance yet from class", "इन कक्षाओं की हाज़िरी नहीं आई:")} {unmarked.map((row) => row.label).join(", ")}</p> : null}
       </Card>
 
-      {waiting.length ? (
-        <div className="mt-3 rounded-card bg-navy px-4 text-white">
-          {waiting.map(([n, label, section]) => (
-            <button key={section} type="button" onClick={() => setSection(section)} className="flex min-h-14 w-full items-center gap-3 border-b border-white/20 text-left last:border-0">
-              <span className="grid h-8 min-w-8 place-items-center rounded-lg bg-yellow px-1.5 font-bold text-[#17224d] tabular-nums">{n}</span>
-              <span className="flex-1 font-semibold">{label}</span>
-              <span className="text-sm text-white/85">{t("Open", "खोलें")}</span>
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <Stat label={t("Fees this month", "इस महीने की फीस")} value={rupees(data.feeMonth)} tone="green" onClick={() => setSection("fees")} />
-        <Stat label={data.feeLate ? (hi ? `बाक़ी, ${data.feeLate} की तारीख़ निकल गई` : `Due, ${data.feeLate} past the date`) : t("Fees due", "बाक़ी फीस")} value={rupees(data.feeDue)} tone={data.feeDue ? "yellow" : "plain"} onClick={() => setSection("fees")} />
-      </div>
-
       <SectionTitle title={t("Most absent in 30 days", "30 दिन में सबसे ज़्यादा अनुपस्थित")}><Btn kind="ghost" onClick={() => setSection("absence")}>{t("See all", "सब देखें")}</Btn></SectionTitle>
       {data.top.length ? (
         <Card>
@@ -106,17 +118,6 @@ export function PrincipalHome() {
         </Card>
       ) : <Empty>{t("Nobody has been absent in this time.", "इस दौरान कोई अनुपस्थित नहीं रहा।")}</Empty>}
 
-      <SectionTitle title={t("Do it now", "अभी करें")} />
-      <Tiles items={[
-        { id: "live", label: t("Live classes", "लाइव कक्षा"), note: data.live ? (hi ? `आज ${data.live}` : `${data.live} today`) : undefined, icon: Video, tone: "blue" as const, off: off.includes("live") },
-        { id: "qpaper", label: t("Question paper", "प्रश्न पत्र"), icon: NotebookText, tone: "yellow" as const, off: off.includes("papers") },
-        { id: "exams", label: t("Report cards", "रिपोर्ट कार्ड"), icon: ClipboardList, tone: "green" as const, off: false },
-        { id: "cards", label: t("ID cards", "पहचान पत्र"), icon: IdCard, tone: "blue" as const, off: false },
-        { id: "gov", label: t("Government data", "सरकारी डेटा"), icon: Landmark, tone: "red" as const, off: false },
-        { id: "photos", label: t("School photos", "स्कूल की तस्वीरें"), icon: Images, tone: "yellow" as const, off: off.includes("photos") },
-        { id: "batches", label: t("Batches", "बैच"), icon: Users, tone: "green" as const, off: off.includes("batches") },
-        { id: "session", label: t("New session", "नया सत्र"), icon: WalletCards, tone: "red" as const, off: false },
-      ].filter((item) => !item.off)} />
       {data.birthdays.length ? <p className="mt-3 rounded-card bg-blue-tint p-4">{t("Birthday today:", "आज जन्मदिन:")} <strong>{data.birthdays.map((row) => `${row.name} (${row.classLabel})`).join(", ")}</strong></p> : null}
     </div>
   );

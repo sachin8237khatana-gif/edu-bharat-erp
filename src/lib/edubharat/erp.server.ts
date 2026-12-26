@@ -144,6 +144,37 @@ export async function saveTimetable(userId: string, input: { schoolId: string; c
   return { ok: true as const, periods: rows.length };
 }
 
+type AutoPlan = { schoolId: string; periods: number; start: string; minutes: number; breakAfter: number; breakMinutes: number; seed: number; save: boolean };
+
+/** A week for every class at once. The draft shows first; saving makes the very same week again from its seed. */
+export async function autoTimetable(userId: string, input: AutoPlan) {
+  const { sql, school } = await officeOf(userId, input.schoolId, { write: true });
+  const { makeWeek, periodTimes } = await import("./autotable");
+  const { classSort } = await import("./power");
+  const { subjectList } = await import("./classwork.server");
+  if (!(Number.isInteger(input.periods) && input.periods >= 2 && input.periods <= 10)) throw new Error("A day can have 2 to 10 periods.");
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.start) || !(input.minutes >= 15 && input.minutes <= 90) || !(input.breakMinutes >= 0 && input.breakMinutes <= 90)) throw new Error("Check the times of the periods.");
+  const lists = await subjectList(userId, input.schoolId);
+  const classes = Object.keys(lists).sort(classSort).map((label) => ({ label, subjects: lists[label]! }));
+  if (!classes.length) throw new Error("Add students first. Their classes show here.");
+  const staff = await sql<Row>`select id, name, subjects, assigned_classes from staff where school_id = ${input.schoolId} and left_on is null and role_title <> ${"Driver"}`;
+  if (!staff.length) throw new Error("Add the teachers and their subjects under Staff first.");
+  const names = new Map(staff.map((row) => [String(row.id), String(row.name)]));
+  const made = makeWeek(classes, staff.map((row) => ({ id: String(row.id), subjects: String(row.subjects ?? ""), classes: String(row.assigned_classes ?? "*") })), input.periods, input.seed);
+  const times = periodTimes(input.start, Math.round(input.minutes), Math.round(input.breakAfter), Math.round(input.breakMinutes), input.periods);
+  if (input.save) {
+    const rows = made.lessons.map((row) => ({ c: row.classLabel, d: row.weekday, p: row.period, s: row.subject, f: row.staffId, t: names.get(row.staffId) ?? "", a: times[row.period - 1]!.from, b: times[row.period - 1]!.to }));
+    // One statement, so a school is never left with half a timetable.
+    await sql.query(
+      `with gone as (delete from timetable_slots where school_id = $1 and class_label in (select jsonb_array_elements_text($4::jsonb)))
+       insert into timetable_slots (id, school_id, owner_user_id, class_label, period_no, subject, teacher_name, weekday, starts_at, ends_at, staff_id)
+       select gen_random_uuid()::text, $1, $2, x.c, x.p, x.s, x.t, x.d, x.a, x.b, nullif(x.f, '') from jsonb_to_recordset($3::jsonb) as x(c text, d int, p int, s text, f text, t text, a text, b text)`,
+      [input.schoolId, String(school.owner_user_id), JSON.stringify(rows), JSON.stringify(classes.map((row) => row.label))]);
+    await log(sql, userId, input.schoolId, "timetable.auto", `${classes.length} classes, ${rows.length} periods`);
+  }
+  return { times, all: made.lessons.length, noTeacher: made.noTeacher, missing: made.missing, lessons: made.lessons.map((row) => ({ ...row, teacher: names.get(row.staffId) ?? "" })) };
+}
+
 /* ---------- Marks ---------- */
 
 export async function saveMarks(userId: string, input: { schoolId: string; examId: string; tell: boolean; rows: { learnerId: string; marks: number }[] }) {

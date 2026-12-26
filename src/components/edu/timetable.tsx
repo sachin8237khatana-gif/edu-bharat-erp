@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { askMyLeave, myWork, saveTimetable, timetable } from "@/lib/edubharat/erp-api";
+import { askMyLeave, autoTimetable, myWork, saveTimetable, timetable } from "@/lib/edubharat/erp-api";
 import { classSort } from "@/lib/edubharat/power";
 import type { Slot } from "@/lib/edubharat/types";
 import { Badge, Btn, Card, Check, Empty, Field, Fold, PageTitle, Pick, rupees, SectionTitle, shortDay, Tabs, toneOf, Waiting } from "./bits";
@@ -45,10 +45,11 @@ export function TimetableDesk() {
   return (
     <div>
       <PageTitle title={t("Timetable", "समय-सारणी")} eyebrow={t("Students and teachers see it as soon as you save", "सहेजते ही बच्चों और शिक्षकों को दिखती है")} />
+      <AutoWeek schoolId={schoolId} onSaved={reload} />
       <Tabs items={labels.map((label) => [label, `${t("Class", "कक्षा")} ${label}`] as const)} value={klass} onChange={setKlass} />
       <Tabs items={dayTabs(hi)} value={day} onChange={setDay} />
       {error ? <Empty>{error}</Empty> : !data ? <Waiting label={tr("Opening the timetable")} /> : (
-        <>
+        <div>
           <div className="grid gap-2">
             {rows.map((row, index) => {
               const clash = taken(index, row.staffId);
@@ -77,9 +78,51 @@ export function TimetableDesk() {
               await reload();
             })}>{t("Save timetable", "समय-सारणी सहेजें")}</Btn>
           </Card>
-        </>
+        </div>
       )}
     </div>
+  );
+}
+
+/** Fills the week of every class by rules. Nothing changes until the office has seen the draft and says yes. */
+function AutoWeek({ schoolId, onSaved }: { schoolId: string; onSaved: () => Promise<void> }) {
+  const { setSection } = useCampus();
+  const { hi, t } = useT();
+  const { busy, run } = useBusy();
+  const [plan, setPlan] = useState({ periods: "8", start: "08:00", minutes: "40", breakAfter: "4", breakMinutes: "20" });
+  const [seed, setSeed] = useState(0);
+  const [draft, setDraft] = useState<Awaited<ReturnType<typeof autoTimetable>> | null>(null);
+  const [klass, setKlass] = useState("");
+  const ask = (at: number, save: boolean) => autoTimetable({ data: { schoolId, periods: Number(plan.periods), start: plan.start, minutes: Number(plan.minutes), breakAfter: Number(plan.breakAfter), breakMinutes: Number(plan.breakMinutes), seed: at, save } });
+  const make = () => run(async () => { const next = 1 + Math.floor(Math.random() * 1_900_000_000); const made = await ask(next, false); setSeed(next); setDraft(made); setKlass((old) => old || ([...new Set(made.lessons.map((row) => row.classLabel))].sort(classSort)[0] ?? "")); });
+  const set = (key: keyof typeof plan, value: string) => { setPlan({ ...plan, [key]: value }); setDraft(null); };
+  const labels = [...new Set(draft?.lessons.map((row) => row.classLabel) ?? [])].sort(classSort);
+  return (
+    <Fold title={t("Make it by itself for every class", "सब कक्षाओं की अपने आप बनाएँ")} hint={t("No teacher in two classes at once", "एक शिक्षक एक समय में एक ही कक्षा में")}>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label={t("Periods in a day", "दिन में घंटियाँ")} inputMode="numeric" value={plan.periods} onChange={(event) => set("periods", event.target.value)} />
+        <Field label={t("Minutes in a period", "एक घंटी के मिनट")} inputMode="numeric" value={plan.minutes} onChange={(event) => set("minutes", event.target.value)} />
+        <div className="col-span-2"><Field label={t("School starts at", "स्कूल शुरू")} type="time" value={plan.start} onChange={(event) => set("start", event.target.value)} /></div>
+        <Field label={t("Break after period", "किस घंटी के बाद छुट्टी")} inputMode="numeric" value={plan.breakAfter} onChange={(event) => set("breakAfter", event.target.value)} />
+        <Field label={t("Minutes of break", "छुट्टी के मिनट")} inputMode="numeric" value={plan.breakMinutes} onChange={(event) => set("breakMinutes", event.target.value)} />
+      </div>
+      <Btn className="mt-3 w-full" kind={draft ? "line" : "primary"} disabled={busy} onClick={() => void make()}>{busy ? t("Please wait…", "थोड़ा रुकें…") : draft ? t("Make another one", "दूसरी बनाएँ") : t("Make a draft", "कच्ची बनाएँ")}</Btn>
+      {draft ? (
+        <div className="mt-3">
+          <p role="status" className={`rounded-xl p-3 ${draft.noTeacher ? "bg-yellow-tint" : "bg-mint"}`}>{draft.noTeacher ? t(`${draft.all - draft.noTeacher} of ${draft.all} periods have a teacher.`, `${draft.all} में से ${draft.all - draft.noTeacher} घंटियों में शिक्षक हैं।`) : t(`All ${draft.all} periods have a teacher.`, `सभी ${draft.all} घंटियों में शिक्षक हैं।`)}{draft.missing.length ? <span className="mt-1 block">{t("Nobody on the staff list teaches:", "स्टाफ़ सूची में इन्हें पढ़ाने वाला कोई नहीं:")} {draft.missing.slice(0, 8).map((row) => `${tr(row.subject)} (${row.classLabel})`).join(", ")}{draft.missing.length > 8 ? "…" : ""} <button type="button" className="min-h-11 font-semibold text-blue" onClick={() => setSection("staff")}>{t("Open staff", "स्टाफ़ खोलें")}</button></span> : draft.noTeacher ? <span className="mt-1 block">{t("The teachers of some subjects have more work than one week holds. Add a teacher for them, or fill the yellow places by hand.", "कुछ विषयों के शिक्षकों के पास हफ़्ते से ज़्यादा काम है। उनके लिए शिक्षक जोड़ें, या पीली जगह हाथ से भरें।")}</span> : null}</p>
+          <div className="mt-3"><Tabs items={labels.map((label) => [label, `${t("Class", "कक्षा")} ${label}`] as const)} value={klass} onChange={setKlass} /></div>
+          <div className="-mx-4 overflow-x-auto px-4">
+            <table className="w-max min-w-full border-separate border-spacing-1 text-sm">
+              <thead><tr><th />{(hi ? HI : EN).map((name) => <th key={name} className="px-1 text-left font-semibold">{name}</th>)}</tr></thead>
+              <tbody>{draft.times.map((time, index) => (
+                <tr key={index}><th className="pr-1 text-left align-top leading-tight font-semibold tabular-nums">{index + 1}<span className="block font-normal text-muted">{time.from}</span></th>{[1, 2, 3, 4, 5, 6].map((weekday) => { const row = draft.lessons.find((item) => item.classLabel === klass && item.weekday === weekday && item.period === index + 1); return <td key={weekday} className={`min-w-24 rounded-lg p-1.5 align-top leading-tight ${row?.staffId ? "bg-sunk" : "bg-yellow-tint"}`}><span className="block font-semibold">{row ? tr(row.subject) : ""}</span><span className="text-muted">{row?.teacher || t("No teacher", "शिक्षक नहीं")}</span></td>; })}</tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <Btn className="mt-3 w-full" disabled={busy} onClick={() => { if (window.confirm(t("This replaces the timetable of every class. Go on?", "इससे सब कक्षाओं की पुरानी समय-सारणी बदल जाएगी। आगे बढ़ें?"))) void run(async () => { await ask(seed, true); setDraft(null); toast.success(t("Saved for every class. You can change any period below.", "सब कक्षाओं के लिए सहेजी। नीचे कोई भी घंटी बदल सकते हैं।")); await onSaved(); }); }}>{t("Use this timetable", "यही रखें")}</Btn>
+        </div>
+      ) : null}
+    </Fold>
   );
 }
 

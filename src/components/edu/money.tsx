@@ -165,6 +165,7 @@ function MakeFee({ onDone }: { onDone: () => Promise<void> }) {
   const [who, setWho] = useState("");
   const [title, setTitle] = useState(() => new Date(`${ws.today}T00:00:00`).toLocaleDateString("en-IN", { month: "long", year: "numeric" }) + " fee");
   const [amount, setAmount] = useState("");
+  const [parts, setParts] = useState("1");
   const [dueOn, setDueOn] = useState(() => { const day = new Date(`${ws.today}T00:00:00Z`); day.setUTCDate(day.getUTCDate() + 10); return day.toISOString().slice(0, 10); });
   const { busy, run } = useBusy();
   const batch = who.startsWith("b:") ? batches.find((row) => `b:${row.id}` === who) : undefined;
@@ -177,9 +178,11 @@ function MakeFee({ onDone }: { onDone: () => Promise<void> }) {
         <div className="col-span-2"><Field label={t("What for", "किसकी फीस")} value={title} onChange={(event) => setTitle(event.target.value)} /></div>
         <Field label={t("Rupees for each child", "हर बच्चे के रुपये")} inputMode="numeric" value={amount} onChange={(event) => setAmount(event.target.value)} />
         <Field label={t("Last date", "आख़िरी तारीख़")} type="date" value={dueOn} onChange={(event) => setDueOn(event.target.value)} />
+        <div className="col-span-2"><Pick label={t("How to pay", "कैसे देंगे")} items={[["1", t("All at once", "एक बार में")], ...[2, 3, 4, 6, 12].map((n) => [String(n), t(`${n} parts, one each month`, `${n} किस्त, हर महीने एक`)] as const)]} value={parts} onChange={setParts} /></div>
       </div>
+      {Number(parts) > 1 && Number(amount) ? <p className="mt-2 rounded-xl bg-blue-tint p-3">{t(`About ${rupees(Math.floor(Number(amount) / Number(parts)) * 100)} each month. The first last date is ${shortDay(dueOn)}.`, `हर महीने लगभग ${rupees(Math.floor(Number(amount) / Number(parts)) * 100)}। पहली आख़िरी तारीख़ ${shortDay(dueOn, true)}।`)}</p> : null}
       <Btn className="mt-3 w-full" disabled={busy || !who || !Number(amount)} onClick={() => void run(async () => {
-        const result = await bulkFee({ data: { schoolId, classLabel: who.startsWith("c:") ? who.slice(2) : "", batchId: batch?.id ?? "", title, rupees: Number(amount), dueOn } });
+        const result = await bulkFee({ data: { schoolId, classLabel: who.startsWith("c:") ? who.slice(2) : "", batchId: batch?.id ?? "", title, rupees: Number(amount), dueOn, parts: Number(parts) } });
         toast.success(result.made ? (hi ? `${result.made} बच्चों की फीस बनी।` : `Fee made for ${result.made} ${result.made === 1 ? "student" : "students"}.`) : t("Everyone here already has this fee.", "सबकी यह फीस पहले से बनी है।"));
         await onDone(); await qc.invalidateQueries({ queryKey: ["ws"] });
       })}>{size && Number(amount) ? (hi ? `${size} बच्चों की फीस बनाएँ` : `Make the fee for ${size} ${size === 1 ? "student" : "students"}`) : t("Make the fee", "फीस बनाएँ")}</Btn>

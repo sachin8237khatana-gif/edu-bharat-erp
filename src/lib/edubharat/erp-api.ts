@@ -44,6 +44,9 @@ export const timetable = createServerFn({ method: "POST" }).middleware([authMidd
 export const saveTimetable = createServerFn({ method: "POST" }).middleware([authMiddleware])
   .validator(school.extend({ classLabel: id, weekday: num, wholeWeek: z.boolean(), rows: z.array(z.object({ period: num, subject: line, staffId: id, from: z.string().max(5), to: z.string().max(5) })).max(12) }))
   .handler(async ({ context, data }) => (await import("./erp.server")).saveTimetable(context.userId, data));
+export const autoTimetable = createServerFn({ method: "POST" }).middleware([authMiddleware])
+  .validator(school.extend({ periods: num, start: z.string().max(5), minutes: num, breakAfter: num, breakMinutes: num, seed: z.number().int().min(1).max(2_000_000_000), save: z.boolean() }))
+  .handler(async ({ context, data }) => (await import("./erp.server")).autoTimetable(context.userId, data));
 export const saveMarks = createServerFn({ method: "POST" }).middleware([authMiddleware])
   .validator(school.extend({ examId: id, tell: z.boolean(), rows: z.array(z.object({ learnerId: id, marks: num })).max(500) }))
   .handler(async ({ context, data }) => (await import("./erp.server")).saveMarks(context.userId, data));

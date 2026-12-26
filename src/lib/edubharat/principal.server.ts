@@ -110,7 +110,7 @@ export async function principalHome(userId: string, schoolId: string) {
 
 /* Fees */
 
-export async function bulkFee(userId: string, input: { schoolId: string; classLabel: string; batchId: string; title: string; rupees: number; dueOn: string }) {
+export async function bulkFee(userId: string, input: { schoolId: string; classLabel: string; batchId: string; title: string; rupees: number; dueOn: string; parts: number }) {
   const { sql, school } = await officeOf(userId, input.schoolId, { write: true });
   const title = text(input.title, 80);
   const paise = Math.round(input.rupees * 100);
@@ -118,19 +118,24 @@ export async function bulkFee(userId: string, input: { schoolId: string; classLa
   if (!Number.isFinite(paise) || paise < 100 || paise > 50_000_000) throw new Error("Write the fee in rupees.");
   if (!isDay(input.dueOn)) throw new Error("Pick the last date.");
   if (!input.classLabel && !input.batchId) throw new Error("Choose a class or a batch.");
+  const parts = Math.round(input.parts);
+  if (!(parts >= 1 && parts <= 12) || paise < parts * 100) throw new Error("A fee can be paid in 1 to 12 parts.");
+  // Each part is a fee of its own with its own last date, one month after the part before it.
+  const plan = Array.from({ length: parts }, (_, at) => ({ title: parts === 1 ? title : `${title} (${at + 1}/${parts})`, paise: at + 1 < parts ? Math.floor(paise / parts / 100) * 100 : paise - Math.floor(paise / parts / 100) * 100 * (parts - 1), at }));
   const rows = await sql.query<{ learner_id: string }>(
     `insert into fee_invoices (id, school_id, owner_user_id, learner_id, title, amount_paise, status, due_on)
-     select gen_random_uuid()::text, $1, $2, l.id, $3, $4, 'pending', $5::date from learners l
-     where l.school_id = $1 and ($6 = '' or l.class_label = $6)
-       and ($7 = '' or exists (select 1 from batch_members b join batches t on t.id = b.batch_id where b.learner_id = l.id and b.batch_id = $7 and t.school_id = $1))
-       and not exists (select 1 from fee_invoices f where f.learner_id = l.id and f.school_id = $1 and lower(f.title) = lower($3))
+     select gen_random_uuid()::text, $1, $2, l.id, x.title, x.paise, 'pending', ($5::date + make_interval(months => x.at))::date from learners l, jsonb_to_recordset($3::jsonb) as x(title text, paise int, at int)
+     where l.school_id = $1 and ($4 = '' or l.class_label = $4)
+       and ($6 = '' or exists (select 1 from batch_members b join batches t on t.id = b.batch_id where b.learner_id = l.id and b.batch_id = $6 and t.school_id = $1))
+       and not exists (select 1 from fee_invoices f where f.learner_id = l.id and f.school_id = $1 and lower(f.title) = lower(x.title))
      returning learner_id`,
-    [input.schoolId, String(school.owner_user_id), title, paise, input.dueOn, input.classLabel, input.batchId],
+    [input.schoolId, String(school.owner_user_id), JSON.stringify(plan), input.classLabel, input.dueOn, input.batchId],
   );
-  await log(sql, userId, input.schoolId, "fee.bulk", `${title}: ${rows.length} students`);
-  if (rows.length && input.classLabel) await tellFamilies(sql, input.schoolId, { classLabel: input.classLabel }, "Fee", `${title}: Rs ${paise / 100}, last date ${input.dueOn}`);
-  if (rows.length) await (await import("./whatsapp.server")).waNewFees(input.schoolId, title, rows.map((row) => row.learner_id));
-  return { ok: true as const, made: rows.length };
+  const children = [...new Set(rows.map((row) => row.learner_id))];
+  await log(sql, userId, input.schoolId, "fee.bulk", `${title}: ${children.length} students${parts > 1 ? `, ${parts} parts` : ""}`);
+  if (rows.length && input.classLabel) await tellFamilies(sql, input.schoolId, { classLabel: input.classLabel }, "Fee", parts > 1 ? `${title}: Rs ${paise / 100} in ${parts} parts, first last date ${input.dueOn}` : `${title}: Rs ${paise / 100}, last date ${input.dueOn}`);
+  if (rows.length) await (await import("./whatsapp.server")).waNewFees(input.schoolId, plan[0]!.title, children);
+  return { ok: true as const, made: children.length };
 }
 
 async function receiptOf(sql: Awaited<ReturnType<typeof officeOf>>["sql"], schoolId: string, invoiceId: string) {

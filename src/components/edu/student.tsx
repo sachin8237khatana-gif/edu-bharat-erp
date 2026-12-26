@@ -13,6 +13,7 @@ import { MoreDesk } from "./more";
 import { PaperVault } from "./tools";
 import { ExamsDesk, LiveDesk, PhotosDesk } from "./class-desk";
 import { PlayDesk } from "./kids";
+import { ClassLessons } from "./lessons";
 import { Tiles } from "./principal";
 import { onDay, WeekDesk, weekdayOf } from "./timetable";
 import { useCover } from "./use-cover";
@@ -20,6 +21,7 @@ import { isSmall } from "@/lib/edubharat/power";
 
 export function StudentDesk({ section }: { section: string }) {
   if (section === "timetable") return <WeekDesk />;
+  if (section === "lessons") return <ClassLessons />;
   if (section === "learn") return <Learn />;
   if (section === "ai") return <AiTeacher />;
   if (section === "progress") return <Progress />;

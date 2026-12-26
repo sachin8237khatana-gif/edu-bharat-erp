@@ -513,7 +513,7 @@ export async function strength(userId: string, schoolId: string) {
 /** Every register a school owns. Logins, codes, keys, push addresses, receipt links and files are never listed here. */
 const TABLES = [
   "learners", "learner_gov", "staff", "attendance_marks", "staff_attendance", "fee_invoices", "fee_concessions", "payment_claims", "expenses", "salary_slips", "leave_requests", "leave_notes",
-  "homework", "homework_submissions", "assessments", "assessment_scores", "exam_days", "question_papers", "notices", "messages", "timetable_slots", "substitutions", "library_books", "library_loans",
+  "homework", "homework_submissions", "assessments", "assessment_scores", "exam_days", "question_papers", "omr_tests", "omr_sheets", "school_sites", "notices", "messages", "timetable_slots", "substitutions", "library_books", "library_loans",
   "bus_routes", "bus_stops", "hostel_rooms", "hostel_beds", "inventory_items", "stock_moves", "visitors", "certificates", "school_events", "calendar_items", "incidents", "batches", "batch_members", "promotion_log",
 ] as const;
 const PAGE = 2000;

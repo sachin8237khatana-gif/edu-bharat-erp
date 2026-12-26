@@ -58,6 +58,15 @@ Web platform for students, parents, teachers, school offices and the platform te
 - Reports: month register, money between two dates, class strength; each prints and downloads as CSV.
 - Backup holds 38 registers, fetched in parts. Restore brings back students, attendance and fees; it matches a child by class, section, roll number and name.
 
+## Studio and the first page
+
+- The first page is in Hindi and English. Its register is a working example: a tap changes the parent's phone, the principal's screen and the month's record. The names and numbers are made up.
+- OMR sheets: up to 60 questions with A to D, two sheets on an A4 page, each with the child's name and a printed code. The phone reads them by camera or from photos, on the phone itself; the photo is not uploaded. A row with two marks is flagged for a person to check. Print at 100% size. Tested with generated photos (tilted, dim, sideways) and a recorded camera picture, not yet with real paper.
+- Whiteboard: pen, highlighter, shapes, text, eraser, undo, five papers, up to 40 pages, PNG. A board is private until the teacher shares it. A live board reaches the class by asking the server every 3 seconds.
+- Slides: five kinds of slide, photos, full screen, print to PDF, and a first draft by AI when a key is set.
+- School website at `/school/<six digits>`: only what the office wrote, photos it picked after confirming permission, and, if chosen, notices meant for everyone. It opens after the school is live and closes when taken down.
+- Posters are drawn on the phone and are not uploaded or stored.
+
 ## Textbooks and the daily bill
 
 - A book PDF (up to 100 MB) goes from the browser straight to a private Vercel Blob store. Postgres keeps its path, size, and page count. Set `BLOB_READ_WRITE_TOKEN` on the host, from a Blob store created as Private. Without it, PDF upload stops with a message and page photos still work.

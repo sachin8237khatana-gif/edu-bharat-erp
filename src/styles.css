@@ -211,6 +211,17 @@
     0 8px 18px -10px rgb(0 0 0 / 0.55);
 }
 
+/* A note landing on the parent's phone, only after a tap in the register. */
+@utility land-in {
+  animation: land-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes land-in {
+  from {
+    transform: translateY(-14px) scale(0.97);
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -260,6 +271,7 @@
   }
   .min-h-dvh {
     min-height: 0 !important;
+    background: white !important;
   }
   .register {
     overflow: visible !important;
@@ -274,12 +286,63 @@
     padding: 2px !important;
     min-width: 0 !important;
   }
+  /* Two answer sheets on a page, at true size, or the phone cannot read them back. */
+  body:has(.omr-pages) {
+    page: omr;
+  }
+  .omr-pages {
+    display: block !important;
+  }
+  .omr-sheet {
+    display: block;
+    width: 192mm !important;
+    height: 137mm !important;
+    margin: 0 auto;
+    border-radius: 0 !important;
+    break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .omr-sheet:nth-child(odd) {
+    border-bottom: 0.3mm dashed #888;
+  }
+  .omr-sheet:nth-child(even) {
+    margin-top: 5mm;
+    break-after: page;
+  }
+  .omr-sheet:last-child {
+    break-after: auto;
+  }
+  /* Slides print alone, one on each sheet. */
+  body:has(.print-slides) {
+    page: wide;
+  }
+  .slides-page > *:not(.print-slides) {
+    display: none !important;
+  }
+  .print-slides {
+    display: block !important;
+  }
+  .print-slides .slide {
+    width: 100%;
+    break-after: page;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .print-slides .slide:last-child {
+    break-after: auto;
+  }
   /* Two ID cards across an A4 sheet. */
   .print-cards {
     display: grid !important;
     grid-template-columns: 1fr 1fr !important;
     gap: 6mm;
   }
+}
+
+@page omr {
+  size: A4 portrait;
+  margin: 7mm;
 }
 
 @page wide {

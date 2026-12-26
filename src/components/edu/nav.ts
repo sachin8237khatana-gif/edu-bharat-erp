@@ -1,7 +1,7 @@
 import {
   Baby, BookOpen, Bot, BriefcaseBusiness, Building2, Bus, CalendarCheck, CalendarX2, ChartNoAxesColumn, ClipboardCheck, ClipboardPen, Clock,
-  FileSpreadsheet, FolderOpen, GraduationCap, House, IdCard, Images, IndianRupee, KeyRound, Landmark, LifeBuoy, LibraryBig, MapPinned,
-  Megaphone, MessagesSquare, NotebookPen, NotebookText, PhoneCall, Printer, School, Shield, SlidersHorizontal, Trophy, UserPlus, UserRound, UserX, Users, Video, WalletCards, Warehouse, type LucideIcon,
+  FileSpreadsheet, FolderOpen, Globe, GraduationCap, House, IdCard, Images, IndianRupee, KeyRound, Landmark, LifeBuoy, LibraryBig, MapPinned,
+  Megaphone, MessagesSquare, NotebookPen, NotebookText, Palette, PenLine, PhoneCall, Presentation, Printer, ScanLine, School, Shield, SlidersHorizontal, Trophy, UserPlus, UserRound, UserX, Users, Video, WalletCards, Warehouse, type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/edubharat/types";
 
@@ -22,6 +22,7 @@ const desks: Record<Role | "school", RawGroup[]> = {
     ]],
     ["Mine", "मेरा", [
       ["timetable", "Timetable", "समय-सारणी", Clock],
+      ["lessons", "Boards and slides", "बोर्ड और स्लाइड", Presentation],
       ["live", "Live classes", "लाइव कक्षा", Video],
       ["exams", "Exams and report card", "परीक्षा और रिपोर्ट कार्ड", ClipboardPen],
       ["photos", "School photos", "स्कूल की तस्वीरें", Images],
@@ -41,6 +42,7 @@ const desks: Record<Role | "school", RawGroup[]> = {
     ["My child", "मेरा बच्चा", [
       ["timetable", "Timetable", "समय-सारणी", Clock],
       ["leave", "Leave", "छुट्टी", CalendarX2],
+      ["lessons", "Boards and slides", "बोर्ड और स्लाइड", Presentation],
       ["live", "Live classes", "लाइव कक्षा", Video],
       ["exams", "Exams and report card", "परीक्षा और रिपोर्ट कार्ड", ClipboardPen],
       ["photos", "School photos", "स्कूल की तस्वीरें", Images],
@@ -64,6 +66,9 @@ const desks: Record<Role | "school", RawGroup[]> = {
       ["mywork", "My periods and leave", "मेरी घंटियाँ और छुट्टी", Clock],
       ["reports", "Attendance register", "हाज़िरी रजिस्टर", FileSpreadsheet],
       ["live", "Live classes", "लाइव कक्षा", Video],
+      ["board", "Whiteboard", "व्हाइटबोर्ड", PenLine],
+      ["slides", "Slides", "स्लाइड", Presentation],
+      ["omr", "OMR sheets", "ओएमआर शीट", ScanLine],
       ["qpaper", "Question paper", "प्रश्न पत्र", NotebookText],
       ["exams", "Exams and report card", "परीक्षा और रिपोर्ट कार्ड", Trophy],
       ["absence", "Who is absent", "कौन अनुपस्थित", UserX],
@@ -116,6 +121,9 @@ const desks: Record<Role | "school", RawGroup[]> = {
       ["timetable", "Timetable", "समय-सारणी", Clock],
       ["marks", "Marks", "अंक", NotebookPen],
       ["live", "Live classes", "लाइव कक्षा", Video],
+      ["board", "Whiteboard", "व्हाइटबोर्ड", PenLine],
+      ["slides", "Slides", "स्लाइड", Presentation],
+      ["omr", "OMR sheets", "ओएमआर शीट", ScanLine],
       ["qpaper", "Question paper", "प्रश्न पत्र", NotebookText],
       ["books", "Books", "किताबें", LibraryBig],
       ["batches", "Batches", "बैच", School],
@@ -129,6 +137,8 @@ const desks: Record<Role | "school", RawGroup[]> = {
       ["records", "Certificates and notices", "प्रमाणपत्र और सूचनाएँ", Megaphone],
     ]],
     ["Office", "दफ़्तर", [
+      ["website", "School website", "स्कूल की वेबसाइट", Globe],
+      ["posters", "Posters", "पोस्टर", Palette],
       ["daily", "Day report and bill", "दिन की रिपोर्ट और बिल", ClipboardCheck],
       ["ops", "Library, spending, stock", "पुस्तकालय, ख़र्च, सामान", Warehouse],
       ["more", "Campus tools", "कैंपस के काम", ClipboardPen],

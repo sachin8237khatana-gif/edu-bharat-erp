@@ -63,7 +63,7 @@ export function BackupCard() {
   return (
     <Card className="mt-3">
       <h2 className="text-lg">{t("Full backup", "पूरा बैकअप")}</h2>
-      <p className="mt-1 text-sm text-muted">{t("One file with students, staff, attendance, fees, spending, salary, marks, homework, messages, timetable, library, hostel and stock. Photos, paper files and passwords are not in it. Keep it safe: it has families' details.", "एक फ़ाइल में विद्यार्थी, स्टाफ़, हाज़िरी, फीस, ख़र्च, वेतन, अंक, गृहकार्य, संदेश, समय-सारणी, पुस्तकालय, छात्रावास और सामान। फ़ोटो, काग़ज़ और पासवर्ड इसमें नहीं हैं। इसे संभालकर रखें।")}</p>
+      <p className="mt-1 text-sm text-muted">{t("One file with students, staff, attendance, fees, spending, salary, marks, homework, messages, timetable, library, hostel and stock. Photos, paper files, boards, slides and passwords are not in it. Keep it safe: it has families' details.", "एक फ़ाइल में विद्यार्थी, स्टाफ़, हाज़िरी, फीस, ख़र्च, वेतन, अंक, गृहकार्य, संदेश, समय-सारणी, पुस्तकालय, छात्रावास और सामान। फ़ोटो, काग़ज़, बोर्ड, स्लाइड और पासवर्ड इसमें नहीं हैं। इसे संभालकर रखें।")}</p>
       <Btn className="mt-3 w-full" disabled={busy} onClick={() => void run(async () => {
         try {
           const { file: made, rows } = await fullBackup(schoolId, (done, all) => setStep(t(`Collecting, ${Math.round((done / all) * 100)}%`, `इकट्ठा कर रहे हैं, ${Math.round((done / all) * 100)}%`)));

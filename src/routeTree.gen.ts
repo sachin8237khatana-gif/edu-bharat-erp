@@ -16,6 +16,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SuperAdminRouteImport } from './routes/super-admin'
 import { Route as ReceiptTokenRouteImport } from './routes/receipt.$token'
+import { Route as SchoolOrgRouteImport } from './routes/school.$org'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronDayBillRouteImport } from './routes/api/cron/day-bill'
 import { Route as SSlugDeskRouteImport } from './routes/s/$slug/$desk'
@@ -57,6 +58,11 @@ const ReceiptTokenRoute = ReceiptTokenRouteImport.update({
   path: '/receipt/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SchoolOrgRoute = SchoolOrgRouteImport.update({
+  id: '/school/$org',
+  path: '/school/$org',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -92,6 +98,7 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/super-admin': typeof SuperAdminRoute
   '/receipt/$token': typeof ReceiptTokenRoute
+  '/school/$org': typeof SchoolOrgRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/day-bill': typeof ApiCronDayBillRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
@@ -106,6 +113,7 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/super-admin': typeof SuperAdminRoute
   '/receipt/$token': typeof ReceiptTokenRoute
+  '/school/$org': typeof SchoolOrgRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/day-bill': typeof ApiCronDayBillRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
@@ -121,6 +129,7 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/super-admin': typeof SuperAdminRoute
   '/receipt/$token': typeof ReceiptTokenRoute
+  '/school/$org': typeof SchoolOrgRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/day-bill': typeof ApiCronDayBillRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
@@ -137,6 +146,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/super-admin'
     | '/receipt/$token'
+    | '/school/$org'
     | '/api/auth/$'
     | '/api/cron/day-bill'
     | '/s/$slug/$desk'
@@ -151,6 +161,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/super-admin'
     | '/receipt/$token'
+    | '/school/$org'
     | '/api/auth/$'
     | '/api/cron/day-bill'
     | '/s/$slug/$desk'
@@ -165,6 +176,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/super-admin'
     | '/receipt/$token'
+    | '/school/$org'
     | '/api/auth/$'
     | '/api/cron/day-bill'
     | '/s/$slug/$desk'
@@ -180,6 +192,7 @@ export interface RootRouteChildren {
   RegisterRoute: typeof RegisterRoute
   SuperAdminRoute: typeof SuperAdminRoute
   ReceiptTokenRoute: typeof ReceiptTokenRoute
+  SchoolOrgRoute: typeof SchoolOrgRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronDayBillRoute: typeof ApiCronDayBillRoute
   SSlugDeskRoute: typeof SSlugDeskRouteWithChildren
@@ -235,6 +248,13 @@ declare module '@tanstack/react-router' {
       path: '/receipt/$token'
       fullPath: '/receipt/$token'
       preLoaderRoute: typeof ReceiptTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/school/$org': {
+      id: '/school/$org'
+      path: '/school/$org'
+      fullPath: '/school/$org'
+      preLoaderRoute: typeof SchoolOrgRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
@@ -295,6 +315,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterRoute: RegisterRoute,
   SuperAdminRoute: SuperAdminRoute,
   ReceiptTokenRoute: ReceiptTokenRoute,
+  SchoolOrgRoute: SchoolOrgRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronDayBillRoute: ApiCronDayBillRoute,
   SSlugDeskRoute: SSlugDeskRouteWithChildren,

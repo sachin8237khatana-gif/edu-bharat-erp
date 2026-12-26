@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { decideAdmission, officeAdmissions, saveAdmissionSettings } from "@/lib/edubharat/platform-api";
 import { platformBills, readVoiceSwitch, saveVoiceSwitch } from "@/lib/edubharat/voice-api";
 import { toast } from "sonner";
-import { CalendarX2, Clock, Images, MessagesSquare, NotebookText, Phone, Trophy, Video } from "lucide-react";
+import { CalendarX2, Clock, Images, MessagesSquare, NotebookText, PenLine, Phone, ScanLine, Trophy, Video } from "lucide-react";
 import { Area, Badge, Btn, Card, Cover, Empty, Field, Fold, Monogram, PageTitle, rupees, shortDay, SectionTitle, Stat, Tabs, toneOf } from "./bits";
 import { RecentActivity } from "./command-center";
 import { AttendanceStrip, LearnerSwitch, SampleBanner } from "./student";
@@ -23,6 +23,10 @@ import { FeesDesk, ParentFees } from "./money";
 import { PlayDesk } from "./kids";
 import { FamilyChat, InboxDesk } from "./inbox";
 import { LoginCodes } from "./codes";
+import { ClassLessons, LessonDesk } from "./lessons";
+import { OmrDesk } from "./omr-desk";
+import { PosterDesk } from "./posters";
+import { SiteDesk } from "./site-desk";
 import { MarksDesk } from "./marks";
 import { ReportsDesk } from "./reports";
 import { StaffDesk } from "./staff";
@@ -44,6 +48,9 @@ function sharedDesk(section: string) {
   if (section === "play") return <PlayDesk />;
   if (section === "messages") return <InboxDesk />;
   if (section === "reports") return <ReportsDesk />;
+  if (section === "board") return <LessonDesk key="board" kind="board" />;
+  if (section === "slides") return <LessonDesk key="deck" kind="deck" />;
+  if (section === "omr") return <OmrDesk />;
   return null;
 }
 
@@ -64,6 +71,7 @@ export function ParentDesk({ section }: { section: string }) {
   if (section === "play") return <PlayDesk />;
   if (section === "messages") return <FamilyChat />;
   if (section === "timetable") return <WeekDesk />;
+  if (section === "lessons") return <ClassLessons />;
   if (section === "notices") {
     return (
       <div>
@@ -374,6 +382,8 @@ export function TeacherDesk({ section }: { section: string }) {
         { id: "live", label: hi ? "लाइव कक्षा" : "Live classes", icon: Video, tone: "blue" as const, feature: "live" },
         { id: "qpaper", label: hi ? "प्रश्न पत्र" : "Question paper", icon: NotebookText, tone: "yellow" as const, feature: "papers" },
         { id: "exams", label: hi ? "रिपोर्ट कार्ड" : "Report cards", icon: Trophy, tone: "green" as const, feature: "" },
+        { id: "board", label: hi ? "व्हाइटबोर्ड" : "Whiteboard", icon: PenLine, tone: "green" as const, feature: "" },
+        { id: "omr", label: hi ? "ओएमआर शीट" : "OMR sheets", icon: ScanLine, tone: "blue" as const, feature: "" },
         { id: "messages", label: hi ? "अभिभावकों के संदेश" : "Parents' messages", icon: MessagesSquare, tone: "red" as const, feature: "" },
         { id: "mywork", label: hi ? "मेरा काम" : "My periods and leave", icon: Clock, tone: "blue" as const, feature: "" },
         { id: "leave", label: hi ? "छुट्टी के नोट" : "Leave notes", icon: CalendarX2, tone: "yellow" as const, feature: "" },
@@ -436,6 +446,8 @@ export function SchoolDesk({ section }: { section: string }) {
   if (section === "timetable") return <TimetableDesk />;
   if (section === "marks") return <MarksDesk />;
   if (section === "staff") return <StaffDesk />;
+  if (section === "website") return <SiteDesk />;
+  if (section === "posters") return <PosterDesk />;
   const shared = sharedDesk(section);
   if (shared) return shared;
   if (section === "more") return <MoreDesk />;

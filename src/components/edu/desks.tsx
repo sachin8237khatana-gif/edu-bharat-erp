@@ -35,6 +35,7 @@ import { ClassLessons, LessonDesk } from "./lessons";
 import { OmrDesk } from "./omr-desk";
 import { PosterDesk } from "./posters";
 import { SiteDesk } from "./site-desk";
+import { FrontDesk } from "./front-desk";
 import { MarksDesk } from "./marks";
 import { ReportsDesk } from "./reports";
 import { StaffDesk } from "./staff";
@@ -699,6 +700,7 @@ export function PlatformDesk({ section }: { section: string }) {
   if (section === "schools") return <SchoolControls />;
   if (section === "whatsapp") return <WaOwnerDesk />;
   if (section === "social") return <SocialOwnerDesk />;
+  if (section === "front") return <FrontDesk />;
   if (section === "ai") return <AiControl />;
   if (section === "keys") return <><ServiceKeys /><div className="mt-4"><CallSwitch /></div></>;
   if (section === "prompts") return <AiSettings />;

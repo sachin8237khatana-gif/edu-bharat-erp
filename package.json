@@ -23,6 +23,7 @@
   "dependencies": {
     "@electric-sql/pglite": "^0.5.4",
     "@fontsource-variable/anek-devanagari": "^6.0.0",
+    "@fontsource-variable/eczar": "^6.0.0",
     "@hookform/resolvers": "^5.7.0",
     "@neondatabase/serverless": "^1.2.2",
     "@radix-ui/react-accordion": "^1.2.12",

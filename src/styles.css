@@ -349,3 +349,93 @@
   size: A4 landscape;
   margin: 8mm;
 }
+
+/* The first page: white paper, navy and emerald. Eczar was drawn for Hindi and English together, so both headlines carry the same weight. */
+@font-face {
+  font-family: "Eczar";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 800;
+  src: url("../node_modules/@fontsource-variable/eczar/files/eczar-devanagari-wght-normal.woff2") format("woff2");
+  unicode-range: U+900-97F, U+200B-200D, U+25CC, U+A8FB;
+}
+@font-face {
+  font-family: "Eczar";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 800;
+  src: url("../node_modules/@fontsource-variable/eczar/files/eczar-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0-FF, U+2013-2014, U+2018-201D, U+2026;
+}
+.front {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --sunk: #f4f7fb;
+  --ink: #131f45;
+  --muted: #536080;
+  --line: #dfe5ef;
+  --green: #0b7a55;
+  --green-ink: #ffffff;
+  --mint: #e4f5ed;
+  --navy: #17275c;
+  --blue: #1f45b8;
+  --blue-tint: #e9effc;
+  --lift: 0 1px 2px rgb(19 31 69 / 0.05), 0 18px 40px -24px rgb(19 31 69 / 0.28);
+  color-scheme: light;
+  background: var(--bg);
+  color: var(--ink);
+}
+.front :is(h1, h2) {
+  font-family: "Eczar", var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.front :is(h1, h2):lang(hi) {
+  letter-spacing: 0;
+  line-height: 1.28;
+}
+html:has(.front) {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5.5rem;
+}
+@keyframes front-rise {
+  from { transform: translateY(26px); opacity: 0; }
+}
+@keyframes front-float {
+  50% { transform: translateY(-9px); }
+}
+@keyframes front-grow {
+  from { transform: scaleY(0); }
+}
+@keyframes front-draw {
+  from { stroke-dashoffset: 1; }
+}
+@utility front-float {
+  animation: front-float 7s ease-in-out infinite;
+}
+@utility front-grow {
+  transform-origin: bottom;
+  animation: front-grow 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@utility front-draw {
+  stroke-dasharray: 1;
+  animation: front-draw 1.4s 0.25s ease-out both;
+}
+/* Sections come in as they are scrolled to. A browser without this simply shows them. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .front .rise {
+      animation: front-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.front) {
+    scroll-behavior: auto;
+  }
+  .front-float {
+    animation: none;
+  }
+}

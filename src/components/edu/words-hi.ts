@@ -1125,7 +1125,7 @@ const words: Words = {
   "APAAR ID has 12 digits. Leave it empty if you do not have it.": "APAAR ID में 12 अंक होते हैं। नहीं है तो ख़ाली छोड़ें।",
   "Choose a social category from the list.": "सूची से सामाजिक वर्ग चुनें।",
   "Choose a minority group from the list.": "सूची से अल्पसंख्यक समूह चुनें।",
-  "Use a JPG or PNG photo.": "JPG या PNG फ़ोटो चुनें।",
+  "Use a JPG or PNG photo.": "JPG या PNG फ़ोटो लगाएँ।",
   "There is no student to move.": "आगे बढ़ाने के लिए कोई विद्यार्थी नहीं है।",
   "This can be taken back only within 7 days.": "इसे सिर्फ़ 7 दिन के अंदर वापस लिया जा सकता है।",
   "Name the batch.": "बैच का नाम लिखें।",
@@ -1518,6 +1518,10 @@ const words: Words = {
   "Computer": "कंप्यूटर",
   "Drawing": "चित्रकला",
   "Music": "संगीत",
+  "Write your name and the school's name.": "अपना नाम और स्कूल का नाम लिखें।",
+  "Write a 10-digit mobile number.": "10 अंकों का मोबाइल नंबर लिखें।",
+  "Too many requests from this internet connection today. Call or write to us instead.": "आज इस इंटरनेट से बहुत अनुरोध आ चुके। हमें फ़ोन करें या लिखें।",
+  "A school asked for a demo": "एक स्कूल ने डेमो माँगा",
 };
 
 export default words;

@@ -132,3 +132,10 @@ Open the campus, switch the workspace to School, then use People (scanner and ch
 - Social media: each school joins its own Facebook page, Instagram and Telegram channel. Keys are locked and belong to that school only. Facebook and Instagram need the owner's Meta app, Business verification and App Review before schools outside the app's own roles can connect. YouTube, X, LinkedIn and WhatsApp channels are links and the phone's share button.
 - Tested against stand-ins for Meta, Telegram and the AI, not with real accounts.
 - Not here: online payment gateway, PF and ESI, Tally, fingerprint or RFID attendance, one head office over many branches, a Play Store app.
+
+## The first page
+
+- `src/routes/index.tsx` with `front-dash.tsx` (the dashboard, drawn with sample numbers and marked so), `front-parts.tsx` and the pictures in `public/front`, which are the app's own screens with made-up children.
+- Nothing on it is invented: prices, the WhatsApp number, schools' own words and the two photos stay off the page until the platform owner writes them under Platform, First page and demos. Demo requests from the form come to the same desk (`demo_requests`, migration `0028`).
+- What each of the three plans holds is written in `front-parts.tsx`. It is not tied to what a school can open in the app.
+- Headlines use Eczar (SIL Open Font License), which was drawn for Hindi and English together.

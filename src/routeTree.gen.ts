@@ -22,6 +22,7 @@ import { Route as SchoolOrgRouteImport } from './routes/school.$org'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronDayBillRouteImport } from './routes/api/cron/day-bill'
 import { Route as ApiCronReportsRouteImport } from './routes/api/cron/reports'
+import { Route as ApiFrontPhotoNameRouteImport } from './routes/api/front-photo.$name'
 import { Route as ApiSocialMetaRouteImport } from './routes/api/social/meta'
 import { Route as SSlugDeskRouteImport } from './routes/s/$slug/$desk'
 import { Route as SSlugDownloadRouteImport } from './routes/s/$slug/download'
@@ -94,6 +95,11 @@ const ApiCronReportsRoute = ApiCronReportsRouteImport.update({
   path: '/api/cron/reports',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiFrontPhotoNameRoute = ApiFrontPhotoNameRouteImport.update({
+  id: '/api/front-photo/$name',
+  path: '/api/front-photo/$name',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSocialMetaRoute = ApiSocialMetaRouteImport.update({
   id: '/api/social/meta',
   path: '/api/social/meta',
@@ -140,6 +146,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/day-bill': typeof ApiCronDayBillRoute
   '/api/cron/reports': typeof ApiCronReportsRoute
+  '/api/front-photo/$name': typeof ApiFrontPhotoNameRoute
   '/api/social/meta': typeof ApiSocialMetaRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
   '/s/$slug/download': typeof SSlugDownloadRoute
@@ -161,6 +168,7 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/day-bill': typeof ApiCronDayBillRoute
   '/api/cron/reports': typeof ApiCronReportsRoute
+  '/api/front-photo/$name': typeof ApiFrontPhotoNameRoute
   '/api/social/meta': typeof ApiSocialMetaRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
   '/s/$slug/download': typeof SSlugDownloadRoute
@@ -183,6 +191,7 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/day-bill': typeof ApiCronDayBillRoute
   '/api/cron/reports': typeof ApiCronReportsRoute
+  '/api/front-photo/$name': typeof ApiFrontPhotoNameRoute
   '/api/social/meta': typeof ApiSocialMetaRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
   '/s/$slug/download': typeof SSlugDownloadRoute
@@ -206,6 +215,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cron/day-bill'
     | '/api/cron/reports'
+    | '/api/front-photo/$name'
     | '/api/social/meta'
     | '/s/$slug/$desk'
     | '/s/$slug/download'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cron/day-bill'
     | '/api/cron/reports'
+    | '/api/front-photo/$name'
     | '/api/social/meta'
     | '/s/$slug/$desk'
     | '/s/$slug/download'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cron/day-bill'
     | '/api/cron/reports'
+    | '/api/front-photo/$name'
     | '/api/social/meta'
     | '/s/$slug/$desk'
     | '/s/$slug/download'
@@ -270,6 +282,7 @@ export interface RootRouteChildren {
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronDayBillRoute: typeof ApiCronDayBillRoute
   ApiCronReportsRoute: typeof ApiCronReportsRoute
+  ApiFrontPhotoNameRoute: typeof ApiFrontPhotoNameRoute
   ApiSocialMetaRoute: typeof ApiSocialMetaRoute
   SSlugDeskRoute: typeof SSlugDeskRouteWithChildren
   SSlugDownloadRoute: typeof SSlugDownloadRoute
@@ -370,6 +383,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/front-photo/$name': {
+      id: '/api/front-photo/$name'
+      path: '/api/front-photo/$name'
+      fullPath: '/api/front-photo/$name'
+      preLoaderRoute: typeof ApiFrontPhotoNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/social/meta': {
       id: '/api/social/meta'
       path: '/api/social/meta'
@@ -441,6 +461,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronDayBillRoute: ApiCronDayBillRoute,
   ApiCronReportsRoute: ApiCronReportsRoute,
+  ApiFrontPhotoNameRoute: ApiFrontPhotoNameRoute,
   ApiSocialMetaRoute: ApiSocialMetaRoute,
   SSlugDeskRoute: SSlugDeskRouteWithChildren,
   SSlugDownloadRoute: SSlugDownloadRoute,

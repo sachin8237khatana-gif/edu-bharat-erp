@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { askMyLeave, myWork, saveTimetable, timetable } from "@/lib/edubharat/erp-api";
 import { classSort } from "@/lib/edubharat/power";
 import type { Slot } from "@/lib/edubharat/types";
 import { Badge, Btn, Card, Check, Empty, Field, Fold, PageTitle, Pick, rupees, SectionTitle, shortDay, Tabs, toneOf, Waiting } from "./bits";
 import { useCampus } from "./provider";
 import { useBusy, useLoad, useT } from "./use-load";
+import { toast, tr } from "./words";
 
 const EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const HI = ["सोम", "मंगल", "बुध", "गुरु", "शुक्र", "शनि"];
@@ -47,7 +47,7 @@ export function TimetableDesk() {
       <PageTitle title={t("Timetable", "समय-सारणी")} eyebrow={t("Students and teachers see it as soon as you save", "सहेजते ही बच्चों और शिक्षकों को दिखती है")} />
       <Tabs items={labels.map((label) => [label, `${t("Class", "कक्षा")} ${label}`] as const)} value={klass} onChange={setKlass} />
       <Tabs items={dayTabs(hi)} value={day} onChange={setDay} />
-      {error ? <Empty>{error}</Empty> : !data ? <Waiting label="Opening the timetable" /> : (
+      {error ? <Empty>{error}</Empty> : !data ? <Waiting label={tr("Opening the timetable")} /> : (
         <>
           <div className="grid gap-2">
             {rows.map((row, index) => {
@@ -93,7 +93,7 @@ export function WeekDesk() {
     <div>
       <PageTitle title={t("Timetable", "समय-सारणी")} eyebrow={learner ? `${t("Class", "कक्षा")} ${learner.classLabel}` : undefined} />
       <Tabs items={dayTabs(hi)} value={day} onChange={setDay} />
-      <Periods rows={rows.map((slot) => ({ period: slot.periodNo, title: slot.subject, note: slot.teacherName, from: slot.startsAt, to: slot.endsAt }))} />
+      <Periods rows={rows.map((slot) => ({ period: slot.periodNo, title: tr(slot.subject), note: tr(slot.teacherName), from: slot.startsAt, to: slot.endsAt }))} />
     </div>
   );
 }
@@ -126,7 +126,7 @@ export function MyWork() {
   const { busy, run } = useBusy();
   const { data, error, reload } = useLoad(schoolId, () => myWork({ data: { schoolId } }));
   if (error) return <Empty>{error}</Empty>;
-  if (!data) return <Waiting label="Opening your work" />;
+  if (!data) return <Waiting label={tr("Opening your work")} />;
   if (!data.name) return <><PageTitle title={t("My work", "मेरा काम")} /><Empty>{t("This login is not on the staff list. Ask the office to add you.", "यह लॉगिन स्टाफ़ सूची में नहीं है। दफ़्तर से जुड़वाएँ।")}</Empty></>;
   const rows = onDay(data.slots, Number(day));
   return (

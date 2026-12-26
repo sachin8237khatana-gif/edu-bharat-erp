@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { decideAdmission, officeAdmissions, saveAdmissionSettings } from "@/lib/edubharat/platform-api";
 import { platformBills, readVoiceSwitch, saveVoiceSwitch } from "@/lib/edubharat/voice-api";
-import { toast } from "sonner";
 import { CalendarX2, ChevronDown, Clock, Images, MessagesSquare, NotebookText, PenLine, Phone, ScanLine, Trophy, Video } from "lucide-react";
 import { Area, Badge, Btn, Card, Empty, Field, Fold, Monogram, PageTitle, rupees, SceneHead, shortDay, SectionTitle, Stat, Tabs, toneOf, Welcome } from "./bits";
 import { groupsFor } from "./nav";
@@ -35,6 +34,7 @@ import { StoresDesk } from "./stores";
 import { MyWork, TimetableDesk, WeekDesk } from "./timetable";
 import { useCover } from "./use-cover";
 import { formatOrgCode } from "@/lib/edubharat/org-code";
+import { toast, tr, trLine } from "./words";
 
 /** Desks that the office and the teachers share. The server decides which classes each login may open. */
 function sharedDesk(section: string) {
@@ -76,15 +76,15 @@ export function ParentDesk({ section }: { section: string }) {
   if (section === "notices") {
     return (
       <div>
-        <PageTitle title="Notices" />
+        <PageTitle title={tr("Notices")} />
         {notices.map((notice) => (
           <Card key={notice.id} className="mb-3">
             <h2 className="text-lg">{notice.title}</h2>
             <p className="mt-1">{notice.body}</p>
           </Card>
         ))}
-        {!notices.length ? <Empty>No notice from the school yet.</Empty> : null}
-        <SectionTitle title="Calendar" />
+        {!notices.length ? <Empty>{tr("No notice from the school yet.")}</Empty> : null}
+        <SectionTitle title={tr("Calendar")} />
         <DayList rows={ws.events.filter((event) => event.schoolId === school.id)} />
       </div>
     );
@@ -92,20 +92,20 @@ export function ParentDesk({ section }: { section: string }) {
   if (section === "profile") {
     return (
       <div>
-        <PageTitle title="Child" />
+        <PageTitle title={tr("Child")} />
         <LearnerSwitch />
         {child ? (
           <Card className="mt-3">
             <p>{child.name}</p>
-            <p className="text-sm text-muted">Guardian {child.guardianName}</p>
-            <p className="text-sm">Consent on {child.consentOn}</p>
+            <p className="text-sm text-muted">{tr("Guardian {0}", child.guardianName)}</p>
+            <p className="text-sm">{tr("Consent on {0}", child.consentOn)}</p>
           </Card>
-        ) : <p className="text-sm">No linked child on this account. Ask the school to make a parent invite that names this child.</p>}
+        ) : <p className="text-sm">{tr("No linked child on this account. Ask the school to make a parent invite that names this child.")}</p>}
       </div>
     );
   }
   if (section === "papers") {
-    if (!child) return <p className="text-sm">No linked child yet. The school invite has to name this child before papers open.</p>;
+    if (!child) return <p className="text-sm">{tr("No linked child yet. The school invite has to name this child before papers open.")}</p>;
     return <PaperVault learnerId={child.id} />;
   }
   if (section === "ask") return <CampusAsk />;
@@ -115,7 +115,7 @@ export function ParentDesk({ section }: { section: string }) {
   const due = invoices.filter((row) => row.status !== "paid");
   const dueTotal = due.reduce((sum, row) => sum + row.amountPaise, 0);
   const homework = child ? ws.homework.filter((item) => item.schoolId === school.id && item.classLabel === child.classLabel) : [];
-  if (!child) return <Empty>No linked child on this account. Ask the school to make a parent invite that names this child.</Empty>;
+  if (!child) return <Empty>{tr("No linked child on this account. Ask the school to make a parent invite that names this child.")}</Empty>;
   return (
     <div>
       <h1 className="sr-only">{hi ? "घर" : "Home"}</h1>
@@ -147,7 +147,7 @@ export function ParentDesk({ section }: { section: string }) {
               <div key={item.id} className="flex items-center justify-between gap-3 border-b border-line py-2.5 first:pt-0 last:border-0 last:pb-0">
                 <div className="min-w-0">
                   <p className="leading-tight font-semibold">{item.title}</p>
-                  <p className="text-sm text-muted">{item.subject}, due {shortDay(item.dueOn)}</p>
+                  <p className="text-sm text-muted">{tr("{0}, due {1}", tr(item.subject), shortDay(item.dueOn, ws.profile.language === "hi"))}</p>
                 </div>
                 <Badge tone={sub ? toneOf(sub.status) : "yellow"}>{sub ? sub.status : hi ? "नहीं भेजा" : "Not sent"}</Badge>
               </div>
@@ -177,7 +177,8 @@ export function ParentDesk({ section }: { section: string }) {
 }
 
 function DayList({ rows }: { rows: { id: string; day: string; title: string; place?: string }[] }) {
-  if (!rows.length) return <Empty>Nothing on the calendar yet.</Empty>;
+  const hi = useCampus().ws.profile.language === "hi";
+  if (!rows.length) return <Empty>{tr("Nothing on the calendar yet.")}</Empty>;
   return (
     <div className="rounded-card bg-surface px-4 shadow-lift">
       {rows.map((row) => {
@@ -186,9 +187,9 @@ function DayList({ rows }: { rows: { id: string; day: string; title: string; pla
           <div key={row.id} className="flex items-center gap-3 border-b border-line py-3 last:border-0">
             <span className="w-11 shrink-0 text-center leading-none">
               <span className="block text-2xl font-bold tabular-nums">{day.getDate()}</span>
-              <span className="text-sm text-muted">{day.toLocaleDateString("en-IN", { month: "short" })}</span>
+              <span className="text-sm text-muted">{shortDay(row.day, hi).replace(/[0-9०-९]+/, "").trim()}</span>
             </span>
-            <span className="min-w-0"><span className="block font-semibold">{row.title}</span>{row.place ? <span className="block text-sm text-muted">{row.place}</span> : null}</span>
+            <span className="min-w-0"><span className="block font-semibold">{tr(row.title)}</span>{row.place ? <span className="block text-sm text-muted">{row.place}</span> : null}</span>
           </div>
         );
       })}
@@ -258,28 +259,28 @@ export function TeacherDesk({ section }: { section: string }) {
                   onClick={() => void save({ type: "attendance", schoolId: school.id, learnerId: learner.id, day: ws.today, status }).then((result) => {
                     if (status !== "absent" || !result?.call) return;
                     const note = {
-                      sent: "Parent ke phone par Hindi call shuru ho gayi.",
-                      failed: "Call nahi gayi. Attendance save hai.",
-                      no_phone: "Is bacche par parent ka phone nahi hai. Call nahi gayi.",
-                      not_configured: "Fast2SMS key ya approved voice file nahi hai. Attendance save hai.",
-                      skipped: "Aaj is bacche ki call pehle hi ho chuki hai, ya parent ne band ki hai.",
-                      pending: "Is bacche ki call pehle se chal rahi hai.",
-                      off: "Super admin ne calling band ki hai. Attendance save hai.",
-                      paused: "Calling is mahine ke liye band hai. Attendance save hai.",
-                      school_off: "Is school ne calling chalu nahi ki. Attendance save hai.",
+                      sent: "The parent's phone is being called now.",
+                      failed: "The call did not go. Attendance is saved.",
+                      no_phone: "This child has no parent mobile, so no call was made.",
+                      not_configured: "The Fast2SMS key or approved voice file is missing. Attendance is saved.",
+                      skipped: "This child's call already went today, or the parent has stopped calls.",
+                      pending: "This child's call is already in progress.",
+                      off: "Edu Bharat has switched calls off. Attendance is saved.",
+                      paused: "Calls are paused this month. Attendance is saved.",
+                      school_off: "This school has not turned calls on. Attendance is saved.",
                     }[result.call];
                     toast(note);
                     if (!result.sms || result.sms === "school_off") return;
                     const smsNote = {
-                      sent: "Parent ko SMS chala gaya. Aaj ke bill mein jud gaya.",
-                      failed: "SMS nahi gaya. Bill mein nahi juda.",
-                      no_phone: "SMS ke liye parent ka phone nahi hai.",
-                      not_configured: "SMS template Vercel par set nahi hai.",
-                      skipped: "Aaj is bacche ka SMS pehle ja chuka hai.",
-                      pending: "SMS pehle se ja raha hai.",
-                      off: "Platform ne message band kiye hain.",
-                      paused: "Message is mahine ke liye band hai.",
-                      school_off: "Is school ne message chalu nahi kiye.",
+                      sent: "The SMS went to the parent and is on today's bill.",
+                      failed: "The SMS did not go. It is not on the bill.",
+                      no_phone: "There is no parent mobile for the SMS.",
+                      not_configured: "The SMS template is not set on Vercel.",
+                      skipped: "This child's SMS already went today.",
+                      pending: "The SMS is already going.",
+                      off: "Edu Bharat has switched SMS off.",
+                      paused: "SMS is paused this month.",
+                      school_off: "This school has not turned SMS on.",
                     }[result.sms];
                     toast(smsNote);
                   }).catch(() => {
@@ -289,7 +290,7 @@ export function TeacherDesk({ section }: { section: string }) {
                     localStorage.setItem(key, JSON.stringify(prev));
                     toast("Saved on this phone. It will sync when the network returns.");
                   })}
-                  aria-label={`${learner.name} ${status}`}
+                  aria-label={`${learner.name} ${tr(status)}`}
                   aria-pressed={mark?.status === status}
                   className={`h-11 w-11 shrink-0 rounded-xl text-lg font-bold transition active:scale-95 ${mark?.status === status ? { present: "bg-green text-green-ink", absent: "bg-[#c0273a] text-white", late: "bg-yellow text-[#17224d]" }[status] : "bg-sunk text-muted"}`}
                 >
@@ -300,7 +301,7 @@ export function TeacherDesk({ section }: { section: string }) {
           );
         })}
         </div>
-        {!learners.length ? <Empty>No student in class {classLabel}. The office adds students under People.</Empty> : null}
+        {!learners.length ? <Empty>{tr("No student in class {0}. The office adds students under People.", classLabel)}</Empty> : null}
         <AttendanceExtra />
         <PhoneAlerts lines={learners.filter((learner) => todayRows.find((row) => row.learnerId === learner.id)?.status === "absent").map((learner) => ({
           id: learner.id,
@@ -316,27 +317,27 @@ export function TeacherDesk({ section }: { section: string }) {
     return (
       <div>
         <PageTitle title={hi ? "गृहकार्य" : "Homework"} />
-        <Fold title="Give new homework" open={!ws.homework.some((item) => item.schoolId === school.id)}>
+        <Fold title={tr("Give new homework")} open={!ws.homework.some((item) => item.schoolId === school.id)}>
           <div className="grid gap-2 md:grid-cols-2">
-            <Field label="Title" value={title} onChange={(event) => setTitle(event.target.value)} />
-            <Field label="Subject" value={subject} onChange={(event) => setSubject(event.target.value)} />
+            <Field label={tr("Title")} value={title} onChange={(event) => setTitle(event.target.value)} />
+            <Field label={tr("Subject")} value={subject} onChange={(event) => setSubject(event.target.value)} />
             <ClassPick value={classLabel} onChange={setClassLabel} />
-            <Field label="Due" type="date" value={due} onChange={(event) => setDue(event.target.value)} />
+            <Field label={tr("Due")} type="date" value={due} onChange={(event) => setDue(event.target.value)} />
           </div>
-          <Area label="Instructions" value={instructions} onChange={(event) => setInstructions(event.target.value)} />
-          <Btn className="mt-2" onClick={() => void save({ type: "homework.create", schoolId: school.id, title, subject, classLabel, dueOn: due, instructions }).then(() => { setTitle(""); setInstructions(""); })}>Send to class {classLabel}</Btn>
+          <Area label={tr("Instructions")} value={instructions} onChange={(event) => setInstructions(event.target.value)} />
+          <Btn className="mt-2" onClick={() => void save({ type: "homework.create", schoolId: school.id, title, subject, classLabel, dueOn: due, instructions }).then(() => { setTitle(""); setInstructions(""); })}>{tr("Send to class {0}", classLabel)}</Btn>
         </Fold>
         {ws.homework.filter((item) => item.schoolId === school.id).map((item) => (
           <Card key={item.id} className="mt-3">
             <div className="flex items-start justify-between gap-3">
               <h2 className="text-lg">{item.title}</h2>
-              <Badge tone="blue">Class {item.classLabel}</Badge>
+              <Badge tone="blue">{tr("Class {0}", item.classLabel)}</Badge>
             </div>
-            <p className="text-sm text-muted">{item.subject}, due {shortDay(item.dueOn)}</p>
+            <p className="text-sm text-muted">{tr("{0}, due {1}", tr(item.subject), shortDay(item.dueOn, ws.profile.language === "hi"))}</p>
             <p className="mt-2">{item.instructions}</p>
           </Card>
         ))}
-        {subs.length ? <SectionTitle title="Work from students" /> : null}
+        {subs.length ? <SectionTitle title={tr("Work from students")} /> : null}
         {subs.map((sub) => {
           const learner = ws.learners.find((item) => item.id === sub.learnerId);
           return (
@@ -346,11 +347,9 @@ export function TeacherDesk({ section }: { section: string }) {
                 <Badge tone={toneOf(sub.status)}>{sub.status}</Badge>
               </div>
               <p className="mt-1">{sub.note}</p>
-              {sub.attachmentData ? <img src={sub.attachmentData} alt="Homework photo" className="mt-2 max-h-48 rounded-2xl" /> : null}
-              <Field label="Feedback" value={feedback} onChange={(event) => setFeedback(event.target.value)} />
-              <Btn className="mt-2" kind="line" onClick={() => void save({ type: "homework.review", schoolId: school.id, submissionId: sub.id, feedback, status: "accepted" })}>
-                Accept
-              </Btn>
+              {sub.attachmentData ? <img src={sub.attachmentData} alt={tr("Homework photo")} className="mt-2 max-h-48 rounded-2xl" /> : null}
+              <Field label={tr("Feedback")} value={feedback} onChange={(event) => setFeedback(event.target.value)} />
+              <Btn className="mt-2" kind="line" onClick={() => void save({ type: "homework.review", schoolId: school.id, submissionId: sub.id, feedback, status: "accepted" })}>{tr("Accept")}</Btn>
             </Card>
           );
         })}
@@ -392,12 +391,12 @@ export function TeacherDesk({ section }: { section: string }) {
       <SectionTitle title={hi ? "कक्षा के लिए नोट" : "Notes for the class"} />
       <Card>
         <ClassPick value={classLabel} onChange={setClassLabel} />
-        <Area label={`What should class ${classLabel} read?`} value={material} onChange={(event) => setMaterial(event.target.value)} />
-        <Btn className="mt-2" disabled={!material.trim()} onClick={() => void save({ type: "material.add", schoolId: school.id, classLabel, subject, title: subject, body: material }).then(() => setMaterial(""))}>Share note</Btn>
+        <Area label={tr("What should class {0} read?", classLabel)} value={material} onChange={(event) => setMaterial(event.target.value)} />
+        <Btn className="mt-2" disabled={!material.trim()} onClick={() => void save({ type: "material.add", schoolId: school.id, classLabel, subject, title: subject, body: material }).then(() => setMaterial(""))}>{tr("Share note")}</Btn>
         {ws.materials.filter((item) => item.schoolId === school.id).map((item) => (
           <p key={item.id} className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-2">
             <span>{item.title}</span>
-            <Badge tone="blue">Class {item.classLabel}</Badge>
+            <Badge tone="blue">{tr("Class {0}", item.classLabel)}</Badge>
           </p>
         ))}
       </Card>
@@ -412,10 +411,10 @@ function RollCount({ ids }: { ids: string[] }) {
   const count = (status: string) => rows.filter((row) => row.status === status).length;
   return (
     <div className="mb-3 grid grid-cols-4 gap-2" aria-live="polite">
-      <Stat label="Present" value={count("present")} tone="green" />
-      <Stat label="Absent" value={count("absent")} tone="red" />
-      <Stat label="Late" value={count("late")} tone="yellow" />
-      <Stat label="Not marked" value={ids.length - rows.length} />
+      <Stat label={tr("Present")} value={count("present")} tone="green" />
+      <Stat label={tr("Absent")} value={count("absent")} tone="red" />
+      <Stat label={tr("Late")} value={count("late")} tone="yellow" />
+      <Stat label={tr("Not marked")} value={ids.length - rows.length} />
     </div>
   );
 }
@@ -427,7 +426,7 @@ function classLabels(ws: { learners: { schoolId: string; classLabel: string }[] 
 
 function ClassPick({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const { ws, school } = useCampus();
-  return <Tabs items={classLabels(ws, school?.id).map((label) => [label, `Class ${label}`] as const)} value={value} onChange={onChange} />;
+  return <Tabs items={classLabels(ws, school?.id).map((label) => [label, tr("Class {0}", label)] as const)} value={value} onChange={onChange} />;
 }
 
 export function SchoolDesk({ section }: { section: string }) {
@@ -474,24 +473,22 @@ export function SchoolDesk({ section }: { section: string }) {
         <Btn kind="line" onClick={() => setSection("people")}>{hi ? `${learners.length} विद्यार्थी` : `${learners.length} students`}</Btn>
       </div>
       {ws.openScans ? (
-        <button type="button" onClick={() => setSection("people")} className="mt-3 flex min-h-12 w-full items-center justify-between rounded-card bg-yellow-tint px-4 text-left font-semibold text-marigold">
-          {ws.openScans} scanned names wait for a check
-        </button>
+        <button type="button" onClick={() => setSection("people")} className="mt-3 flex min-h-12 w-full items-center justify-between rounded-card bg-yellow-tint px-4 text-left font-semibold text-marigold">{tr("{0} scanned names wait for a check", ws.openScans)}</button>
       ) : null}
       <WatchList />
       {learners.length < 5 ? (
         <Card className="mt-3">
-          <h2 className="text-lg">Start your campus</h2>
+          <h2 className="text-lg">{tr("Start your campus")}</h2>
           <ol className="mt-2 list-decimal space-y-1 pl-5">
-            <li>In People, add the child with the guardian’s consent.</li>
-            <li>In People, open Login codes and make one for each family.</li>
-            <li>They sign in with your Organization ID, enter the code, and see only that child.</li>
+            <li>{tr("In People, add the child with the guardian’s consent.")}</li>
+            <li>{tr("In People, open Login codes and make one for each family.")}</li>
+            <li>{tr("They sign in with your Organization ID, enter the code, and see only that child.")}</li>
           </ol>
-          <Btn className="mt-3" onClick={() => setSection("people")}>Add a student</Btn>
+          <Btn className="mt-3" onClick={() => setSection("people")}>{tr("Add a student")}</Btn>
         </Card>
       ) : null}
       <RecentActivity />
-      <p className="mt-4 text-sm text-muted">Plan: {school.status}. Up to {school.studentCap} students.</p>
+      <p className="mt-4 text-sm text-muted">{tr("Plan: {0}. Up to {1} students.", school.status, school.studentCap)}</p>
     </div>
   );
 }
@@ -520,14 +517,14 @@ function WatchList() {
               <p className="leading-tight font-semibold">{row.name} <span className="font-normal text-muted">{row.klass}</span></p>
               <p className="mt-1 flex flex-wrap gap-1.5">
                 {row.away ? <Badge tone={toneOf(row.away)}>{row.away}</Badge> : null}
-                {row.fee ? <Badge tone="yellow">{row.fee} due</Badge> : null}
+                {row.fee ? <Badge tone="yellow">{tr("{0} due", row.fee)}</Badge> : null}
               </p>
             </div>
-            {row.phone ? <a href={`tel:${row.phone}`} aria-label={`Call the parent of ${row.name}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-mint text-green"><Phone aria-hidden className="h-5 w-5" /></a> : null}
+            {row.phone ? <a href={`tel:${row.phone}`} aria-label={tr("Call the parent of {0}", row.name)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-mint text-green"><Phone aria-hidden className="h-5 w-5" /></a> : null}
           </div>
         ))}
       </div>
-      {rows.length > 8 ? <p className="mt-2 text-sm text-muted">Showing 8 of {rows.length}.</p> : null}
+      {rows.length > 8 ? <p className="mt-2 text-sm text-muted">{tr("Showing 8 of {0}.", rows.length)}</p> : null}
     </>
   );
 }
@@ -607,6 +604,8 @@ function People() {
   );
 }
 
+const decisions = { approved: "Approve", pending: "Still checking", documents: "Ask for papers", waiting: "Waiting list", rejected: "Do not approve" } as const;
+
 function Admissions() {
   const { school } = useCampus();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof officeAdmissions>> | null>(null);
@@ -632,46 +631,46 @@ function Admissions() {
     if (!school) return;
     void load(school.id).catch((error) => toast.error(error instanceof Error ? error.message : "Admissions could not be opened."));
   }, [school]);
-  if (!school || !rows) return <p className="text-sm text-muted">Opening admissions…</p>;
+  if (!school || !rows) return <p className="text-sm text-muted">{tr("Opening admissions…")}</p>;
   return (
     <div>
-      <PageTitle title="Admissions" />
-      <p className="mb-3 text-sm text-muted">Parents apply from the public admission page. Approving adds the child to this school only.</p>
-      <Fold title="Admission settings" hint={openOn && closeOn ? `Open ${openOn} to ${closeOn}` : "Set the dates, classes and seats"}>
+      <PageTitle title={tr("Admissions")} />
+      <p className="mb-3 text-sm text-muted">{tr("Parents apply from the public admission page. Approving adds the child to this school only.")}</p>
+      <Fold title={tr("Admission settings")} hint={openOn && closeOn ? tr("Open {0} to {1}", openOn, closeOn) : tr("Set the dates, classes and seats")}>
         <div className="grid gap-2 md:grid-cols-2">
-          <Field label="Opens" type="date" value={openOn} onChange={(event) => setOpenOn(event.target.value)} />
-          <Field label="Closes" type="date" value={closeOn} onChange={(event) => setCloseOn(event.target.value)} />
-          <Field label="Classes, comma separated" value={classes} onChange={(event) => setClasses(event.target.value)} />
-          <Field label="Seats per class" value={seats} onChange={(event) => setSeats(event.target.value)} />
-          <Field label="Admission fee, rupees" value={fee} onChange={(event) => setFee(event.target.value)} />
-          <Field label="Documents to ask for" value={documents} onChange={(event) => setDocuments(event.target.value)} />
+          <Field label={tr("Opens")} type="date" value={openOn} onChange={(event) => setOpenOn(event.target.value)} />
+          <Field label={tr("Closes")} type="date" value={closeOn} onChange={(event) => setCloseOn(event.target.value)} />
+          <Field label={tr("Classes, comma separated")} value={classes} onChange={(event) => setClasses(event.target.value)} />
+          <Field label={tr("Seats per class")} value={seats} onChange={(event) => setSeats(event.target.value)} />
+          <Field label={tr("Admission fee, rupees")} value={fee} onChange={(event) => setFee(event.target.value)} />
+          <Field label={tr("Documents to ask for")} value={documents} onChange={(event) => setDocuments(event.target.value)} />
         </div>
-        <Area label="Instructions for parents" value={instructions} onChange={(event) => setInstructions(event.target.value)} />
+        <Area label={tr("Instructions for parents")} value={instructions} onChange={(event) => setInstructions(event.target.value)} />
         <Btn className="mt-2" onClick={() => void saveAdmissionSettings({
           data: { schoolId: school.id, openOn, closeOn, classes, seats: Number(seats) || 0, feeRupees: Number(fee) || 0, instructions, documents },
-        }).then(() => toast.success("Admission settings saved.")).catch((error) => toast.error(error instanceof Error ? error.message : "Could not save."))}>Save settings</Btn>
+        }).then(() => toast.success("Admission settings saved.")).catch((error) => toast.error(error instanceof Error ? error.message : "Could not save."))}>{tr("Save settings")}</Btn>
       </Fold>
       {rows.applications.map((item) => (
         <Card key={item.id} className="mt-3">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg">{item.studentName}</h2>
-              <p className="text-sm text-muted">Class {item.applyingClass}, form {item.number}</p>
+              <p className="text-sm text-muted">{tr("Class {0}, form {1}", item.applyingClass, item.number)}</p>
             </div>
             <Badge tone={toneOf(item.status)}>{item.status}</Badge>
           </div>
           <p className="mt-2 text-sm">{item.fatherName} / {item.motherName} · {item.phone}</p>
           <p className="text-sm">{item.address}</p>
-          <p className="text-sm">Previous: {item.previousSchool || "—"} {item.previousClass}</p>
-          <p className="text-sm">Documents: {item.documentNote || "Not listed"}</p>
+          <p className="text-sm">{tr("Previous: {0} {1}", item.previousSchool || "—", item.previousClass)}</p>
+          <p className="text-sm">{tr("Documents: {0}", item.documentNote || tr("Not listed"))}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {(["approved", "pending", "documents", "waiting", "rejected"] as const).map((status) => (
-              <Btn key={status} kind="line" onClick={() => void decideAdmission({ data: { schoolId: school.id, applicationId: item.id, status } }).then(() => load(school.id)).catch((error) => toast.error(error instanceof Error ? error.message : "Could not update."))}>{status}</Btn>
+              <Btn key={status} kind="line" onClick={() => void decideAdmission({ data: { schoolId: school.id, applicationId: item.id, status } }).then(() => load(school.id)).catch((error) => toast.error(error instanceof Error ? error.message : "Could not update."))}>{tr(decisions[status])}</Btn>
             ))}
           </div>
         </Card>
       ))}
-      {!rows.applications.length ? <div className="mt-3"><Empty>No application yet. Parents apply at /admit after you save the settings.</Empty></div> : null}
+      {!rows.applications.length ? <div className="mt-3"><Empty>{tr("No application yet. Parents apply at /admit after you save the settings.")}</Empty></div> : null}
     </div>
   );
 }
@@ -689,24 +688,24 @@ function Records() {
   const learners = ws.learners.filter((learner) => learner.schoolId === school.id);
   return (
     <div>
-      <PageTitle title="Certificates and notices" />
+      <PageTitle title={tr("Certificates and notices")} />
       <Card>
-        <h2 className="text-lg">Certificate</h2>
+        <h2 className="text-lg">{tr("Certificate")}</h2>
         <select className="mt-2 min-h-11 w-full rounded-xl border border-line px-3" value={learnerId} onChange={(event) => setLearnerId(event.target.value)}>
-          <option value="">Student</option>
+          <option value="">{tr("Student")}</option>
           {learners.map((learner) => <option key={learner.id} value={learner.id}>{learner.name}</option>)}
         </select>
         <div className="mt-2 flex gap-2">
-          <Btn kind="line" onClick={() => void issue("bonafide")}>Bonafide</Btn>
-          <Btn kind="line" onClick={() => void issue("tc")}>Transfer certificate</Btn>
+          <Btn kind="line" onClick={() => void issue("bonafide")}>{tr("Bonafide")}</Btn>
+          <Btn kind="line" onClick={() => void issue("tc")}>{tr("Transfer certificate")}</Btn>
         </div>
         {sheet ? <pre id="print-sheet" className="mt-3 whitespace-pre-wrap text-sm">{sheet}</pre> : null}
-        <Btn className="mt-2" kind="ghost" onClick={() => window.print()}>Print</Btn>
+        <Btn className="mt-2" kind="ghost" onClick={() => window.print()}>{tr("Print")}</Btn>
       </Card>
       <Card className="mt-3">
-        <h2 className="text-lg">Notice</h2>
-        <Area label="Text" value={notice} onChange={(event) => setNotice(event.target.value)} />
-        <Btn onClick={() => void save({ type: "notice.create", schoolId: school.id, title: "Campus notice", body: notice, audience: "all", urgent: false })}>Publish</Btn>
+        <h2 className="text-lg">{tr("Notice")}</h2>
+        <Area label={tr("Text")} value={notice} onChange={(event) => setNotice(event.target.value)} />
+        <Btn onClick={() => void save({ type: "notice.create", schoolId: school.id, title: "Campus notice", body: notice, audience: "all", urgent: false })}>{tr("Publish")}</Btn>
         {ws.notices.filter((item) => item.schoolId === school.id).map((item) => <p key={item.id} className="mt-2 text-sm">{item.title}: {item.body}</p>)}
         {notice.trim() ? (
           <PhoneAlerts lines={learners.map((learner) => ({
@@ -718,9 +717,9 @@ function Records() {
         ) : null}
       </Card>
       <Card className="mt-3">
-        <h2 className="text-lg">Export</h2>
-        <Btn kind="line" onClick={() => downloadCsv(learners)}>Download student CSV</Btn>
-        <p className="mt-2 text-xs text-muted">In-app notices are saved here. Phone push works only after the Firebase keys are set on Vercel. WhatsApp Business needs WHATSAPP_TOKEN and WHATSAPP_PHONE_ID.</p>
+        <h2 className="text-lg">{tr("Export")}</h2>
+        <Btn kind="line" onClick={() => downloadCsv(learners)}>{tr("Download student CSV")}</Btn>
+        <p className="mt-2 text-xs text-muted">{tr("In-app notices are saved here. Phone push works only after the Firebase keys are set on Vercel. WhatsApp Business needs WHATSAPP_TOKEN and WHATSAPP_PHONE_ID.")}</p>
       </Card>
     </div>
   );
@@ -750,21 +749,21 @@ export function PlatformDesk({ section }: { section: string }) {
   const counts = ws.platformCounts;
   const hi = ws.profile.language === "hi";
   if (!ws.profile.isPlatformAdmin) {
-    return <p>This account is not a platform administrator.</p>;
+    return <p>{tr("This account is not a platform administrator.")}</p>;
   }
   if (section === "plans") {
     return (
       <div>
-        <PageTitle title="Plans" />
-        <p className="mb-3 text-sm text-muted">Student learning stays free. These prices are what a school pays. Third-party SMS or payment fees are not included.</p>
+        <PageTitle title={tr("Plans")} />
+        <p className="mb-3 text-sm text-muted">{tr("Student learning stays free. These prices are what a school pays. Third-party SMS or payment fees are not included.")}</p>
         {ws.plans.map((plan) => (
           <div key={plan.id} className="mb-2 flex flex-wrap items-end gap-2">
             <div>
               <p className="font-medium">{plan.name}</p>
-              <p className="text-xs text-muted">{plan.blurb}</p>
+              <p className="text-xs text-muted">{tr(plan.blurb)}</p>
             </div>
-            <Field label="₹ / month" value={prices[plan.id] ?? String(plan.priceInr)} onChange={(event) => setPrices((prev) => ({ ...prev, [plan.id]: event.target.value }))} />
-            <Btn kind="line" onClick={() => void save({ type: "plan.update", planId: plan.id, priceInr: Number(prices[plan.id] ?? plan.priceInr) })}>Save</Btn>
+            <Field label={tr("₹ / month")} value={prices[plan.id] ?? String(plan.priceInr)} onChange={(event) => setPrices((prev) => ({ ...prev, [plan.id]: event.target.value }))} />
+            <Btn kind="line" onClick={() => void save({ type: "plan.update", planId: plan.id, priceInr: Number(prices[plan.id] ?? plan.priceInr) })}>{tr("Save")}</Btn>
           </div>
         ))}
       </div>
@@ -780,15 +779,15 @@ export function PlatformDesk({ section }: { section: string }) {
   if (section === "safety") {
     return (
       <div>
-        <PageTitle title="Safety and health" />
+        <PageTitle title={tr("Safety and health")} />
         <Card>
-          <p className="text-sm">Database: {ws.dbSource === "neon" ? "hosted Postgres" : "local preview database"}.</p>
-          <p className="mt-2 text-sm">Automated offsite backup is not configured in this build. Use School → Records to download a student CSV.</p>
-          <p className="mt-2 text-sm">AI questions recorded across campuses: {counts?.aiCalls ?? 0}. Each account is capped at {ws.aiDailyCap} a day.</p>
-          <p className="mt-2 text-sm">Edu Bharat does not sell student data and does not run ads to children. This screen is not a legal certification under the DPDP Act.</p>
+          <p className="text-sm">{tr("Database: {0}.", ws.dbSource === "neon" ? tr("hosted Postgres") : tr("local preview database"))}</p>
+          <p className="mt-2 text-sm">{tr("Automated offsite backup is not configured in this build. Use School → Records to download a student CSV.")}</p>
+          <p className="mt-2 text-sm">{tr("AI questions recorded across campuses: {0}. Each account is capped at {1} a day.", counts?.aiCalls ?? 0, ws.aiDailyCap)}</p>
+          <p className="mt-2 text-sm">{tr("Edu Bharat does not sell student data and does not run ads to children. This screen is not a legal certification under the DPDP Act.")}</p>
         </Card>
         <Card className="mt-3">
-          <h2 className="text-lg">Audit</h2>
+          <h2 className="text-lg">{tr("Audit")}</h2>
           {ws.audits.map((row) => (
             <p key={row.id} className="text-sm">{row.action}: {row.detail}</p>
           ))}
@@ -798,7 +797,7 @@ export function PlatformDesk({ section }: { section: string }) {
   }
   return (
     <div>
-      <h1 className="sr-only">Edu Bharat today</h1>
+      <h1 className="sr-only">{tr("Edu Bharat today")}</h1>
       <Welcome scene="platform" hi={hi} name={ws.profile.displayName} sub={hi ? "सारे स्कूल एक जगह" : "Every school in one place"} facts={[[hi ? "स्कूल" : "Schools", String(counts?.schools ?? 0)], [hi ? "विद्यार्थी" : "Students", String(counts?.learners ?? 0)], [hi ? "स्टाफ़" : "Staff", String(counts?.staff ?? 0)], [hi ? "शुरुआती" : "Founding", `${counts?.founding ?? 0}/10`]]} />
       <Tiles items={groupsFor("platform", hi ? "hi" : "en").flatMap((group) => group.items).filter((item) => item.id !== "overview")} />
     </div>
@@ -832,28 +831,28 @@ function CallSwitch() {
   const until = pause.toISOString().slice(0, 10);
   return (
     <Card className="mb-3">
-      <h2 className="text-lg">Parent calls</h2>
-      <p className="text-sm text-muted">A school is billed only for calls and SMS that Fast2SMS accepts, and only after that school turns the channel on. This is your rate. It does not collect the money.</p>
+      <h2 className="text-lg">{tr("Parent calls")}</h2>
+      <p className="text-sm text-muted">{tr("A school is billed only for calls and SMS that Fast2SMS accepts, and only after that school turns the channel on. This is your rate. It does not collect the money.")}</p>
       {row ? (
         <p className="mt-3 flex flex-wrap gap-1.5">
-          <Badge tone={row.enabled ? (row.pausedUntil ? "yellow" : "green") : "red"}>{row.enabled ? (row.pausedUntil ? `Paused until ${shortDay(row.pausedUntil)}` : "Service is on") : "Service is off"}</Badge>
-          <Badge tone={row.keySet ? "green" : "red"}>{row.keySet ? "Fast2SMS key saved" : "Fast2SMS key missing"}</Badge>
-          <Badge tone={row.smsReady ? "green" : "red"}>{row.smsReady ? "SMS template saved" : "SMS template missing"}</Badge>
+          <Badge tone={row.enabled ? (row.pausedUntil ? "yellow" : "green") : "red"}>{row.enabled ? (row.pausedUntil ? tr("Paused until {0}", shortDay(row.pausedUntil)) : tr("Service is on")) : tr("Service is off")}</Badge>
+          <Badge tone={row.keySet ? "green" : "red"}>{row.keySet ? tr("Fast2SMS key saved") : tr("Fast2SMS key missing")}</Badge>
+          <Badge tone={row.smsReady ? "green" : "red"}>{row.smsReady ? tr("SMS template saved") : tr("SMS template missing")}</Badge>
         </p>
       ) : null}
-      <div className="mt-3"><Field label="Approved voice file ID" value={fileId} onChange={(event) => setFileId(event.target.value)} inputMode="numeric" /></div>
+      <div className="mt-3"><Field label={tr("Approved voice file ID")} value={fileId} onChange={(event) => setFileId(event.target.value)} inputMode="numeric" /></div>
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <Field label="₹ per accepted call" value={callRupees} onChange={(event) => setCallRupees(event.target.value)} inputMode="decimal" />
-        <Field label="₹ per accepted SMS" value={messageRupees} onChange={(event) => setMessageRupees(event.target.value)} inputMode="decimal" />
+        <Field label={tr("₹ per accepted call")} value={callRupees} onChange={(event) => setCallRupees(event.target.value)} inputMode="decimal" />
+        <Field label={tr("₹ per accepted SMS")} value={messageRupees} onChange={(event) => setMessageRupees(event.target.value)} inputMode="decimal" />
       </div>
       <div className="mt-2 flex flex-wrap gap-2">
-        <Btn onClick={() => save(true, "")}>Service on</Btn>
-        <Btn kind="line" onClick={() => save(false, "")}>Service off</Btn>
-        <Btn kind="line" onClick={() => save(true, until)}>Pause for 30 days</Btn>
+        <Btn onClick={() => save(true, "")}>{tr("Service on")}</Btn>
+        <Btn kind="line" onClick={() => save(false, "")}>{tr("Service off")}</Btn>
+        <Btn kind="line" onClick={() => save(true, until)}>{tr("Pause for 30 days")}</Btn>
       </div>
-      <h3 className="mt-4 text-lg">Today's school bills</h3>
-      {bills.map((bill) => <p key={bill.name} className="text-sm">{bill.name} · {bill.calls} calls · {bill.messages} SMS · ₹{(bill.amountPaise / 100).toFixed(2)}</p>)}
-      {!bills.length ? <p className="text-sm text-muted">No accepted call or SMS today.</p> : null}
+      <h3 className="mt-4 text-lg">{tr("Today's school bills")}</h3>
+      {bills.map((bill) => <p key={bill.name} className="text-sm">{tr("{0} · {1} calls · {2} SMS · ₹{3}", bill.name, bill.calls, bill.messages, (bill.amountPaise / 100).toFixed(2))}</p>)}
+      {!bills.length ? <p className="text-sm text-muted">{tr("No accepted call or SMS today.")}</p> : null}
     </Card>
   );
 }
@@ -866,7 +865,7 @@ export function BusCard() {
   const { ws, school } = useCampus();
   if (!school) return null;
   const buses = ws.buses.filter((bus) => bus.schoolId === school.id);
-  if (!buses.length) return <p className="mt-3 text-sm text-muted">No bus route yet. The office adds one under Operations.</p>;
+  if (!buses.length) return <p className="mt-3 text-sm text-muted">{tr("No bus route yet. The office adds one under Operations.")}</p>;
   return (
     <div className="mt-3 space-y-2">
       {buses.map((bus) => (
@@ -876,10 +875,10 @@ export function BusCard() {
           {bus.lat != null && bus.lng != null ? (
             <>
               <iframe title={bus.name} loading="lazy" className="mt-2 h-52 w-full rounded-xl border border-line" src={`https://www.openstreetmap.org/export/embed.html?bbox=${bus.lng - 0.02}%2C${bus.lat - 0.02}%2C${bus.lng + 0.02}%2C${bus.lat + 0.02}&layer=mapnik&marker=${bus.lat}%2C${bus.lng}`} />
-              <p className="mt-2 text-sm">{bus.recordedAt ? `Last ping ${bus.recordedAt.slice(11, 16)} UTC. ETA needs stop coordinates, which are not saved yet.` : "Ping time was not saved."}</p>
-              <a className="inline-flex min-h-11 items-center font-semibold text-blue" href={mapLink(bus.lat, bus.lng)} target="_blank" rel="noreferrer">Open the map</a>
+              <p className="mt-2 text-sm">{bus.recordedAt ? tr("Last ping {0} UTC. ETA needs stop coordinates, which are not saved yet.", bus.recordedAt.slice(11, 16)) : tr("Ping time was not saved.")}</p>
+              <a className="inline-flex min-h-11 items-center font-semibold text-blue" href={mapLink(bus.lat, bus.lng)} target="_blank" rel="noreferrer">{tr("Open the map")}</a>
             </>
-          ) : <p className="mt-2 text-sm">The driver has not shared a location yet.</p>}
+          ) : <p className="mt-2 text-sm">{tr("The driver has not shared a location yet.")}</p>}
         </Card>
       ))}
     </div>
@@ -925,7 +924,7 @@ export function DriverDesk() {
           ))}
         </div>
         <button type="button" onClick={() => setSharing((on) => !on)} className={`mt-4 min-h-20 w-full rounded-card text-xl font-bold transition active:scale-[0.98] ${sharing ? "bg-[#c0273a] text-white" : "bg-green text-green-ink"}`}>{sharing ? (hi ? "जगह दिखाना बंद करें" : "Stop sharing") : hi ? "बस की जगह दिखाएँ" : "Start sharing location"}</button>
-        <p role="status" className="mt-3 text-center tabular-nums">{status}</p>
+        <p role="status" className="mt-3 text-center tabular-nums">{trLine(status)}</p>
         <p className="mt-1 text-center text-sm text-muted">{hi ? "अभिभावकों को यही जगह नक़्शे पर दिखती है।" : "Parents see this same place on the map."}</p>
       </Card>
     </div>
@@ -949,12 +948,12 @@ function RouteForm() {
         </button>
       ))}
       <div className="mt-3 grid gap-2">
-        <Field label="Route name" value={name} onChange={(event) => setName(event.target.value)} />
-        <Field label="Stops" value={stops} onChange={(event) => setStops(event.target.value)} />
-        <Field label="Vehicle" value={vehicle} onChange={(event) => setVehicle(event.target.value)} />
+        <Field label={tr("Route name")} value={name} onChange={(event) => setName(event.target.value)} />
+        <Field label={tr("Stops")} value={stops} onChange={(event) => setStops(event.target.value)} />
+        <Field label={tr("Vehicle")} value={vehicle} onChange={(event) => setVehicle(event.target.value)} />
       </div>
-      <Btn className="mt-2" kind="line" onClick={() => void save({ type: "route.add", schoolId: school.id, name, stops, vehicle }).then(() => { setName(""); setStops(""); setVehicle(""); })}>Save route</Btn>
-      <Field label="Driver name" value={driver} onChange={(event) => setDriver(event.target.value)} />
+      <Btn className="mt-2" kind="line" onClick={() => void save({ type: "route.add", schoolId: school.id, name, stops, vehicle }).then(() => { setName(""); setStops(""); setVehicle(""); })}>{tr("Save route")}</Btn>
+      <Field label={tr("Driver name")} value={driver} onChange={(event) => setDriver(event.target.value)} />
       <Btn className="mt-2" onClick={() => {
         if (!routeId || !driver.trim()) {
           toast.error("Save a route, select it, then name the driver.");
@@ -963,7 +962,7 @@ function RouteForm() {
         void save({ type: "driver.add", schoolId: school.id, name: driver, routeId }).then((result) => {
           if (result?.driverCode && result.tempPassword) setSlip(`Driver ID ${result.driverCode}\nTemporary password ${result.tempPassword}`);
         });
-      }}>Create driver login</Btn>
+      }}>{tr("Create driver login")}</Btn>
       {slip ? <pre className="mt-2 whitespace-pre-wrap text-sm">{slip}</pre> : null}
     </>
   );

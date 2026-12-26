@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { useCampus } from "./provider";
+import { toast, trLine } from "./words";
 
 export function fail(error: unknown) {
   toast.error(error instanceof Error && error.message ? error.message : "That did not work. Check the network and try again.");
@@ -19,7 +19,7 @@ export function useLoad<T>(key: string, load: () => Promise<T>) {
       const next = await latest.current();
       if (mine === turn.current) { setData(next); setError(""); }
     } catch (reason) {
-      if (mine === turn.current) setError(reason instanceof Error ? reason.message : "This could not be opened.");
+      if (mine === turn.current) setError(trLine(reason instanceof Error ? reason.message : "This could not be opened."));
     }
   }, []);
   useEffect(() => { setData(null); void reload(); return () => { turn.current += 1; }; }, [key, reload]);

@@ -1,6 +1,5 @@
 import { ArrowLeft, PenLine, Play, Presentation, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { classSort } from "@/lib/edubharat/power";
 import { blankSlide, readBoard, readSlides, slidesFromText, THEMES, type BoardPage, type Slide, type Theme } from "@/lib/edubharat/studio";
 import { draftSlides, lessonShelf, openLesson, removeLesson, saveLesson } from "@/lib/edubharat/studio-api";
@@ -10,6 +9,7 @@ import { clock } from "./inbox";
 import { useCampus } from "./provider";
 import { Present, PrintSlides, SlidesEditor, SlideView } from "./slides";
 import { fail, useBusy, useLoad, useT } from "./use-load";
+import { toast, tr } from "./words";
 
 type Kind = "board" | "deck";
 const themeOf = (value: string): Theme => (value in THEMES ? (value as Theme) : "green");
@@ -38,7 +38,7 @@ export function LessonDesk({ kind }: { kind: Kind }) {
     <div>
       <PageTitle title={kind === "board" ? t("Whiteboard", "व्हाइटबोर्ड") : t("Slides", "स्लाइड")} eyebrow={kind === "board" ? t("Write on a phone, tablet or smart TV. The class can watch it live.", "फ़ोन, टैबलेट या स्मार्ट टीवी पर लिखें। कक्षा लाइव देख सकती है।") : t("Write them, or let AI make a first draft", "ख़ुद लिखें, या एआई से पहला ड्राफ़्ट बनवाएँ")} />
       <Btn className="mb-3 min-h-14 w-full" onClick={() => setOpen("")}>{kind === "board" ? <PenLine aria-hidden className="h-5 w-5" /> : <Presentation aria-hidden className="h-5 w-5" />}{kind === "board" ? t("Open a new board", "नया बोर्ड खोलें") : t("Make new slides", "नई स्लाइड बनाएँ")}</Btn>
-      {error ? <Empty>{error}</Empty> : !rows ? <Waiting label="Opening your lessons" /> : rows.length ? (
+      {error ? <Empty>{error}</Empty> : !rows ? <Waiting label={tr("Opening your lessons")} /> : rows.length ? (
         <div className="overflow-hidden rounded-card bg-surface shadow-lift">
           {rows.map((row) => (
             <button key={row.id} type="button" onClick={() => setOpen(row.id)} className="flex min-h-16 w-full items-center gap-3 border-b border-line px-4 py-2 text-left last:border-0 active:bg-sunk">
@@ -105,11 +105,11 @@ function BoardPageDesk({ id: first, onBack }: { id: string; onBack: () => void }
     onBack();
   };
   if (error) return <><Back onClick={onBack} /><Empty>{error}</Empty></>;
-  if (!ready) return <><Back onClick={onBack} /><Waiting label="Opening the board" /></>;
+  if (!ready) return <><Back onClick={onBack} /><Waiting label={tr("Opening the board")} /></>;
   return (
     <div>
       <Back onClick={leave} />
-      <BoardEditor pages={pages} setPages={setPages} title={title || "board"} />
+      <BoardEditor pages={pages} setPages={setPages} title={title || tr("board")} />
       <Card className="mt-3">
         <div className="grid grid-cols-[1fr_6.5rem] gap-2">
           <Field label={t("Name of this board", "बोर्ड का नाम")} value={title} maxLength={100} placeholder={t("Fractions, day 1", "भिन्न, दिन 1")} onChange={(event) => setTitle(event.target.value)} />
@@ -151,7 +151,7 @@ function SlidesPageDesk({ id: first, onBack }: { id: string; onBack: () => void 
   const written = slides.some((slide) => slide.title || slide.body || slide.image);
   const leave = () => { if (written && body !== saved && !window.confirm(t("Leave without saving these slides?", "बिना सहेजे बाहर जाएँ?"))) return; onBack(); };
   if (error) return <><Back onClick={onBack} /><Empty>{error}</Empty></>;
-  if (!ready) return <><Back onClick={onBack} /><Waiting label="Opening the slides" /></>;
+  if (!ready) return <><Back onClick={onBack} /><Waiting label={tr("Opening the slides")} /></>;
   return (
     <div className="slides-page">
       <div className="no-print">
@@ -160,7 +160,7 @@ function SlidesPageDesk({ id: first, onBack }: { id: string; onBack: () => void 
           <div className="grid grid-cols-2 gap-2">
             <div className="col-span-2"><Field label={t("Topic", "विषय-वस्तु")} value={topic} maxLength={300} placeholder={t("Photosynthesis", "प्रकाश संश्लेषण")} onChange={(event) => setTopic(event.target.value)} /></div>
             <Pick label={t("How many slides", "कितनी स्लाइड")} items={["6", "8", "10", "12"].map((n) => [n, n] as const)} value={size} onChange={setSize} />
-            <Pick label={t("Language", "भाषा")} items={[["en", "English"], ["hi", "हिन्दी"]]} value={lang} onChange={(next) => setLang(next as "en" | "hi")} />
+            <Pick label={t("Language", "भाषा")} items={[["en", tr("English")], ["hi", "हिन्दी"]]} value={lang} onChange={(next) => setLang(next as "en" | "hi")} />
           </div>
           <Btn className="mt-3 w-full" disabled={busy || topic.trim().length < 3 || !form.classLabel} onClick={() => { if (written && !window.confirm(t("Replace the slides below?", "नीचे की स्लाइड बदल दें?"))) return; void run(async () => {
             const { text } = await draftSlides({ data: { schoolId, classLabel: form.classLabel, subject: form.subject, topic, lang, slides: Number(size) } });
@@ -211,7 +211,7 @@ export function ClassLessons() {
   return (
     <div>
       <PageTitle title={t("Boards and slides", "बोर्ड और स्लाइड")} eyebrow={learner ? t(`From class ${learner.classLabel} teachers`, `कक्षा ${learner.classLabel} के शिक्षकों से`) : undefined} />
-      {error ? <Empty>{error}</Empty> : !data ? <Waiting label="Opening lessons" /> : !data.boards.length && !data.decks.length ? <Empty>{t("No board or slides are shared with this class yet.", "इस कक्षा के लिए अभी कोई बोर्ड या स्लाइड नहीं है।")}</Empty> : (
+      {error ? <Empty>{error}</Empty> : !data ? <Waiting label={tr("Opening lessons")} /> : !data.boards.length && !data.decks.length ? <Empty>{t("No board or slides are shared with this class yet.", "इस कक्षा के लिए अभी कोई बोर्ड या स्लाइड नहीं है।")}</Empty> : (
         <>
           {data.boards.length ? <><SectionTitle title={t("Boards", "बोर्ड")} /><div className="overflow-hidden rounded-card bg-surface shadow-lift">{data.boards.map((row) => line("board", row.id, row.title, clock(row.at, hi), row.live))}</div></> : null}
           {data.decks.length ? <><SectionTitle title={t("Slides", "स्लाइड")} /><div className="overflow-hidden rounded-card bg-surface shadow-lift">{data.decks.map((row) => line("deck", row.id, row.title, [row.subject, `${row.slides} ${t("slides", "स्लाइड")}`].filter(Boolean).join(", ")))}</div></> : null}
@@ -250,7 +250,7 @@ function Viewer({ kind, id, onBack }: { kind: Kind; id: string; onBack: () => vo
     return () => { stop = true; window.clearTimeout(timer); };
   }, [id, kind, schoolId]);
   if (error) return <><Back onClick={onBack} /><Empty>{error}</Empty></>;
-  if (!row) return <><Back onClick={onBack} /><Waiting label="Opening the lesson" /></>;
+  if (!row) return <><Back onClick={onBack} /><Waiting label={tr("Opening the lesson")} /></>;
   if (kind === "board") {
     const pages = readBoard(row.body);
     const index = Math.min(Number(at), pages.length - 1);
@@ -268,7 +268,7 @@ function Viewer({ kind, id, onBack }: { kind: Kind; id: string; onBack: () => vo
   return (
     <div>
       <Back onClick={onBack} />
-      <PageTitle title={row.title} eyebrow={row.subject}><Btn onClick={() => setShow(0)}><Play aria-hidden className="h-5 w-5" />{t("Full screen", "पूरी स्क्रीन")}</Btn></PageTitle>
+      <PageTitle title={row.title} eyebrow={tr(row.subject)}><Btn onClick={() => setShow(0)}><Play aria-hidden className="h-5 w-5" />{t("Full screen", "पूरी स्क्रीन")}</Btn></PageTitle>
       <div className="grid gap-3 sm:grid-cols-2">{slides.map((slide, index) => <button key={index} type="button" aria-label={t(`Open slide ${index + 1}`, `स्लाइड ${index + 1} खोलें`)} onClick={() => setShow(index)} className="overflow-hidden rounded-xl text-left shadow-lift"><SlideView slide={slide} theme={theme} /></button>)}</div>
       {show >= 0 ? <Present slides={slides} theme={theme} start={show} onClose={() => setShow(-1)} /> : null}
     </div>

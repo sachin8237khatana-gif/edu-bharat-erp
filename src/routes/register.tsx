@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { toast } from "sonner";
+import { toast } from "@/components/edu/words";
 import { Area, Btn, Field } from "@/components/edu/bits";
 import { PublicPage, useSay } from "@/components/edu/public";
 import { submitSchoolRequest } from "@/lib/edubharat/platform-api";

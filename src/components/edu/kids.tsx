@@ -6,6 +6,7 @@ import { Btn, Card, Empty, PageTitle, Pick, SceneHead, Waiting } from "./bits";
 import { DECKS, RHYMES, type Deck, type KidCard } from "./kids-data";
 import { useCampus } from "./provider";
 import { useLoad, useT } from "./use-load";
+import { tr } from "./words";
 
 /** Speaks with the phone's own voice. Nothing is sent to a server. */
 let turn = 0;
@@ -96,13 +97,13 @@ export function PlayDesk() {
 }
 
 function Stars({ n }: { n: number }) {
-  return <span className="mt-1 flex" role="img" aria-label={`${n} of 3 stars`}>{[1, 2, 3].map((i) => <Star key={i} aria-hidden className={`h-4 w-4 ${i <= n ? "fill-yellow text-yellow" : "text-white/60"}`} />)}</span>;
+  return <span className="mt-1 flex" role="img" aria-label={tr("{0} of 3 stars", n)}>{[1, 2, 3].map((i) => <Star key={i} aria-hidden className={`h-4 w-4 ${i <= n ? "fill-yellow text-yellow" : "text-white/60"}`} />)}</span>;
 }
 
 function Top({ title, step, onBack }: { title: string; step: string; onBack: () => void }) {
   return (
     <div className="mb-3 flex items-center gap-2">
-      <button type="button" aria-label="Back" onClick={onBack} className="grid h-12 w-12 place-items-center rounded-full bg-surface shadow-lift"><ArrowLeft className="h-6 w-6" /></button>
+      <button type="button" aria-label={tr("Back")} onClick={onBack} className="grid h-12 w-12 place-items-center rounded-full bg-surface shadow-lift"><ArrowLeft className="h-6 w-6" /></button>
       <h1 className="flex-1 text-xl">{title}</h1>
       <span className="font-semibold text-muted tabular-nums">{step}</span>
     </div>
@@ -310,7 +311,7 @@ function ClassStars() {
     <div>
       <PageTitle title={t("Little learners", "नन्हे बच्चे")} eyebrow={t("Stars each child has won at home", "हर बच्चे ने घर पर कितने सितारे जीते")} />
       <Pick label={t("Class", "कक्षा")} items={labels.map((label) => [label, hi ? `कक्षा ${label}` : `Class ${label}`] as const)} value={klass} onChange={setKlass} />
-      {error ? <Empty>{error}</Empty> : !data ? <Waiting label="Counting stars" /> : (
+      {error ? <Empty>{error}</Empty> : !data ? <Waiting label={tr("Counting stars")} /> : (
         <Card className="mt-3">{data.map((row, index) => <p key={index} className="flex min-h-11 items-center justify-between gap-3 border-b border-line last:border-0"><span>{row.name}</span><span className="flex items-center gap-1 font-semibold tabular-nums"><Star aria-hidden className="h-4 w-4 fill-yellow text-yellow" />{row.stars}</span></p>)}</Card>
       )}
     </div>

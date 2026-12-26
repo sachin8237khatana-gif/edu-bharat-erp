@@ -1,10 +1,10 @@
 import { Download, ImagePlus, Share2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { drawPoster, FESTIVALS, POSTERS, SIZES, type Festival, type PosterInput, type PosterKind, type PosterSize, type PosterText } from "@/lib/edubharat/poster";
 import { Area, Btn, Card, Check, Field, PageTitle, Pick, Tabs } from "./bits";
 import { useCampus } from "./provider";
 import { useBusy, useT } from "./use-load";
+import { toast, tr } from "./words";
 
 const COLORS = ["#145a41", "#22346f", "#8a1f3a", "#b45309", "#5b2a86", "#0b6b7a"];
 
@@ -83,7 +83,7 @@ export function PosterDesk() {
             <div className="col-span-2"><Area label={kind === "exam" ? t("One paper on each line, like: Hindi - 12 January", "हर लाइन में एक पेपर, जैसे: हिन्दी - 12 जनवरी") : t("Other lines", "बाक़ी बातें")} maxLength={500} value={text.lines} onChange={(event) => set({ lines: event.target.value })} /></div>
             <div className="col-span-2"><Field label={t("Bottom line", "नीचे की लाइन")} maxLength={60} value={text.foot} onChange={(event) => set({ foot: event.target.value })} /></div>
             <Pick label={t("Size", "साइज़")} items={[["post", t("WhatsApp post", "व्हाट्सऐप पोस्ट")], ["status", t("Status", "स्टेटस")], ["a4", t("A4 paper", "A4 काग़ज़")]]} value={size} onChange={(next) => setSize(next as PosterSize)} />
-            <Pick label={t("Words in", "भाषा")} items={[["hi", "हिन्दी"], ["en", "English"]]} value={lang} onChange={(next) => { setLang(next); pick(kind, festival, next); }} />
+            <Pick label={t("Words in", "भाषा")} items={[["hi", "हिन्दी"], ["en", tr("English")]]} value={lang} onChange={(next) => { setLang(next); pick(kind, festival, next); }} />
           </div>
           {kind !== "holiday" && kind !== "festival" ? <div role="radiogroup" aria-label={t("Colour", "रंग")} className="mt-2 flex">{COLORS.map((value) => <button key={value} type="button" role="radio" aria-checked={color === value} aria-label={value} onClick={() => setColor(value)} className="grid h-11 w-11 place-items-center"><span className={`block h-8 w-8 rounded-full ${color === value ? "ring-2 ring-blue ring-offset-2 ring-offset-surface" : ""}`} style={{ background: value }} /></button>)}</div> : null}
           {child || kind === "admission" ? (

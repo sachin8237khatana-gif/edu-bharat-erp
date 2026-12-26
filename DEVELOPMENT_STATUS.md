@@ -97,3 +97,11 @@ Web platform for students, parents, teachers, school offices and the platform te
 ## How to try it
 
 Open the campus, switch the workspace to School, then use People (scanner and child invites), Data, Papers, Print, Fees, and Records. A parent or student sees Papers only after an invite that names their child. The platform administrator uses AI setup.
+
+## Hindi and English
+
+- Every page has the language button: the app's header, the account panel, and the pages before sign-in. The page changes on the tap and the choice is saved to the login after it. The choice made at sign-in carries into the app.
+- Older pages wrap their English in `tr("…")` (`src/components/edu/words.ts`). The Hindi is in `words-hi.ts`, which a phone downloads only for Hindi. Newer pages use `t("English", "हिंदी")`.
+- `words.test.ts` fails when a `tr()` line has no Hindi or a blank such as `{0}` is lost.
+- Errors from the server are shown in the reader's language by `trLine`. Saved notices and activity use `trNote`, which knows only the app's own lines, so a person's own words are never changed.
+- Still in English: the printed bonafide and transfer certificates, phone push messages, and whatever a school typed itself (homework, book names, notices).

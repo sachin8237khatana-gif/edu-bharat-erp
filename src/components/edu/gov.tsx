@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { saveUdiseCode } from "@/lib/edubharat/intelligence-api";
 import { govDesk, govFile, idCards, saveAck, saveStudent, saveStudentPhoto } from "@/lib/edubharat/power-api";
 import { CLASS_ORDER, classSort, govMissing, MINORITY, percent, SOCIAL, type GovRow } from "@/lib/edubharat/power";
@@ -8,6 +7,7 @@ import { Badge, Btn, Card, Check, Empty, Field, PageTitle, Pick, Stat, Tabs, Wai
 import { useCampus } from "./provider";
 import { Sheet } from "./sheet";
 import { fail, saveFile, shrink, useBusy, useLoad, useT } from "./use-load";
+import { toast, tr } from "./words";
 
 export function GovDesk() {
   const { school } = useCampus();
@@ -20,7 +20,7 @@ export function GovDesk() {
   const [udise, setUdise] = useState<string | null>(null);
   const { busy, run } = useBusy();
   if (error) return <Empty>{error}</Empty>;
-  if (!data) return <Waiting label="Checking every student record" />;
+  if (!data) return <Waiting label={tr("Checking every student record")} />;
   const checked = data.rows.map((row) => ({ row, missing: govMissing(row) }));
   const ready = checked.filter((item) => !item.missing.length).length;
   const labels = [...new Set(data.rows.map((row) => row.classLabel))].sort(classSort);
@@ -57,8 +57,8 @@ export function GovDesk() {
         </div>
         <p className="mt-3 text-sm text-muted">{t("Check the file, then fill it on the official site with your school login. This app does not have permission to log in there for you.", "फ़ाइल जाँचें, फिर अपने स्कूल लॉगिन से सरकारी साइट पर भरें। इस ऐप को वहाँ लॉगिन करने की अनुमति नहीं है।")}</p>
         <div className="mt-1 flex flex-wrap gap-x-5">
-          <a className="inline-flex min-h-11 items-center font-semibold text-blue" href="https://udiseplus.gov.in" target="_blank" rel="noreferrer">UDISE+</a>
-          <a className="inline-flex min-h-11 items-center font-semibold text-blue" href="https://rajshaladarpan.rajasthan.gov.in" target="_blank" rel="noreferrer">Shala Darpan</a>
+          <a className="inline-flex min-h-11 items-center font-semibold text-blue" href="https://udiseplus.gov.in" target="_blank" rel="noreferrer">{tr("UDISE+")}</a>
+          <a className="inline-flex min-h-11 items-center font-semibold text-blue" href="https://rajshaladarpan.rajasthan.gov.in" target="_blank" rel="noreferrer">{tr("Shala Darpan")}</a>
         </div>
         {data.history.map((row) => (
           <form key={row.id} className="mt-2 flex items-end gap-2 border-t border-line pt-2" onSubmit={(event) => { event.preventDefault(); const ack = String(new FormData(event.currentTarget).get("ack") ?? ""); void run(async () => { await saveAck({ data: { schoolId, exportId: row.id, ack } }); toast.success(t("Number saved.", "नंबर सेव हुआ।")); await reload(); }); }}>
@@ -73,7 +73,7 @@ export function GovDesk() {
       <div className="mt-2 rounded-card bg-surface shadow-lift">
         {list.slice(0, 120).map(({ row, missing }) => (
           <button key={row.id} type="button" onClick={() => setOpen(row)} className="flex min-h-16 w-full items-center gap-3 border-b border-line px-4 py-2 text-left last:border-0">
-            <span className="min-w-0 flex-1"><span className="block leading-tight font-semibold">{row.name} <span className="font-normal text-muted">{row.classLabel} {row.section}</span></span>{missing.length ? <span className="block truncate text-sm text-muted">{missing.join(", ")}</span> : null}</span>
+            <span className="min-w-0 flex-1"><span className="block leading-tight font-semibold">{row.name} <span className="font-normal text-muted">{row.classLabel} {row.section}</span></span>{missing.length ? <span className="block truncate text-sm text-muted">{missing.map((item) => tr(item)).join(", ")}</span> : null}</span>
             {missing.length ? <Badge tone="yellow">{hi ? `${missing.length} बाक़ी` : `${missing.length} left`}</Badge> : <Badge tone="green">{t("Complete", "पूरा")}</Badge>}
           </button>
         ))}
@@ -152,7 +152,7 @@ export function CardsDesk() {
         <Tabs items={labels.map((label) => [label, hi ? `कक्षा ${label}` : `Class ${label}`] as const)} value={klass} onChange={setKlass} />
         {data?.cards.length ? <Btn className="mb-3 w-full" onClick={() => window.print()}>{t(data.cards.length === 1 ? "Print this card" : `Print ${data.cards.length} cards`, `${data.cards.length} कार्ड प्रिंट करें`)}</Btn> : null}
       </div>
-      {error ? <Empty>{error}</Empty> : !data ? <Waiting label="Making the cards" /> : (
+      {error ? <Empty>{error}</Empty> : !data ? <Waiting label={tr("Making the cards")} /> : (
         <div className="print-cards grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {data.cards.map((card) => (
             <article key={card.id} className="overflow-hidden rounded-xl border border-[#145a41] bg-white text-[#17224d]">

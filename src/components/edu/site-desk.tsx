@@ -1,11 +1,11 @@
 import { ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { blankSite, mapLink, type Site } from "@/lib/edubharat/studio";
 import { saveSite, siteDesk } from "@/lib/edubharat/studio-api";
 import { Area, Badge, Btn, Card, Check, Empty, Field, Fold, PageTitle, Waiting } from "./bits";
 import { useCampus } from "./provider";
 import { useBusy, useLoad, useT } from "./use-load";
+import { toast, tr } from "./words";
 
 /** The office writes the school's own web page here. Nothing is public until it presses the publish button. */
 export function SiteDesk() {
@@ -18,7 +18,7 @@ export function SiteDesk() {
   const { busy, run } = useBusy();
   useEffect(() => { if (data) { setForm({ ...data.site, phone: data.site.phone || data.phone }); setConsent(data.published && data.site.photos.length > 0); } }, [data]);
   if (error) return <><PageTitle title={t("School website", "स्कूल की वेबसाइट")} /><Empty>{error}</Empty></>;
-  if (!data) return <Waiting label="Opening the website desk" />;
+  if (!data) return <Waiting label={tr("Opening the website desk")} />;
   const set = (next: Partial<Site>) => setForm({ ...form, ...next });
   const link = `${window.location.origin}/school/${data.org.replace(/\D/g, "")}`;
   const send = (published: boolean) => run(async () => {

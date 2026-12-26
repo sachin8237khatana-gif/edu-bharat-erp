@@ -1,11 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
 import { removeTest, saveMarks } from "@/lib/edubharat/erp-api";
 import { classSort, gradeOf, percent } from "@/lib/edubharat/power";
 import { Btn, Card, Check, Empty, Field, Fold, PageTitle, Pick, Stat, Tabs } from "./bits";
 import { useCampus } from "./provider";
 import { useBusy, useT } from "./use-load";
+import { toast } from "./words";
 
 const SUBJECTS = ["Hindi", "English", "Mathematics", "Science", "Social Science", "Sanskrit", "Computer", "Physics", "Chemistry", "Biology", "EVS", "Drawing"];
 

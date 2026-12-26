@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import { broadcast, controlHome, listModels, removeProvider, saveLimits, saveProvider, saveSchoolControl, saveServiceKey, schoolControls, testProvider, testService } from "@/lib/edubharat/power-api";
 import { FEATURE_NAMES, FEATURES } from "@/lib/edubharat/power";
 import { resetOffice } from "@/lib/edubharat/erp-api";
@@ -7,6 +6,7 @@ import { formatOrgCode } from "@/lib/edubharat/org-code";
 import { Area, Badge, Btn, Card, Check, Empty, Field, Fold, PageTitle, Pick, SectionTitle, toneOf, Waiting } from "./bits";
 import { useCampus } from "./provider";
 import { useBusy, useLoad } from "./use-load";
+import { toast, tr } from "./words";
 
 type Home = Awaited<ReturnType<typeof controlHome>>;
 type Provider = Home["providers"][number];
@@ -25,13 +25,13 @@ export function AiControl() {
   const { data, error, reload } = useLoad("control", () => controlHome());
   const [edit, setEdit] = useState<Provider | "new" | null>(null);
   if (error) return <Empty>{error}</Empty>;
-  if (!data) return <Waiting label="Opening AI control" />;
+  if (!data) return <Waiting label={tr("Opening AI control")} />;
   return (
     <div>
-      <PageTitle title="AI control" eyebrow={`Today: ${data.aiToday.calls} answers, ${data.aiToday.tokens.toLocaleString("en-IN")} tokens`} />
+      <PageTitle title={tr("AI control")} eyebrow={tr("Today: {0} answers, {1} tokens", data.aiToday.calls, data.aiToday.tokens.toLocaleString("en-IN"))} />
       <Limits home={data} onSaved={reload} />
-      <SectionTitle title="AI companies"><Btn kind="line" onClick={() => setEdit("new")}>Add a company</Btn></SectionTitle>
-      {!data.canStore ? <p className="mb-3 rounded-card bg-yellow-tint p-3 text-sm">Keys cannot be saved yet. Set EDU_BHARAT_KEY_SECRET on Vercel, then deploy again.</p> : null}
+      <SectionTitle title={tr("AI companies")}><Btn kind="line" onClick={() => setEdit("new")}>{tr("Add a company")}</Btn></SectionTitle>
+      {!data.canStore ? <p className="mb-3 rounded-card bg-yellow-tint p-3 text-sm">{tr("Keys cannot be saved yet. Set EDU_BHARAT_KEY_SECRET on Vercel, then deploy again.")}</p> : null}
       {edit ? <ProviderForm key={edit === "new" ? "new" : edit.id} old={edit === "new" ? null : edit} onDone={() => { setEdit(null); void reload(); }} onClose={() => setEdit(null)} /> : null}
       <Card>
         {data.providers.map((row, index) => (
@@ -39,16 +39,16 @@ export function AiControl() {
             <span className="w-5 shrink-0 text-center font-bold tabular-nums text-muted">{index + 1}</span>
             <div className="min-w-0 flex-1">
               <p className="leading-tight font-semibold">{companies.find(([id]) => id === row.name)?.[1] ?? row.name}</p>
-              <p className="truncate text-sm text-muted">{row.model || "No model"}, key {row.hint}</p>
+              <p className="truncate text-sm text-muted">{tr("{0}, key {1}", row.model || tr("No model"), row.hint)}</p>
             </div>
-            <Badge tone={row.active ? "green" : "plain"}>{row.active ? "On" : "Off"}</Badge>
-            <Btn kind="line" onClick={() => setEdit(row)}>Change</Btn>
+            <Badge tone={row.active ? "green" : "plain"}>{row.active ? tr("On") : tr("Off")}</Badge>
+            <Btn kind="line" onClick={() => setEdit(row)}>{tr("Change")}</Btn>
           </div>
         ))}
-        {!data.providers.length ? <p className="text-sm text-muted">No key is saved in the app.{data.hostAi.length ? ` ${data.hostAi.join(", ")} from Vercel ${data.hostAi.length === 1 ? "is" : "are"} answering.` : " AI will not answer until you add one."}</p> : null}
-        {data.providers.length && data.hostAi.length ? <p className="mt-3 text-sm text-muted">If all of these fail, {data.hostAi.join(", ")} from Vercel answers.</p> : null}
+        {!data.providers.length ? <p className="text-sm text-muted">{data.hostAi.length ? tr("No key is saved in the app. {0} from Vercel is answering.", data.hostAi.join(", ")) : tr("No key is saved in the app. AI will not answer until you add one.")}</p> : null}
+        {data.providers.length && data.hostAi.length ? <p className="mt-3 text-sm text-muted">{tr("If all of these fail, {0} from Vercel answers.", data.hostAi.join(", "))}</p> : null}
       </Card>
-      <p className="mt-2 text-sm text-muted">Number 1 answers first. If it is down or its balance is over, the next one answers by itself.</p>
+      <p className="mt-2 text-sm text-muted">{tr("Number 1 answers first. If it is down or its balance is over, the next one answers by itself.")}</p>
     </div>
   );
 }
@@ -61,13 +61,13 @@ function Limits({ home, onSaved }: { home: Home; onSaved: () => Promise<void> })
   const { busy, run } = useBusy();
   return (
     <Card>
-      <Check label={<strong>AI is on for every school</strong>} on={on} onChange={setOn} />
+      <Check label={<strong>{tr("AI is on for every school")}</strong>} on={on} onChange={setOn} />
       <div className="mt-1 grid grid-cols-2 gap-2">
-        <Field label="Answers a day, one person" inputMode="numeric" value={user} onChange={(event) => setUser(event.target.value)} />
-        <Field label="Answers a day, one school" inputMode="numeric" value={school} onChange={(event) => setSchool(event.target.value)} />
+        <Field label={tr("Answers a day, one person")} inputMode="numeric" value={user} onChange={(event) => setUser(event.target.value)} />
+        <Field label={tr("Answers a day, one school")} inputMode="numeric" value={school} onChange={(event) => setSchool(event.target.value)} />
       </div>
-      <Check label="Show the “Read on the NCERT site” button. Turn on only after NCERT gives written permission to link." on={ncert} onChange={setNcert} />
-      <Btn className="mt-2" disabled={busy} onClick={() => void run(async () => { await saveLimits({ data: { enabled: on, user: Number(user) || 20, school: Number(school) || 200, ncertLinks: ncert } }); toast.success("Saved for every school."); await onSaved(); })}>Save</Btn>
+      <Check label={tr("Show the “Read on the NCERT site” button. Turn on only after NCERT gives written permission to link.")} on={ncert} onChange={setNcert} />
+      <Btn className="mt-2" disabled={busy} onClick={() => void run(async () => { await saveLimits({ data: { enabled: on, user: Number(user) || 20, school: Number(school) || 200, ncertLinks: ncert } }); toast.success("Saved for every school."); await onSaved(); })}>{tr("Save")}</Btn>
     </Card>
   );
 }
@@ -87,24 +87,24 @@ function ProviderForm({ old, onDone, onClose }: { old: Provider | null; onDone: 
   const body = { id: old?.id ?? "", name: company === "other" ? name || "other" : company, baseUrl, apiKey, model };
   return (
     <Card className="mb-3 ring-2 ring-blue">
-      <h3 className="text-lg">{old ? "Change this AI" : "Add an AI company"}</h3>
+      <h3 className="text-lg">{old ? tr("Change this AI") : tr("Add an AI company")}</h3>
       <div className="mt-2 grid gap-2 md:grid-cols-2">
-        <Pick label="Company" items={companies.map(([id, label]) => [id, label] as const)} value={company} onChange={(next) => { setCompany(next); setBaseUrl(companies.find(([id]) => id === next)?.[2] ?? "https://"); setModels([]); setModel(""); }} />
-        {company === "other" ? <Field label="Company name" value={name} onChange={(event) => setName(event.target.value)} /> : null}
-        {company === "other" ? <Field label="API address" value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} /> : null}
-        <Field label={old ? `New API key (now ${old.hint})` : "API key"} type="password" autoComplete="off" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={old ? "Leave empty to keep the old key" : ""} />
+        <Pick label={tr("Company")} items={companies.map(([id, label]) => [id, label] as const)} value={company} onChange={(next) => { setCompany(next); setBaseUrl(companies.find(([id]) => id === next)?.[2] ?? "https://"); setModels([]); setModel(""); }} />
+        {company === "other" ? <Field label={tr("Company name")} value={name} onChange={(event) => setName(event.target.value)} /> : null}
+        {company === "other" ? <Field label={tr("API address")} value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} /> : null}
+        <Field label={old ? tr("New API key (now {0})", old.hint) : tr("API key")} type="password" autoComplete="off" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={old ? tr("Leave empty to keep the old key") : ""} />
       </div>
-      <Btn className="mt-2" kind="line" disabled={busy} onClick={() => void run(async () => { const list = await listModels({ data: body }); setModels(list); if (list.length) toast.success(`${list.length} models found. Pick one.`); else toast("This key has no model list. Type the model name."); })}>Get the model list</Btn>
+      <Btn className="mt-2" kind="line" disabled={busy} onClick={() => void run(async () => { const list = await listModels({ data: body }); setModels(list); if (list.length) toast.success(`${list.length} models found. Pick one.`); else toast("This key has no model list. Type the model name."); })}>{tr("Get the model list")}</Btn>
       <div className="mt-2 grid gap-2 md:grid-cols-2">
-        {models.length ? <Pick label="Model" items={[["", "Choose a model"], ...models.map((id) => [id, id] as const)]} value={models.includes(model) ? model : ""} onChange={setModel} /> : <Field label="Model name" value={model} onChange={(event) => setModel(event.target.value)} />}
-        <Field label="Turn, 1 answers first" inputMode="numeric" value={priority} onChange={(event) => setPriority(event.target.value)} />
+        {models.length ? <Pick label={tr("Model")} items={[["", tr("Choose a model")], ...models.map((id) => [id, id] as const)]} value={models.includes(model) ? model : ""} onChange={setModel} /> : <Field label={tr("Model name")} value={model} onChange={(event) => setModel(event.target.value)} />}
+        <Field label={tr("Turn, 1 answers first")} inputMode="numeric" value={priority} onChange={(event) => setPriority(event.target.value)} />
       </div>
-      <Check label="Use this AI" on={active} onChange={setActive} />
+      <Check label={tr("Use this AI")} on={active} onChange={setActive} />
       <div className="mt-2 flex flex-wrap gap-2">
-        <Btn disabled={busy} onClick={() => void run(async () => { await saveProvider({ data: { ...body, priority: Number(priority) || 10, active } }); toast.success("Saved. Every school uses it now."); onDone(); })}>Save</Btn>
-        <Btn kind="line" disabled={busy || !model} onClick={() => void run(async () => setAnswer(await testProvider({ data: body })))}>{busy ? "Please wait…" : "Test it"}</Btn>
-        <Btn kind="ghost" onClick={onClose}>Close</Btn>
-        {old ? <Btn kind="line" className="ml-auto text-berry" disabled={busy} onClick={() => { if (window.confirm("Remove this AI and its key?")) void run(async () => { await removeProvider({ data: { id: old.id } }); onDone(); }); }}>Remove</Btn> : null}
+        <Btn disabled={busy} onClick={() => void run(async () => { await saveProvider({ data: { ...body, priority: Number(priority) || 10, active } }); toast.success("Saved. Every school uses it now."); onDone(); })}>{tr("Save")}</Btn>
+        <Btn kind="line" disabled={busy || !model} onClick={() => void run(async () => setAnswer(await testProvider({ data: body })))}>{busy ? tr("Please wait…") : tr("Test it")}</Btn>
+        <Btn kind="ghost" onClick={onClose}>{tr("Close")}</Btn>
+        {old ? <Btn kind="line" className="ml-auto text-berry" disabled={busy} onClick={() => { if (window.confirm("Remove this AI and its key?")) void run(async () => { await removeProvider({ data: { id: old.id } }); onDone(); }); }}>{tr("Remove")}</Btn> : null}
       </div>
       {answer ? <p role="status" className={`mt-3 rounded-xl p-3 text-sm ${answer.ok ? "bg-mint" : "bg-red-tint"}`}>{answer.message}</p> : null}
     </Card>
@@ -112,18 +112,18 @@ function ProviderForm({ old, onDone, onClose }: { old: Provider | null; onDone: 
 }
 
 const services = [
-  { id: "fast2sms" as const, title: "Calls and SMS, Fast2SMS", keys: [["FAST2SMS_API_KEY", "API key"], ["FAST2SMS_SENDER_ID", "DLT sender ID"], ["FAST2SMS_TEMPLATE_ID", "DLT message ID"]], help: "The voice file and the rate per call are under Overview. SMS works only with your approved DLT template." },
+  { id: "fast2sms" as const, title: "Calls and SMS, Fast2SMS", keys: [["FAST2SMS_API_KEY", "API key"], ["FAST2SMS_SENDER_ID", "DLT sender ID"], ["FAST2SMS_TEMPLATE_ID", "DLT message ID"]], help: "The voice file and the rate per call are set below. SMS works only with your approved DLT template." },
   { id: "whatsapp" as const, title: "WhatsApp receipts", keys: [["WHATSAPP_TOKEN", "Access token"], ["WHATSAPP_PHONE_ID", "Phone number ID"], ["WHATSAPP_RECEIPT_TEMPLATE", "Approved template name"], ["WHATSAPP_TEMPLATE_LANG", "Template language, such as en or hi"]], help: "The template needs six blanks in this order: school, child, fee, amount, receipt number, link. WhatsApp delivers only a template Meta has approved." },
 ];
 
 export function ServiceKeys() {
   const { data, error, reload } = useLoad("control", () => controlHome());
   if (error) return <Empty>{error}</Empty>;
-  if (!data) return <Waiting label="Opening the keys" />;
+  if (!data) return <Waiting label={tr("Opening the keys")} />;
   return (
     <div>
-      <PageTitle title="Calling and WhatsApp keys" />
-      <p className="mb-3 text-sm text-muted">A key is locked before it is saved and is never shown again. A key saved here is used in place of the one on Vercel.</p>
+      <PageTitle title={tr("Calling and WhatsApp keys")} />
+      <p className="mb-3 text-sm text-muted">{tr("A key is locked before it is saved and is never shown again. A key saved here is used in place of the one on Vercel.")}</p>
       {services.map((service) => <ServiceCard key={service.id} service={service} home={data} onSaved={reload} />)}
     </div>
   );
@@ -136,23 +136,23 @@ function ServiceCard({ service, home, onSaved }: { service: (typeof services)[nu
   const changed = service.keys.filter(([name]) => values[name!]?.trim());
   return (
     <Card className="mb-3">
-      <h2 className="text-lg">{service.title}</h2>
-      <p className="mt-1 text-sm text-muted">{service.help}</p>
+      <h2 className="text-lg">{tr(service.title)}</h2>
+      <p className="mt-1 text-sm text-muted">{tr(service.help)}</p>
       {service.keys.map(([name, label]) => {
         const now = home.keys.find((row) => row.name === name)!;
         return (
           <div key={name} className="mt-3">
             <div className="flex items-end gap-2">
-              <div className="min-w-0 flex-1"><Field label={label!} type={/KEY|TOKEN/.test(name!) ? "password" : "text"} autoComplete="off" value={values[name!] ?? ""} onChange={(event) => setValues({ ...values, [name!]: event.target.value })} placeholder={now.from === "none" ? "Not set" : "Type to change"} /></div>
-              {now.from === "app" ? <Btn kind="line" disabled={busy} onClick={() => void run(async () => { await saveServiceKey({ data: { name: name!, value: "" } }); await onSaved(); })}>Remove</Btn> : null}
+              <div className="min-w-0 flex-1"><Field label={tr(label!)} type={/KEY|TOKEN/.test(name!) ? "password" : "text"} autoComplete="off" value={values[name!] ?? ""} onChange={(event) => setValues({ ...values, [name!]: event.target.value })} placeholder={now.from === "none" ? tr("Not set") : tr("Type to change")} /></div>
+              {now.from === "app" ? <Btn kind="line" disabled={busy} onClick={() => void run(async () => { await saveServiceKey({ data: { name: name!, value: "" } }); await onSaved(); })}>{tr("Remove")}</Btn> : null}
             </div>
-            <p className="mt-1 text-sm"><Badge tone={now.from === "none" ? "red" : "green"}>{now.from === "app" ? `Saved here ${now.hint}` : now.from === "host" ? "From Vercel" : "Not set"}</Badge></p>
+            <p className="mt-1 text-sm"><Badge tone={now.from === "none" ? "red" : "green"}>{now.from === "app" ? tr("Saved here {0}", now.hint) : now.from === "host" ? tr("From Vercel") : tr("Not set")}</Badge></p>
           </div>
         );
       })}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Btn disabled={busy || !changed.length} onClick={() => void run(async () => { for (const [name] of changed) await saveServiceKey({ data: { name: name!, value: values[name!]! } }); setValues({}); toast.success("Saved. It works from the next call."); await onSaved(); })}>Save</Btn>
-        <Btn kind="line" disabled={busy} onClick={() => void run(async () => setAnswer(await testService({ data: { service: service.id } })))}>Check the saved key</Btn>
+        <Btn disabled={busy || !changed.length} onClick={() => void run(async () => { for (const [name] of changed) await saveServiceKey({ data: { name: name!, value: values[name!]! } }); setValues({}); toast.success("Saved. It works from the next call."); await onSaved(); })}>{tr("Save")}</Btn>
+        <Btn kind="line" disabled={busy} onClick={() => void run(async () => setAnswer(await testService({ data: { service: service.id } })))}>{tr("Check the saved key")}</Btn>
       </div>
       {answer ? <p role="status" className={`mt-3 rounded-xl p-3 text-sm ${answer.ok ? "bg-mint" : "bg-red-tint"}`}>{answer.message}</p> : null}
     </Card>
@@ -164,16 +164,16 @@ export function SchoolControls() {
   const [find, setFind] = useState("");
   const { data, error, reload } = useLoad("schools", () => schoolControls());
   if (error) return <Empty>{error}</Empty>;
-  if (!data) return <Waiting label="Opening the schools" />;
+  if (!data) return <Waiting label={tr("Opening the schools")} />;
   const rows = data.schools.filter((row) => `${row.name} ${row.city} ${row.orgCode}`.toLowerCase().includes(find.trim().toLowerCase()));
   return (
     <div>
-      <PageTitle title="Schools" eyebrow={`${data.schools.length} schools. Founding seats left: ${ws.foundingSlotsLeft}`} />
-      <Fold title="Send a notice to schools" hint="It opens under Notices in every school you pick"><Broadcast /></Fold>
-      <div className="mt-3"><Field label="Find a school" value={find} onChange={(event) => setFind(event.target.value)} placeholder="Name, city or ID" /></div>
+      <PageTitle title={tr("Schools")} eyebrow={tr("{0} schools. Founding seats left: {1}", data.schools.length, ws.foundingSlotsLeft)} />
+      <Fold title={tr("Send a notice to schools")} hint={tr("It opens under Notices in every school you pick")}><Broadcast /></Fold>
+      <div className="mt-3"><Field label={tr("Find a school")} value={find} onChange={(event) => setFind(event.target.value)} placeholder={tr("Name, city or ID")} /></div>
       {rows.map((row) => <SchoolCard key={row.id} row={row} plans={data.plans} onSaved={reload} />)}
-      {!rows.length ? <div className="mt-3"><Empty>No school matches.</Empty></div> : null}
-      <p className="mt-4 text-sm text-muted">New requests and new schools are at <a className="font-semibold text-blue" href="/super-admin">the approval page</a>.</p>
+      {!rows.length ? <div className="mt-3"><Empty>{tr("No school matches.")}</Empty></div> : null}
+      <p className="mt-4 text-sm text-muted">{tr("New requests and new schools are at ")}<a className="font-semibold text-blue" href="/super-admin">{tr("the approval page")}</a>.</p>
     </div>
   );
 }
@@ -190,23 +190,23 @@ function SchoolCard({ row, plans, onSaved }: { row: SchoolRow; plans: { id: stri
   const { busy, run } = useBusy();
   const [login, setLogin] = useState<{ email: string; password: string } | null>(null);
   return (
-    <Fold title={row.name} hint={`${row.city}, ${row.board.toUpperCase()}, ${row.students} students${row.lastDay ? `, last attendance ${row.lastDay}` : ", no attendance yet"}`}>
-      <p className="flex flex-wrap gap-1.5"><Badge tone={toneOf(row.status)}>{row.status}</Badge><Badge>{formatOrgCode(row.orgCode) || "No ID"}</Badge><Badge>{row.staff} staff</Badge><Badge>{row.aiCalls} AI answers in 30 days</Badge></p>
+    <Fold title={row.name} hint={tr("{0}, {1}, {2} students{3}", row.city, row.board.toUpperCase(), row.students, row.lastDay ? tr(", last attendance {0}", row.lastDay) : tr(", no attendance yet"))}>
+      <p className="flex flex-wrap gap-1.5"><Badge tone={toneOf(row.status)}>{row.status}</Badge><Badge>{formatOrgCode(row.orgCode) || tr("No ID")}</Badge><Badge>{tr("{0} staff", row.staff)}</Badge><Badge>{tr("{0} AI answers in 30 days", row.aiCalls)}</Badge></p>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <Pick label="Board" items={[["rbse", "RBSE"], ["cbse", "CBSE"]]} value={board} onChange={setBoard} />
-        <Pick label="Status" items={[["active", "Active"], ["trial", "Trial"], ["founding", "Founding"], ["suspended", "Stopped"]]} value={status} onChange={setStatus} />
-        <Pick label="Plan" items={plans.map((plan) => [plan.id, plan.name] as const)} value={planId} onChange={setPlanId} />
-        <Field label="Students allowed" inputMode="numeric" value={cap} onChange={(event) => setCap(event.target.value)} />
-        {status === "trial" ? <Field label="Trial's last day" type="date" value={trialEnds} onChange={(event) => setTrialEnds(event.target.value)} /> : null}
+        <Pick label={tr("Board")} items={[["rbse", tr("RBSE")], ["cbse", tr("CBSE")]]} value={board} onChange={setBoard} />
+        <Pick label={tr("Status")} items={[["active", tr("Active")], ["trial", tr("Trial")], ["founding", tr("Founding")], ["suspended", tr("Stopped")]]} value={status} onChange={setStatus} />
+        <Pick label={tr("Plan")} items={plans.map((plan) => [plan.id, plan.name] as const)} value={planId} onChange={setPlanId} />
+        <Field label={tr("Students allowed")} inputMode="numeric" value={cap} onChange={(event) => setCap(event.target.value)} />
+        {status === "trial" ? <Field label={tr("Trial's last day")} type="date" value={trialEnds} onChange={(event) => setTrialEnds(event.target.value)} /> : null}
       </div>
-      {board !== row.board ? <p className="mt-2 rounded-xl bg-yellow-tint p-3 text-sm">All {row.students} children will get {board.toUpperCase()} books and lessons.</p> : null}
-      <h3 className="mt-4 text-base">What this school can use</h3>
+      {board !== row.board ? <p className="mt-2 rounded-xl bg-yellow-tint p-3 text-sm">{tr("All {0} children will get {1} books and lessons.", row.students, board.toUpperCase())}</p> : null}
+      <h3 className="mt-4 text-base">{tr("What this school can use")}</h3>
       <div className="grid grid-cols-1 sm:grid-cols-2">
-        {FEATURES.map((feature) => <Check key={feature} label={FEATURE_NAMES[feature][0]} on={!off.includes(feature)} onChange={(on) => setOff(on ? off.filter((item) => item !== feature) : [...off, feature])} />)}
+        {FEATURES.map((feature) => <Check key={feature} label={tr(FEATURE_NAMES[feature][0])} on={!off.includes(feature)} onChange={(on) => setOff(on ? off.filter((item) => item !== feature) : [...off, feature])} />)}
       </div>
-      <Btn className="mt-2" disabled={busy} onClick={() => void run(async () => { await saveSchoolControl({ data: { schoolId: row.id, board, status, planId, cap: Number(cap) || 200, trialEnds: status === "trial" ? trialEnds : "", off } }); toast.success(`${row.name} is updated.`); await onSaved(); })}>Save this school</Btn>
-      <Btn className="mt-2 ml-2" kind="line" disabled={busy} onClick={() => { if (window.confirm(`Give the office of ${row.name} a new password? The old one stops at once.`)) void run(async () => setLogin(await resetOffice({ data: { schoolId: row.id } }))); }}>Office forgot its password</Btn>
-      {login ? <div className="mt-3 rounded-xl bg-mint p-3"><p>Email <strong className="select-all">{login.email}</strong></p><p>New password <strong className="text-lg select-all">{login.password}</strong></p><p className="text-sm">Shown only now. The office sets its own password after signing in.</p></div> : null}
+      <Btn className="mt-2" disabled={busy} onClick={() => void run(async () => { await saveSchoolControl({ data: { schoolId: row.id, board, status, planId, cap: Number(cap) || 200, trialEnds: status === "trial" ? trialEnds : "", off } }); toast.success(`${row.name} is updated.`); await onSaved(); })}>{tr("Save this school")}</Btn>
+      <Btn className="mt-2 ml-2" kind="line" disabled={busy} onClick={() => { if (window.confirm(`Give the office of ${row.name} a new password? The old one stops at once.`)) void run(async () => setLogin(await resetOffice({ data: { schoolId: row.id } }))); }}>{tr("Office forgot its password")}</Btn>
+      {login ? <div className="mt-3 rounded-xl bg-mint p-3"><p>{tr("Email ")}<strong className="select-all">{login.email}</strong></p><p>{tr("New password ")}<strong className="text-lg select-all">{login.password}</strong></p><p className="text-sm">{tr("Shown only now. The office sets its own password after signing in.")}</p></div> : null}
     </Fold>
   );
 }
@@ -219,13 +219,13 @@ function Broadcast() {
   const { busy, run } = useBusy();
   return (
     <div className="grid gap-2">
-      <Field label="Title" value={title} onChange={(event) => setTitle(event.target.value)} />
-      <Area label="Message" value={body} onChange={(event) => setBody(event.target.value)} />
+      <Field label={tr("Title")} value={title} onChange={(event) => setTitle(event.target.value)} />
+      <Area label={tr("Message")} value={body} onChange={(event) => setBody(event.target.value)} />
       <div className="grid grid-cols-2 gap-2">
-        <Pick label="Who reads it" items={[["office", "School office"], ["all", "Office, teachers and families"]]} value={audience} onChange={(value) => setAudience(value as "office" | "all")} />
-        <Pick label="Schools" items={[["", "All boards"], ["rbse", "RBSE only"], ["cbse", "CBSE only"]]} value={board} onChange={setBoard} />
+        <Pick label={tr("Who reads it")} items={[["office", tr("School office")], ["all", tr("Office, teachers and families")]]} value={audience} onChange={(value) => setAudience(value as "office" | "all")} />
+        <Pick label={tr("Schools")} items={[["", tr("All boards")], ["rbse", tr("RBSE only")], ["cbse", tr("CBSE only")]]} value={board} onChange={setBoard} />
       </div>
-      <Btn disabled={busy || !title.trim() || !body.trim()} onClick={() => { if (window.confirm("Send this notice to the schools now?")) void run(async () => { const result = await broadcast({ data: { title, body, audience, board } }); setTitle(""); setBody(""); toast.success(`Sent to ${result.schools} schools.`); }); }}>Send notice</Btn>
+      <Btn disabled={busy || !title.trim() || !body.trim()} onClick={() => { if (window.confirm("Send this notice to the schools now?")) void run(async () => { const result = await broadcast({ data: { title, body, audience, board } }); setTitle(""); setBody(""); toast.success(`Sent to ${result.schools} schools.`); }); }}>{tr("Send notice")}</Btn>
     </div>
   );
 }

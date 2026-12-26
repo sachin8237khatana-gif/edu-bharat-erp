@@ -1,7 +1,6 @@
 import { ArrowLeft, Camera, ImagePlus, Printer, ScanLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { bubbleAt, codeCells, MAX_QUESTIONS, readSheets, scoreOf, SHEET, type Read } from "@/lib/edubharat/omr";
 import { classSort, percent } from "@/lib/edubharat/power";
 import { omrList, omrToMarks, openOmr, removeOmr, saveOmrAnswers, saveOmrTest } from "@/lib/edubharat/studio-api";
@@ -9,6 +8,7 @@ import { Badge, Btn, Card, Check, Empty, Field, Fold, PageTitle, Pick, shortDay,
 import { useCampus } from "./provider";
 import { Sheet } from "./sheet";
 import { fail, useBusy, useLoad, useT } from "./use-load";
+import { toast, tr } from "./words";
 
 type Open = Awaited<ReturnType<typeof openOmr>>;
 type Row = Open["sheets"][number];
@@ -41,11 +41,11 @@ export function OmrDesk() {
           setOpen(made.id);
         })}>{t("Make the test", "परीक्षा बनाएँ")}</Btn>
       </Fold>
-      {error ? <div className="mt-3"><Empty>{error}</Empty></div> : !data ? <div className="mt-3"><Waiting label="Opening tests" /></div> : (
+      {error ? <div className="mt-3"><Empty>{error}</Empty></div> : !data ? <div className="mt-3"><Waiting label={tr("Opening tests")} /></div> : (
         <div className="mt-3 grid gap-2">
           {data.map((row) => (
             <button key={row.id} type="button" onClick={() => setOpen(row.id)} className="flex min-h-16 items-center gap-3 rounded-card bg-surface p-4 text-left shadow-lift active:bg-sunk">
-              <span className="min-w-0 flex-1"><span className="block leading-tight font-semibold">{row.subject}, {row.title}</span><span className="block text-sm text-muted">{t("Class", "कक्षा")} {row.classLabel}, {row.questions} {t("questions", "प्रश्न")}, {shortDay(row.at, hi)}</span></span>
+              <span className="min-w-0 flex-1"><span className="block leading-tight font-semibold">{tr(row.subject)}, {row.title}</span><span className="block text-sm text-muted">{t("Class", "कक्षा")} {row.classLabel}, {row.questions} {t("questions", "प्रश्न")}, {shortDay(row.at, hi)}</span></span>
               {row.key.includes("?") ? <Badge tone="yellow">{t("Key needed", "उत्तर कुंजी भरें")}</Badge> : <Badge tone={row.scanned ? "green" : "plain"}>{row.scanned} {t("scanned", "जाँची")}</Badge>}
             </button>
           ))}
@@ -70,7 +70,7 @@ function OmrTest({ id, onBack }: { id: string; onBack: () => void }) {
   useEffect(() => { setKey(savedKey); }, [savedKey]);
   const back = <button type="button" onClick={onBack} className="no-print mb-2 inline-flex min-h-11 items-center gap-2 font-semibold text-blue"><ArrowLeft aria-hidden className="h-5 w-5" />{t("All tests", "सभी परीक्षाएँ")}</button>;
   if (error) return <>{back}<Empty>{error}</Empty></>;
-  if (!data) return <>{back}<Waiting label="Opening the test" /></>;
+  if (!data) return <>{back}<Waiting label={tr("Opening the test")} /></>;
   const { test, sheets } = data;
   const done = sheets.filter((row) => row.answers);
   const doubt = done.filter((row) => !row.checked);
@@ -80,7 +80,7 @@ function OmrTest({ id, onBack }: { id: string; onBack: () => void }) {
     <div>
       {back}
       <div className="no-print">
-        <PageTitle title={`${test.subject}, ${test.title}`} eyebrow={`${t("Class", "कक्षा")} ${test.classLabel}, ${test.questions} ${t("questions", "प्रश्न")}, ${test.max} ${t("marks", "अंक")}${test.minus ? `, ${t("wrong answer cuts", "ग़लत पर")} ${test.minus * test.right}` : ""}`} />
+        <PageTitle title={`${tr(test.subject)}, ${test.title}`} eyebrow={`${t("Class", "कक्षा")} ${test.classLabel}, ${test.questions} ${t("questions", "प्रश्न")}, ${test.max} ${t("marks", "अंक")}${test.minus ? `, ${t("wrong answer cuts", "ग़लत पर")} ${test.minus * test.right}` : ""}`} />
         <Tabs items={[["key", t("1. Answer key", "1. उत्तर कुंजी")], ["print", t("2. Print", "2. प्रिंट")], ["scan", t("3. Scan", "3. स्कैन")], ["marks", t("4. Marks", "4. अंक")]]} value={tab} onChange={setTab} />
       </div>
       {tab === "key" ? (
@@ -192,9 +192,9 @@ function Paper({ row, school, title, classLabel, tag, questions }: { row: Row; s
       <text x="8" y="2.4" fontSize="4.6" fontWeight="700">{school.slice(0, 48)}</text>
       <text x={w - 8} y="2.4" fontSize="4" textAnchor="end">{title.slice(0, 40)}</text>
       <text x="8" y="12.6" fontSize="6" fontWeight="700">{row.name.slice(0, 32)}</text>
-      <text x={w - 8} y="12.6" fontSize="4.6" textAnchor="end">Class {classLabel}{row.section ? `-${row.section}` : ""}   Roll {row.rollNo || "–"}</text>
-      <text x="2" y="25.2" fontSize="3">Fill one circle</text>
-      <text x={w - 2} y="25.2" fontSize="3" textAnchor="end">Do not write here</text>
+      <text x={w - 8} y="12.6" fontSize="4.6" textAnchor="end">{tr("Class {0}{1}   Roll {2}", classLabel, row.section ? `-${row.section}` : "", row.rollNo || "–")}</text>
+      <text x="2" y="25.2" fontSize="3">{tr("Fill one circle")}</text>
+      <text x={w - 2} y="25.2" fontSize="3" textAnchor="end">{tr("Do not write here")}</text>
       {codeCells(tag, row.no).map((cell, index) => (cell.on ? <rect key={index} x={cell.x - cell.size / 2} y={cell.y - cell.size / 2} width={cell.size} height={cell.size} /> : null))}
       {Array.from({ length: questions }, (_, question) => {
         const first = bubbleAt(question, 0);

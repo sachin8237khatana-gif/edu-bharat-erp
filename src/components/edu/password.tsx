@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import { authClient } from "@/lib/auth/client";
 import { markPasswordChanged } from "@/lib/edubharat/platform-api";
 import { Btn, Field } from "./bits";
 import { useBusy, useT } from "./use-load";
+import { toast } from "./words";
 
 /** Changes the password of the login that is open. Other phones are signed out. */
 export function PasswordForm({ temporary = false }: { temporary?: boolean }) {

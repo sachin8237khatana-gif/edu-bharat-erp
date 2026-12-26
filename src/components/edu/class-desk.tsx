@@ -1,13 +1,13 @@
 import { ImagePlus, Video } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { addExamDay, addPhoto, askLeave, decideLeave, draftPaper, examList, joinLive, leaveList, liveList, openPhoto, paperList, photoList, planLive, removeExamDay, removePaper, removePhoto, reportCard, savePaper, setLive } from "@/lib/edubharat/power-api";
 import { CLASS_ORDER, classSort } from "@/lib/edubharat/power";
 import { Area, Badge, Btn, Card, Check, Empty, Field, Fold, PageTitle, Pick, SceneHead, shortDay, Tabs, toneOf, Waiting } from "./bits";
 import { useCampus } from "./provider";
 import { Sheet } from "./sheet";
 import { fail, shrink, useBusy, useLoad, useT } from "./use-load";
+import { toast, tr } from "./words";
 
 function useClasses() {
   const { ws, school } = useCampus();
@@ -34,11 +34,11 @@ export function LiveDesk() {
   return (
     <div>
       <SceneHead scene="teacher" title={t("Live classes", "लाइव कक्षा")}>{home ? t("Join when your teacher starts the class.", "शिक्षक के शुरू करते ही जुड़ें।") : t("Plan it, start it, and the class gets a message.", "तय करें, शुरू करें, कक्षा को सूचना अपने आप जाएगी।")}</SceneHead>
-      {error ? <Empty>{error}</Empty> : !data ? <Waiting label="Opening live classes" /> : null}
+      {error ? <Empty>{error}</Empty> : !data ? <Waiting label={tr("Opening live classes")} /> : null}
       {now.map((row) => (
         <div key={row.id} className="mb-3 rounded-card bg-navy p-4 text-white">
           <p className="flex items-center gap-2 text-sm font-semibold"><span aria-hidden className="h-2.5 w-2.5 rounded-full bg-[#ff5b6c]" />{t("Running now", "अभी चल रही है")}{home ? "" : `, ${row.joined}/${row.size} ${t("joined", "जुड़े")}`}</p>
-          <h2 className="mt-1 text-xl">{row.subject}, {t("class", "कक्षा")} {row.classLabel}</h2>
+          <h2 className="mt-1 text-xl">{tr(row.subject)}, {t("class", "कक्षा")} {row.classLabel}</h2>
           <p className="text-white/85">{[row.title, row.teacher].filter(Boolean).join(", ")}</p>
           <a href={row.link} target="_blank" rel="noreferrer" onClick={() => { if (home) void joinLive({ data: { id: row.id } }).catch(() => undefined); }} className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-yellow font-bold text-[#17224d]"><Video aria-hidden className="h-5 w-5" />{home ? t("Join the class", "कक्षा में जुड़ें") : t("Open the room", "कमरा खोलें")}</a>
           {!home ? <button type="button" disabled={busy} onClick={() => void change(row.id, "ended")} className="mt-2 min-h-11 w-full rounded-xl border border-white/50 font-semibold">{t("End this class", "कक्षा ख़त्म करें")}</button> : null}
@@ -47,7 +47,7 @@ export function LiveDesk() {
       {next.map((row) => (
         <Card key={row.id} className="mb-3">
           <div className="flex items-start justify-between gap-3">
-            <div><h2 className="text-lg">{row.subject}{home ? "" : `, ${t("class", "कक्षा")} ${row.classLabel}`}</h2><p className="text-sm text-muted">{[row.title, row.teacher].filter(Boolean).join(", ")}</p></div>
+            <div><h2 className="text-lg">{tr(row.subject)}{home ? "" : `, ${t("class", "कक्षा")} ${row.classLabel}`}</h2><p className="text-sm text-muted">{[row.title, row.teacher].filter(Boolean).join(", ")}</p></div>
             <Badge tone="blue">{row.minutes} {t("min", "मिनट")}</Badge>
           </div>
           <p className="mt-1 font-semibold">{inIndia(row.startsAt, hi)}</p>
@@ -60,7 +60,7 @@ export function LiveDesk() {
         <Fold title={t("Finished classes", "हो चुकी कक्षाएँ")} hint={`${old.length}`}>
           {old.map((row) => (
             <div key={row.id} className="border-b border-line py-3 last:border-0">
-              <p className="font-semibold">{row.subject}{home ? "" : `, ${row.classLabel}`} <span className="font-normal text-muted">{inIndia(row.startsAt, hi)}</span></p>
+              <p className="font-semibold">{tr(row.subject)}{home ? "" : `, ${row.classLabel}`} <span className="font-normal text-muted">{inIndia(row.startsAt, hi)}</span></p>
               {row.recording ? <a className="inline-flex min-h-11 items-center font-semibold text-blue" href={row.recording} target="_blank" rel="noreferrer">{t("Watch the recording", "रिकॉर्डिंग देखें")}</a> : null}
               {!home ? <p className="text-sm text-muted">{row.joined}/{row.size} {t("joined", "जुड़े")}</p> : null}
               {!home && !row.recording ? (
@@ -134,7 +134,7 @@ export function LeaveDesk() {
         </Card>
       ) : null}
       {!family(role) && away.length ? <p className="mb-3 rounded-card bg-blue-tint p-4">{t("On leave today:", "आज छुट्टी पर:")} <strong>{away.map((row) => `${row.name} (${row.classLabel})`).join(", ")}</strong></p> : null}
-      {error ? <Empty>{error}</Empty> : !data ? <Waiting label="Opening leave notes" /> : null}
+      {error ? <Empty>{error}</Empty> : !data ? <Waiting label={tr("Opening leave notes")} /> : null}
       {data?.map((row) => (
         <Card key={row.id} className="mb-3">
           <div className="flex items-start justify-between gap-3">
@@ -170,13 +170,13 @@ export function ExamsDesk() {
       <div className="no-print">
         <PageTitle title={t("Exams and report card", "परीक्षा और रिपोर्ट कार्ड")} />
         {!home ? <Tabs items={labels.map((label) => [label, hi ? `कक्षा ${label}` : `Class ${label}`] as const)} value={klass} onChange={setKlass} /> : null}
-        {error ? <Empty>{error}</Empty> : !data ? <Waiting label="Opening the exam dates" /> : (
+        {error ? <Empty>{error}</Empty> : !data ? <Waiting label={tr("Opening the exam dates")} /> : (
           <Card>
             <h2 className="text-lg">{t("Exam dates", "परीक्षा की तारीख़ें")}</h2>
             {rows.map((row) => (
               <div key={row.id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-0">
                 <span className="w-16 shrink-0 font-bold">{shortDay(row.day, hi)}</span>
-                <span className="min-w-0 flex-1"><span className="block leading-tight font-semibold">{row.subject}</span><span className="text-sm text-muted">{[row.exam, row.time, `${row.max} ${t("marks", "अंक")}`].filter(Boolean).join(", ")}</span></span>
+                <span className="min-w-0 flex-1"><span className="block leading-tight font-semibold">{tr(row.subject)}</span><span className="text-sm text-muted">{[row.exam, row.time, `${row.max} ${t("marks", "अंक")}`].filter(Boolean).join(", ")}</span></span>
                 {!home ? <Btn kind="ghost" onClick={() => void removeExamDay({ data: { schoolId, id: row.id } }).then(reload).catch(fail)}>{t("Remove", "हटाएँ")}</Btn> : null}
               </div>
             ))}
@@ -211,7 +211,7 @@ function ReportCard({ schoolId, learnerId }: { schoolId: string; learnerId: stri
   const { t } = useT();
   const { data, error } = useLoad(learnerId, () => reportCard({ data: { schoolId, learnerId } }));
   if (error) return <Empty>{error}</Empty>;
-  if (!data) return <Waiting label="Making the report card" />;
+  if (!data) return <Waiting label={tr("Making the report card")} />;
   return (
     <>
       <article className="mt-3 rounded-card border-2 border-[#145a41] bg-white p-4 text-[#17224d]">
@@ -274,7 +274,7 @@ export function PaperDesk() {
           <div className="col-span-2"><Area label={t("Chapters or topics", "पाठ या विषय-वस्तु")} value={form.topics} onChange={set("topics")} /></div>
           <Field label={t("Total marks", "कुल अंक")} inputMode="numeric" value={form.marks} onChange={set("marks")} />
           <Field label={t("Minutes", "मिनट")} inputMode="numeric" value={form.minutes} onChange={set("minutes")} />
-          <Pick label={t("Language", "भाषा")} items={[["hi", "हिंदी"], ["en", "English"]]} value={form.lang} onChange={(lang) => setForm({ ...form, lang: lang as "en" | "hi" })} />
+          <Pick label={t("Language", "भाषा")} items={[["hi", "हिंदी"], ["en", tr("English")]]} value={form.lang} onChange={(lang) => setForm({ ...form, lang: lang as "en" | "hi" })} />
           <Pick label={t("Level", "स्तर")} items={[["easy", t("Easy", "आसान")], ["mixed", t("Mixed", "मिला-जुला")], ["hard", t("Hard", "कठिन")]]} value={form.level} onChange={(level) => setForm({ ...form, level })} />
         </div>
         <Check label={t("Add the answer key", "उत्तर भी लिखें")} on={form.answers} onChange={(answers) => setForm({ ...form, answers })} />
@@ -323,7 +323,7 @@ export function PhotosDesk() {
           <p className="mt-2 text-sm text-muted">{t("All parents and students of this school can see these. Take the family's permission before you add a child's photo.", "इस स्कूल के सब अभिभावक और विद्यार्थी इन्हें देख सकते हैं। बच्चे की तस्वीर डालने से पहले परिवार से पूछें।")}</p>
         </Card>
       ) : null}
-      {error ? <Empty>{error}</Empty> : !data ? <Waiting label="Opening the album" /> : !data.photos.length ? <Empty>{t("No photo yet.", "अभी कोई तस्वीर नहीं।")}</Empty> : null}
+      {error ? <Empty>{error}</Empty> : !data ? <Waiting label={tr("Opening the album")} /> : !data.photos.length ? <Empty>{t("No photo yet.", "अभी कोई तस्वीर नहीं।")}</Empty> : null}
       <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
         {data?.photos.map((row) => (
           <button key={row.id} type="button" className="relative aspect-square overflow-hidden rounded-lg bg-line" onClick={() => void openPhoto({ data: { schoolId, id: row.id } }).then((full) => setView({ id: row.id, title: row.title, image: full.image })).catch(fail)}>

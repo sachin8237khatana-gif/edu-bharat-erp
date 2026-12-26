@@ -1,6 +1,5 @@
 import { Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { toast } from "sonner";
 import { loanBook, returnBook } from "@/lib/edubharat/advanced-api";
 import { addItem, addSpend, giveBed, moveStock, removeSpend, saveRoom, stores, visitor } from "@/lib/edubharat/erp-api";
 import { whatsAppLink } from "@/lib/edubharat/office";
@@ -9,6 +8,7 @@ import { FindChild } from "./find-child";
 import { clock } from "./inbox";
 import { useCampus } from "./provider";
 import { useBusy, useLoad, useT } from "./use-load";
+import { toast, tr } from "./words";
 
 type Data = Awaited<ReturnType<typeof stores>>;
 type Part = { data: Data; schoolId: string; act: (job: () => Promise<unknown>, said?: string) => Promise<boolean>; busy: boolean };
@@ -28,7 +28,7 @@ export function StoresDesk({ transport }: { transport: ReactNode }) {
     <div>
       <PageTitle title={t("Operations", "संचालन")} />
       <Tabs items={[["library", t("Library", "पुस्तकालय")], ["spend", t("Spending", "ख़र्च")], ["stock", t("Stock", "सामान")], ["hostel", t("Hostel", "छात्रावास")], ["visitors", t("Visitors", "आगंतुक")], ["transport", t("Transport", "बस")]]} value={tab} onChange={setTab} />
-      {tab === "transport" ? transport : error ? <Empty>{error}</Empty> : !part ? <Waiting label="Opening operations" /> : (
+      {tab === "transport" ? transport : error ? <Empty>{error}</Empty> : !part ? <Waiting label={tr("Opening operations")} /> : (
         <>
           {tab === "library" ? <Library {...part} /> : null}
           {tab === "spend" ? <Spend {...part} month={month} setMonth={setMonth} /> : null}

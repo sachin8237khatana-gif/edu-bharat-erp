@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ClipboardList, IdCard, Images, Landmark, type LucideIcon, NotebookText, Phone, Users, Video, WalletCards } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { absenceNote, absenceReport, batchDesk, principalHome, promotePreview, promoteSchool, removeBatch, saveBatch, setBatchMember, undoPromotion } from "@/lib/edubharat/power-api";
 import { classSort, percent, weekday } from "@/lib/edubharat/power";
 import { whatsAppLink } from "@/lib/edubharat/office";
@@ -10,6 +9,7 @@ import { Badge, Btn, Card, Check, Empty, Field, Fold, IconTile, Monogram, PageTi
 import { hueOf } from "./nav";
 import { useCampus } from "./provider";
 import { fail, useBusy, useLoad, useT } from "./use-load";
+import { toast, tr } from "./words";
 
 /** Shortcuts drawn like a phone's own app icons: one colour, one picture and one or two words each. */
 export function Tiles({ items }: { items: { id: string; label: string; icon: LucideIcon; note?: string }[] }) {
@@ -33,7 +33,7 @@ export function PrincipalHome() {
   const off = ws.offFeatures ?? [];
   const { data, error, reload } = useLoad(`home-${school?.id}`, () => principalHome({ data: { schoolId: school!.id } }));
   if (error) return <Empty action={<Btn kind="line" onClick={() => void reload()}>{t("Try again", "फिर कोशिश करें")}</Btn>}>{error}</Empty>;
-  if (!data) return <Waiting label="Opening today's school" />;
+  if (!data) return <Waiting label={tr("Opening today's school")} />;
   const rate = percent(data.present + data.late, data.marked);
   const unmarked = data.classes.filter((row) => row.total && !row.marked);
   const waiting = [
@@ -141,7 +141,7 @@ export function AbsenceDesk() {
       <PageTitle title={t("Who is absent most", "सबसे ज़्यादा कौन अनुपस्थित")} />
       <Tabs items={[["7", t("7 days", "7 दिन")], ["30", t("30 days", "30 दिन")], ["90", t("3 months", "3 महीने")], ["365", t("1 year", "1 साल")]]} value={days} onChange={(value) => { setDays(value); setNote(null); }} />
       <Tabs items={[["", t("All classes", "सब कक्षाएँ")] as const, ...labels.map((label) => [label, hi ? `कक्षा ${label}` : `Class ${label}`] as const)]} value={klass} onChange={(value) => { setKlass(value); setNote(null); }} />
-      {error ? <Empty>{error}</Empty> : !data ? <Waiting label="Counting attendance" /> : !data.marked ? <Empty>{t("No attendance is saved for this time.", "इस समय की कोई हाज़िरी दर्ज नहीं है।")}</Empty> : (
+      {error ? <Empty>{error}</Empty> : !data ? <Waiting label={tr("Counting attendance")} /> : !data.marked ? <Empty>{t("No attendance is saved for this time.", "इस समय की कोई हाज़िरी दर्ज नहीं है।")}</Empty> : (
         <>
           <div className="grid grid-cols-3 gap-2">
             <Stat label={t("Absent marks", "अनुपस्थिति")} value={data.absent} tone="red" />
@@ -173,7 +173,7 @@ export function AbsenceDesk() {
                       <span className="text-sm text-muted">{hi ? "कक्षा" : "Class"} {row.classLabel} {row.section}{row.streak >= 2 ? (hi ? `, लगातार ${row.streak} दिन` : `, ${row.streak} days in a row`) : ""}</span>
                     </span>
                     <span className="text-right leading-tight"><strong className="block text-lg tabular-nums">{row.absent}</strong><span className="text-sm text-muted tabular-nums">{percent(row.absent, row.marked)}%</span></span>
-                    {phoneOf(row.id) ? <a aria-label={`Call ${row.name}'s family`} href={`tel:${phoneOf(row.id)}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-mint text-green"><Phone className="h-5 w-5" /></a> : null}
+                    {phoneOf(row.id) ? <a aria-label={tr("Call {0}'s family", row.name)} href={`tel:${phoneOf(row.id)}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-mint text-green"><Phone className="h-5 w-5" /></a> : null}
                   </div>
                   <span aria-hidden className="mt-2 ml-9 block h-2 rounded-[4px] bg-[#c0273a]" style={{ width: `calc((100% - 2.25rem) * ${row.absent / worst})` }} />
                   {link ? <a className="ml-9 inline-flex min-h-11 items-center text-sm font-semibold text-blue" href={link} target="_blank" rel="noreferrer">{t("Message on WhatsApp", "व्हाट्सऐप पर लिखें")}</a> : null}
@@ -217,7 +217,7 @@ export function SessionDesk() {
   const { data, error, reload } = useLoad(schoolId, () => promotePreview({ data: { schoolId } }));
   const { busy, run } = useBusy();
   if (error) return <Empty>{error}</Empty>;
-  if (!data) return <Waiting label="Opening the session" />;
+  if (!data) return <Waiting label={tr("Opening the session")} />;
   const done = async (message: string) => { toast.success(message); setHold([]); setSure(false); await reload(); await qc.invalidateQueries({ queryKey: ["ws"] }); };
   const matches = find.trim() ? ws.learners.filter((row) => row.schoolId === schoolId && row.name.toLowerCase().includes(find.trim().toLowerCase())).slice(0, 8) : [];
   return (
@@ -258,7 +258,7 @@ export function BatchDesk() {
   const { busy, run } = useBusy();
   const [find, setFind] = useState("");
   if (error) return <Empty>{error}</Empty>;
-  if (!data) return <Waiting label="Opening the batches" />;
+  if (!data) return <Waiting label={tr("Opening the batches")} />;
   const matches = find.trim() ? ws.learners.filter((row) => row.schoolId === schoolId && row.name.toLowerCase().includes(find.trim().toLowerCase())).slice(0, 8) : [];
   return (
     <div>
@@ -271,9 +271,9 @@ export function BatchDesk() {
             const at = (name: string) => String(new FormData(form).get(name) ?? "");
             void run(async () => { await saveBatch({ data: { schoolId, name: at("name"), subject: at("subject"), timing: at("timing"), teacher: at("teacher"), rupees: Number(at("rupees")) || 0 } }); form.reset(); await reload(); });
           }}>
-            <div className="col-span-2"><Field label={t("Name", "नाम")} name="name" required placeholder="NEET morning" /></div>
+            <div className="col-span-2"><Field label={t("Name", "नाम")} name="name" required placeholder={tr("NEET morning")} /></div>
             <Field label={t("Subject", "विषय")} name="subject" />
-            <Field label={t("Time", "समय")} name="timing" placeholder="7:00 to 8:30" />
+            <Field label={t("Time", "समय")} name="timing" placeholder={tr("7:00 to 8:30")} />
             <Field label={t("Teacher", "शिक्षक")} name="teacher" />
             <Field label={t("Monthly fee, ₹", "मासिक फीस, ₹")} name="rupees" inputMode="numeric" />
             <Btn className="col-span-2" disabled={busy}>{t("Save batch", "बैच सेव करें")}</Btn>

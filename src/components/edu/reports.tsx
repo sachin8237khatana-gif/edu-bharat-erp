@@ -5,6 +5,7 @@ import { classSort, percent } from "@/lib/edubharat/power";
 import { Btn, Card, Empty, Field, Fold, PageTitle, Pick, rupees, SectionTitle, shortDay, Stat, Tabs, Waiting } from "./bits";
 import { useCampus } from "./provider";
 import { saveFile, useLoad, useT } from "./use-load";
+import { tr } from "./words";
 
 const cell = "border border-line px-1.5 py-1.5";
 
@@ -47,7 +48,7 @@ function Register() {
   return (
     <>
       <div className="no-print mb-3 grid grid-cols-2 gap-2"><Pick label={t("Class", "कक्षा")} items={labels.map((label) => [label, label] as const)} value={klass} onChange={setKlass} /><Field label={t("Month", "महीना")} type="month" value={month} onChange={(event) => { if (event.target.value) setMonth(event.target.value); }} /></div>
-      {error ? <Empty>{error}</Empty> : !data ? <Waiting label="Opening the register" /> : data.rows.length ? (
+      {error ? <Empty>{error}</Empty> : !data ? <Waiting label={tr("Opening the register")} /> : data.rows.length ? (
         <>
           <div className="register overflow-x-auto rounded-card bg-surface shadow-lift">
             <p className="print-only mb-2 text-center text-base font-bold">{school?.name}. {t("Class", "कक्षा")} {klass}, {new Date(`${month}-01T00:00:00`).toLocaleDateString(hi ? "hi-IN" : "en-IN", { month: "long", year: "numeric" })}</p>
@@ -80,7 +81,7 @@ function Money() {
     <>
       <p className="print-only mb-3 text-center text-lg font-bold">{school?.name}. {shortDay(from, hi)} – {shortDay(to, hi)}</p>
       <div className="no-print mb-3 grid grid-cols-2 gap-2"><Field label={t("From", "से")} type="date" max={to} value={from} onChange={(event) => { if (event.target.value) setFrom(event.target.value); }} /><Field label={t("To", "तक")} type="date" min={from} value={to} onChange={(event) => { if (event.target.value) setTo(event.target.value); }} /></div>
-      {error ? <Empty>{error}</Empty> : !data ? <Waiting label="Adding up the money" /> : (
+      {error ? <Empty>{error}</Empty> : !data ? <Waiting label={tr("Adding up the money")} /> : (
         <>
           <div className="grid grid-cols-2 gap-2">
             <Stat label={t("Fees collected", "फीस जमा")} value={rupees(total(data.paid))} tone="green" />
@@ -89,8 +90,8 @@ function Money() {
             <Stat label={t("Concessions given", "छूट दी")} value={rupees(data.concessionPaise)} />
           </div>
           <SectionTitle title={t("Collected by", "किससे जमा हुई")} />
-          <Card>{data.paid.length ? <Lines rows={group(data.paid, (row) => row.method)} /> : <p className="text-sm text-muted">{t("No fee came in these dates.", "इन तारीख़ों में कोई फीस नहीं आई।")}</p>}</Card>
-          {data.spent.length ? <><SectionTitle title={t("Spent on", "किस पर ख़र्च")} /><Card><Lines rows={group(data.spent, (row) => row.category)} /></Card></> : null}
+          <Card>{data.paid.length ? <Lines rows={group(data.paid, (row) => tr(row.method))} /> : <p className="text-sm text-muted">{t("No fee came in these dates.", "इन तारीख़ों में कोई फीस नहीं आई।")}</p>}</Card>
+          {data.spent.length ? <><SectionTitle title={t("Spent on", "किस पर ख़र्च")} /><Card><Lines rows={group(data.spent, (row) => tr(row.category))} /></Card></> : null}
           <SectionTitle title={t("Fee still due, by class", "बाक़ी फीस, कक्षा से")} />
           <Card>{data.dues.length ? [...data.dues].sort((a, b) => classSort(a.classLabel, b.classLabel)).map((row) => <p key={row.classLabel} className="flex justify-between gap-3 border-b border-line py-2 last:border-0"><span>{t("Class", "कक्षा")} {row.classLabel} <span className="text-muted">{t(`${row.kids} students`, `${row.kids} विद्यार्थी`)}</span></span><span className="font-semibold tabular-nums">{rupees(row.totalPaise)}</span></p>) : <p className="text-sm text-muted">{t("No fee is due.", "कोई फीस बाक़ी नहीं।")}</p>}</Card>
           <Fold title={t("Every receipt", "हर रसीद")} hint={String(data.paid.length)}>{data.paid.slice(0, 200).map((row) => <p key={row.receiptNo + row.name} className="flex justify-between gap-3 border-b border-line py-2 last:border-0"><span>{row.name} <span className="text-muted">{row.classLabel}</span><span className="block text-sm text-muted">{shortDay(row.on, hi)}, {row.title}, {row.receiptNo}</span></span><span className="font-semibold tabular-nums">{rupees(row.amountPaise)}</span></p>)}</Fold>
@@ -107,7 +108,7 @@ function Strength() {
   const schoolId = school?.id ?? "";
   const { data, error } = useLoad(schoolId, () => strength({ data: { schoolId } }));
   if (error) return <Empty>{error}</Empty>;
-  if (!data) return <Waiting label="Counting students" />;
+  if (!data) return <Waiting label={tr("Counting students")} />;
   const rows = [...data].sort((a, b) => classSort(a.classLabel, b.classLabel) || a.section.localeCompare(b.section));
   const sum = (key: "total" | "girls" | "boys" | "linked") => rows.reduce((all, row) => all + row[key], 0);
   const wide = "border-b border-line px-3 py-2.5";

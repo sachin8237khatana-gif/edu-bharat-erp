@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Check } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/edu/words";
 import { Area, Btn, Field, Pick } from "@/components/edu/bits";
 import { PublicPage, useSay } from "@/components/edu/public";
 import { listLiveSchools, submitAdmission, trackAdmission } from "@/lib/edubharat/platform-api";

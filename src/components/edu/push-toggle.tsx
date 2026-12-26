@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import { pushSetup, savePushToken } from "@/lib/edubharat/push-api";
+import { toast, tr } from "./words";
 
 type FirebaseApp = { apps: unknown[]; initializeApp: (config: object) => void; messaging: () => { getToken: (options: { vapidKey: string; serviceWorkerRegistration: ServiceWorkerRegistration }) => Promise<string> } };
 
@@ -34,7 +34,7 @@ export function PushToggle() {
           .finally(() => setBusy(false));
       }}
     >
-      {busy ? "Turning on…" : "Turn on phone alerts"}
+      {busy ? tr("Turning on…") : tr("Turn on phone alerts")}
     </button>
   );
 }
@@ -42,7 +42,7 @@ export function PushToggle() {
 async function enablePush() {
   if (!("Notification" in window) || !("serviceWorker" in navigator)) throw new Error("This browser cannot show phone alerts.");
   const setup = await pushSetup();
-  if (!setup.ready) throw new Error(`Vercel par yeh missing hai: ${setup.missing.join(", ")}. Keys daal kar dubara deploy karo.`);
+  if (!setup.ready) throw new Error(`These are missing on Vercel: ${setup.missing.join(", ")}. Add them and deploy again.`);
   const permission = await Notification.requestPermission();
   if (permission !== "granted") throw new Error("Allow notifications for this site.");
   const registration = await navigator.serviceWorker.register("/firebase-messaging-sw.js");

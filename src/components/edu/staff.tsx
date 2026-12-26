@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Phone } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { markStaffDay } from "@/lib/edubharat/advanced-api";
 import { decideStaffLeave, giveLeave, makeSlips, paySlip, resetStaff, saveStaff, staffDesk, staffLeft } from "@/lib/edubharat/erp-api";
 import { whatsAppLink } from "@/lib/edubharat/office";
@@ -11,6 +10,7 @@ import { Badge, Btn, Card, Check, Empty, Field, Fold, Monogram, PageTitle, Pick,
 import { useCampus } from "./provider";
 import { Sheet } from "./sheet";
 import { useBusy, useLoad, useT } from "./use-load";
+import { toast, tr } from "./words";
 
 type Desk = Awaited<ReturnType<typeof staffDesk>>;
 type Person = Desk["staff"][number];
@@ -32,7 +32,7 @@ export function StaffDesk() {
     <div>
       <PageTitle title={t("Staff and salary", "स्टाफ़ और वेतन")} />
       <Tabs items={[["people", t("Staff", "स्टाफ़")], ["pay", t("Salary", "वेतन")], ["leave", `${t("Leave", "छुट्टी")}${waiting ? ` (${waiting})` : ""}`]]} value={tab} onChange={setTab} />
-      {error ? <Empty>{error}</Empty> : !data ? <Waiting label="Opening the staff list" /> : tab === "people" ? (
+      {error ? <Empty>{error}</Empty> : !data ? <Waiting label={tr("Opening the staff list")} /> : tab === "people" ? (
         <People rows={data.staff.filter((row) => !row.left)} onEdit={setEdit} onChanged={refresh} />
       ) : tab === "pay" ? <Pay key={month} data={data} month={month} setMonth={setMonth} onChanged={refresh} /> : <Leaves data={data} onChanged={refresh} />}
       <Sheet open={Boolean(edit)} onOpenChange={(open) => { if (!open) setEdit(null); }} title={edit === "new" ? t("Add a staff member", "नया स्टाफ़ जोड़ें") : edit ? edit.name : ""}>
@@ -84,12 +84,12 @@ function People({ rows, onEdit, onChanged }: { rows: Person[]; onEdit: (person: 
               <Monogram name={person.name} />
               <button type="button" onClick={() => onEdit(person)} className="min-h-11 min-w-0 flex-1 text-left">
                 <span className="block leading-tight font-semibold">{person.name}</span>
-                <span className="block text-sm text-muted">{person.role}{person.subjects ? `, ${person.subjects}` : ""}{person.loginId ? `, ${person.loginId}` : ""}</span>
+                <span className="block text-sm text-muted">{tr(person.role)}{person.subjects ? `, ${person.subjects.split(",").map((item) => tr(item.trim())).join(", ")}` : ""}{person.loginId ? `, ${person.loginId}` : ""}</span>
               </button>
               {person.phone ? <a href={`tel:${person.phone}`} aria-label={t(`Call ${person.name}`, `${person.name} को फ़ोन करें`)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-mint text-green"><Phone aria-hidden className="h-5 w-5" /></a> : null}
             </div>
             <div className="mt-2 grid grid-cols-3 gap-2">
-              {(["present", "absent"] as const).map((status) => <button key={status} type="button" disabled={busy} aria-pressed={person.today === status} aria-label={`${person.name}: ${status}`} onClick={() => mark(person, status)} className={`min-h-11 rounded-xl border text-sm font-semibold ${person.today === status ? (status === "present" ? "border-green bg-mint text-green" : "border-berry bg-red-tint text-berry") : "border-line text-muted"}`}>{status === "present" ? t("Present", "उपस्थित") : t("Absent", "अनुपस्थित")}</button>)}
+              {(["present", "absent"] as const).map((status) => <button key={status} type="button" disabled={busy} aria-pressed={person.today === status} aria-label={`${person.name}: ${tr(status)}`} onClick={() => mark(person, status)} className={`min-h-11 rounded-xl border text-sm font-semibold ${person.today === status ? (status === "present" ? "border-green bg-mint text-green" : "border-berry bg-red-tint text-berry") : "border-line text-muted"}`}>{status === "present" ? t("Present", "उपस्थित") : t("Absent", "अनुपस्थित")}</button>)}
               <button type="button" onClick={() => onEdit(person)} className="min-h-11 rounded-xl border border-line text-sm font-semibold">{t("Edit", "बदलें")}</button>
             </div>
           </div>
@@ -172,7 +172,7 @@ function Pay({ data, month, setMonth, onChanged }: { data: Desk; month: string; 
         <Stat label={t("Still to pay", "देना बाक़ी")} value={rupees(open.reduce((sum, row) => sum + Math.max(0, row.monthlyPaise - Math.round(Number(cutOf(row).cut || 0) * 100)), 0))} tone="yellow" />
       </div>
       <p className="mb-3 text-sm text-muted">{t("The suggested cut is one thirtieth of the salary for each day marked absent without approved leave. You can change it. The app records pay; it does not send money.", "सुझाई कटौती: बिना मंज़ूर छुट्टी हर अनुपस्थित दिन पर वेतन का तीसवाँ हिस्सा। आप बदल सकते हैं। ऐप पैसा नहीं भेजता, सिर्फ़ हिसाब रखता है।")}</p>
-      {open.length ? <div className="mb-3"><Pick label={t("Paid by", "कैसे दिया")} items={[["Bank", t("Bank", "बैंक")], ["Cash", t("Cash", "नकद")], ["UPI", "UPI"], ["Cheque", t("Cheque", "चेक")]]} value={method} onChange={setMethod} /></div> : null}
+      {open.length ? <div className="mb-3"><Pick label={t("Paid by", "कैसे दिया")} items={[["Bank", t("Bank", "बैंक")], ["Cash", t("Cash", "नकद")], ["UPI", tr("UPI")], ["Cheque", t("Cheque", "चेक")]]} value={method} onChange={setMethod} /></div> : null}
       {rows.map((row) => {
         const cut = cutOf(row);
         const paid = row.slip?.status === "paid";
@@ -180,7 +180,7 @@ function Pay({ data, month, setMonth, onChanged }: { data: Desk; month: string; 
         return (
           <Card key={row.id} className="mb-2">
             <div className="flex items-start justify-between gap-3">
-              <div><p className="leading-tight font-semibold">{row.name}</p><p className="text-sm text-muted">{row.role}. {t(`Came ${row.came}, absent ${row.away}`, `आए ${row.came}, अनुपस्थित ${row.away}`)}</p></div>
+              <div><p className="leading-tight font-semibold">{row.name}</p><p className="text-sm text-muted">{tr(row.role)}. {t(`Came ${row.came}, absent ${row.away}`, `आए ${row.came}, अनुपस्थित ${row.away}`)}</p></div>
               <div className="text-right"><p className="text-lg font-bold tabular-nums">{rupees(net)}</p>{paid ? <Badge tone="green">{t("Paid", "दिया")} {shortDay(row.slip!.paidOn, hi)}</Badge> : null}</div>
             </div>
             {!paid ? (
@@ -212,7 +212,7 @@ function Pay({ data, month, setMonth, onChanged }: { data: Desk; month: string; 
               <p className="text-center">{t("Salary slip", "वेतन पर्ची")}, {name}</p>
               <dl className="mt-3 grid grid-cols-2 gap-y-2">
                 <dt>{t("Name", "नाम")}</dt><dd className="text-right font-semibold">{slip.name}</dd>
-                <dt>{t("Post", "पद")}</dt><dd className="text-right">{slip.role}</dd>
+                <dt>{t("Post", "पद")}</dt><dd className="text-right">{tr(slip.role)}</dd>
                 <dt>{t("Monthly salary", "महीने का वेतन")}</dt><dd className="text-right tabular-nums">{rupees(slip.slip.grossPaise)}</dd>
                 <dt>{t("Cut", "कटौती")}{slip.slip.note ? <span className="block text-sm">{slip.slip.note}</span> : null}</dt><dd className="text-right tabular-nums">{rupees(slip.slip.grossPaise - slip.slip.netPaise)}</dd>
                 <dt className="border-t pt-2 font-bold">{t("Paid", "मिला")}</dt><dd className="border-t pt-2 text-right text-lg font-bold tabular-nums">{rupees(slip.slip.netPaise)}</dd>

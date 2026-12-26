@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
 import { batchDesk, bulkFee, claimPayment, feeDesk, myClaims, myReceipt, receiptShare, refuseClaim, sendReceipt } from "@/lib/edubharat/power-api";
 import { concession, partPay } from "@/lib/edubharat/erp-api";
 import { classSort } from "@/lib/edubharat/power";
@@ -10,6 +9,7 @@ import { useCampus } from "./provider";
 import { Sheet } from "./sheet";
 import { FeeTools } from "./tools";
 import { fail, useBusy, useLoad, useT } from "./use-load";
+import { toast, tr } from "./words";
 
 const origin = () => window.location.origin;
 
@@ -37,7 +37,7 @@ export function FeesDesk({ collected, pending }: { collected: number; pending: n
         <Stat label={t("Collected", "जमा")} value={rupees(collected)} tone="green" />
       </div>
       <Tabs items={[["due", t("Due", "बाक़ी")], ["claims", `${t("To check", "जाँचें")}${data?.claims.length ? ` (${data.claims.length})` : ""}`], ["receipts", t("Receipts", "रसीदें")], ["make", t("Make a fee", "फीस बनाएँ")]]} value={tab} onChange={setTab} />
-      {error ? <Empty>{error}</Empty> : !data ? <Waiting label="Opening the fee book" /> : null}
+      {error ? <Empty>{error}</Empty> : !data ? <Waiting label={tr("Opening the fee book")} /> : null}
       {data && tab === "due" ? (
         <>
           {data.dues.map((row) => <DueRow key={row.learnerId} row={row} today={ws.today} onReceive={receive} onPart={(id) => { if (id) setReceiptId(id); else toast.success(t("Concession saved.", "छूट सहेजी।")); void reload(); void qc.invalidateQueries({ queryKey: ["ws"] }); }} />)}
@@ -101,7 +101,7 @@ function DueRow({ row, today, onReceive, onPart }: { onPart: (receiptId: string)
       </summary>
       <div className="px-4 pb-4">
         <div className="grid grid-cols-2 gap-2">
-          <Pick label={t("Paid by", "किससे मिला")} items={[["Cash", t("Cash", "नकद")], ["UPI", "UPI"], ["Bank", t("Bank", "बैंक")], ["Cheque", t("Cheque", "चेक")]]} value={method} onChange={setMethod} />
+          <Pick label={t("Paid by", "किससे मिला")} items={[["Cash", t("Cash", "नकद")], ["UPI", tr("UPI")], ["Bank", t("Bank", "बैंक")], ["Cheque", t("Cheque", "चेक")]]} value={method} onChange={setMethod} />
           <Field label={t("Reference, if any", "नंबर, अगर है")} value={reference} onChange={(event) => setReference(event.target.value)} />
         </div>
         {open.map((item) => (
@@ -139,7 +139,7 @@ function SendReceipt({ schoolId, invoiceId }: { schoolId: string; invoiceId: str
   const { data, error } = useLoad(invoiceId, () => receiptShare({ data: { schoolId, invoiceId, origin: origin() } }));
   const { busy, run } = useBusy();
   if (error) return <Empty>{error}</Empty>;
-  if (!data) return <Waiting label="Making the receipt" />;
+  if (!data) return <Waiting label={tr("Making the receipt")} />;
   const look = "flex min-h-12 items-center justify-center rounded-xl px-4 font-semibold";
   return (
     <div className="grid grid-cols-1 gap-3">

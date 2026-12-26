@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { editBook, editChapter, removeChapter } from "@/lib/edubharat/books-api";
 import { chapterRanges, parseStarts } from "@/lib/edubharat/books";
 import { addChapter, addPage, pdfStore, shelfChapters } from "@/lib/edubharat/catalog-api";
 import { inspectPdf, uploadPdf } from "@/lib/edubharat/pdf-client";
 import { Btn, Card } from "./bits";
+import { toast, tr } from "./words";
 
 type Chapter = Awaited<ReturnType<typeof shelfChapters>>[number];
 
@@ -47,7 +47,7 @@ export function StoreWarning() {
   if (ready) return null;
   return (
     <Card className="mb-3">
-      <p className="text-sm" role="alert">PDF upload is stopped. BLOB_READ_WRITE_TOKEN is not set on the server. Page photos still work.</p>
+      <p className="text-sm" role="alert">{tr("PDF upload is stopped. BLOB_READ_WRITE_TOKEN is not set on the server. Page photos still work.")}</p>
     </Card>
   );
 }
@@ -72,15 +72,15 @@ export function BookEditor({ book, onChanged }: { book: { id: string; title: str
         void editBook({ data: { bookId: book.id, title: String(data.get("title") ?? ""), subject: String(data.get("subject") ?? "") } })
           .then(() => { onChanged(); toast.success("Book name saved."); }).catch((error) => say(error, "Could not save"));
       }}>
-        <input name="title" required defaultValue={book.title} aria-label="Book title" className={input} />
-        <input name="subject" required defaultValue={book.subject} aria-label="Subject" className={input} />
-        <Btn kind="line">Save name</Btn>
+        <input name="title" required defaultValue={book.title} aria-label={tr("Book title")} className={input} />
+        <input name="subject" required defaultValue={book.subject} aria-label={tr("Subject")} className={input} />
+        <Btn kind="line">{tr("Save name")}</Btn>
       </form>
       <PdfUpload bookId={book.id} onDone={changed} />
       {chapters.map((chapter) => (
         <div key={chapter.id} className="rounded-xl border border-line px-3 py-1">
           <button type="button" className="block min-h-11 w-full text-left text-sm" aria-expanded={openId === chapter.id} onClick={() => setOpenId((current) => (current === chapter.id ? "" : chapter.id))}>
-            {chapter.title} · {chapter.pdf ? `PDF pages ${chapter.from} to ${chapter.to}` : `${chapter.pages} page photos`}
+            {chapter.title} · {chapter.pdf ? tr("PDF pages {0} to {1}", chapter.from, chapter.to) : tr("{0} page photos", chapter.pages)}
           </button>
           {openId === chapter.id ? <ChapterEditor bookId={book.id} chapter={chapter} onChanged={changed} /> : null}
         </div>
@@ -91,8 +91,8 @@ export function BookEditor({ book, onChanged }: { book: { id: string; title: str
         void addChapter({ data: { bookId: book.id, title: String(new FormData(form).get("title") ?? "") } })
           .then(() => { form.reset(); return changed(); }).catch((error) => say(error, "Could not add the chapter"));
       }}>
-        <input name="title" required placeholder={`अध्याय ${chapters.length + 1}`} aria-label="New chapter" className={`${input} min-w-0 flex-1`} />
-        <Btn kind="line">Add chapter</Btn>
+        <input name="title" required placeholder={`अध्याय ${chapters.length + 1}`} aria-label={tr("New chapter")} className={`${input} min-w-0 flex-1`} />
+        <Btn kind="line">{tr("Add chapter")}</Btn>
       </form>
     </div>
   );
@@ -107,21 +107,19 @@ function ChapterEditor({ bookId, chapter, onChanged }: { bookId: string; chapter
         void editChapter({ data: { chapterId: chapter.id, title: String(data.get("title") ?? ""), from: Number(data.get("from") ?? 0), to: Number(data.get("to") ?? 0) } })
           .then(onChanged).then(() => toast.success("Chapter saved.")).catch((error) => say(error, "Could not save"));
       }}>
-        <input name="title" required defaultValue={chapter.title} aria-label="Chapter name" className={`${input} min-w-0 flex-1`} />
+        <input name="title" required defaultValue={chapter.title} aria-label={tr("Chapter name")} className={`${input} min-w-0 flex-1`} />
         {chapter.pdf ? (
           <>
-            <input name="from" type="number" min={1} required defaultValue={chapter.from} aria-label="First PDF page" className={`${input} w-24`} />
-            <input name="to" type="number" min={1} required defaultValue={chapter.to} aria-label="Last PDF page" className={`${input} w-24`} />
+            <input name="from" type="number" min={1} required defaultValue={chapter.from} aria-label={tr("First PDF page")} className={`${input} w-24`} />
+            <input name="to" type="number" min={1} required defaultValue={chapter.to} aria-label={tr("Last PDF page")} className={`${input} w-24`} />
           </>
         ) : null}
-        <Btn kind="line">Save</Btn>
-        <Btn type="button" kind="ghost" onClick={() => void removeChapter({ data: { chapterId: chapter.id } }).then(onChanged).catch((error) => say(error, "Could not remove"))}>Remove chapter</Btn>
+        <Btn kind="line">{tr("Save")}</Btn>
+        <Btn type="button" kind="ghost" onClick={() => void removeChapter({ data: { chapterId: chapter.id } }).then(onChanged).catch((error) => say(error, "Could not remove"))}>{tr("Remove chapter")}</Btn>
       </form>
       <PdfUpload bookId={bookId} chapterId={chapter.id} onDone={onChanged} />
       {chapter.pdf ? null : (
-        <label className="block text-sm">
-          Or add one page photo
-          <input className="mt-1 block w-full" type="file" accept="image/*" onChange={(event) => {
+        <label className="block text-sm">{tr("Or add one page photo")}<input className="mt-1 block w-full" type="file" accept="image/*" onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = "";
             if (!file) return;
@@ -156,9 +154,7 @@ function PdfUpload({ bookId, chapterId, onDone }: { bookId: string; chapterId?: 
   }
   return (
     <div className="grid grid-cols-1 gap-2 text-sm">
-      <label className="block">
-        {chapterId ? "PDF of this chapter only" : "PDF of the whole book"}, up to 100 MB
-        <input className="mt-1 block w-full" type="file" accept="application/pdf,.pdf" disabled={Boolean(step)} onChange={(event) => {
+      <label className="block">{tr("{0}, up to 100 MB", chapterId ? tr("PDF of this chapter only") : tr("PDF of the whole book"))}<input className="mt-1 block w-full" type="file" accept="application/pdf,.pdf" disabled={Boolean(step)} onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = "";
           if (!file) return;
@@ -172,15 +168,13 @@ function PdfUpload({ bookId, chapterId, onDone }: { bookId: string; chapterId?: 
       </label>
       {picked ? (
         <>
-          <p>{picked.file.name} · {(picked.file.size / 1048576).toFixed(1)} MB · {picked.pageCount} pages</p>
+          <p>{tr("{0} · {1} MB · {2} pages", picked.file.name, (picked.file.size / 1048576).toFixed(1), picked.pageCount)}</p>
           {chapterId ? null : (
-            <label className="block">
-              Chapter start pages, counted from the first page of the PDF
-              <input value={starts} onChange={(event) => setStarts(event.target.value)} placeholder="9, 27, 45" className={`${input} mt-1 block w-full`} />
+            <label className="block">{tr("Chapter start pages, counted from the first page of the PDF")}<input value={starts} onChange={(event) => setStarts(event.target.value)} placeholder="9, 27, 45" className={`${input} mt-1 block w-full`} />
               <span className="mt-1 block text-muted">Each number starts अध्याय 1, अध्याय 2, and so on. Pages before the first number are not shown. Leave it empty for one chapter. This replaces the last whole-book PDF. Chapters with page photos or a PDF of their own stay.</span>
             </label>
           )}
-          <Btn type="button" disabled={Boolean(step)} onClick={() => void send()}>Upload PDF</Btn>
+          <Btn type="button" disabled={Boolean(step)} onClick={() => void send()}>{tr("Upload PDF")}</Btn>
         </>
       ) : null}
       {step ? <p role="status">{step}</p> : null}

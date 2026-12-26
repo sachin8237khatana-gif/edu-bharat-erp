@@ -1,13 +1,14 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { toast } from "sonner";
 import { EmailAuth } from "./email-auth";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { askTeacher, getWorkspace, perform } from "@/lib/edubharat/api";
 import { flushPaperQueue } from "@/lib/edubharat/paper-queue";
 import type { Action, Learner, PerformResult, School, Workspace } from "@/lib/edubharat/types";
 import { Mark } from "./bits";
+import { toast, tr } from "./words";
+import { keepLang, LangSwitch, useSay } from "./public";
 
 type Campus = {
   ws: Workspace;
@@ -18,6 +19,7 @@ type Campus = {
   queued: number;
   save: (action: Action) => Promise<PerformResult | null>;
   ask: (message: string, imageDataUrl?: string) => Promise<string | null>;
+  setLang: (next: "en" | "hi") => void;
   setSection: (section: string, extra?: { node?: string; module?: string }) => void;
 };
 
@@ -53,13 +55,14 @@ export function useCampus() {
 
 export function CampusGate({ children }: { children: ReactNode }) {
   const { user, isPending } = useCurrentUserState();
-  if (isPending) return <Splash line="Opening your campus…" />;
+  const say = useSay();
+  if (isPending) return <Splash line={tr("Opening your school…")} />;
   if (!user) {
     return (
       <main className="grid min-h-dvh place-items-center bg-bg px-4 py-10 text-ink">
         <div className="w-full max-w-sm rounded-card bg-surface p-5 shadow-lift">
-          <Mark className="h-11 w-11" />
-          <h1 className="mt-4 text-[1.75rem]">Sign in to your school</h1>
+          <div className="flex items-center justify-between"><Mark className="h-11 w-11" /><LangSwitch lang={say.lang} choose={say.choose} className="bg-sunk" /></div>
+          <h1 className="mt-4 text-[1.75rem]">{tr("Sign in to your school")}</h1>
           <EmailAuth next="/app" />
         </div>
       </main>
@@ -104,7 +107,15 @@ function CampusProvider({ children }: { children: ReactNode }) {
     if (query.isError) setFallback(readCache());
   }, [query.isError]);
 
-  const ws = query.data ?? fallback;
+  // The page changes language on the tap. The saved profile follows, so a slow network does not hold it back.
+  const [lang, showLang] = useState<"en" | "hi" | null>(null);
+  const found = query.data ?? fallback;
+  const ws = useMemo(() => (found && lang && found.profile.language !== lang ? { ...found, profile: { ...found.profile, language: lang } } : found), [found, lang]);
+  function setLang(next: "en" | "hi") {
+    showLang(next);
+    keepLang(next);
+    void save({ type: "profile", language: next });
+  }
 
   async function flush(current: Action[] = readQueue()) {
     if (!current.length || !navigator.onLine) return;
@@ -129,7 +140,7 @@ function CampusProvider({ children }: { children: ReactNode }) {
     const retryPapers = () => {
       void flushPaperQueue().then((sent) => {
         if (sent > 0) {
-          toast(`Uploaded ${sent} paper${sent === 1 ? "" : "s"} that were waiting.`);
+          toast(`Papers uploaded now: ${sent}`);
           void queryClient.invalidateQueries({ queryKey: ["ws"] });
         }
       });
@@ -222,12 +233,12 @@ function CampusProvider({ children }: { children: ReactNode }) {
   const sync: "synced" | "saved" | "queued" = queued > 0 ? "queued" : query.isError && fallback ? "saved" : "synced";
 
   const value = useMemo(
-    () => (ws ? { ws, school, learner, busy, sync, queued, save, ask, setSection } : null),
+    () => (ws ? { ws, school, learner, busy, sync, queued, save, ask, setLang, setSection } : null),
     [ws, school, learner, busy, sync, queued, search.section],
   );
 
   if (!ws) {
-    return <Splash line={query.isError ? "The campus could not be opened. Check the network, then open the app again." : "Preparing your campus…"} />;
+    return <Splash line={query.isError ? tr("The school could not be opened. Check the network, then open the app again.") : tr("Preparing your school…")} />;
   }
 
   return <CampusContext.Provider value={value}>{children}</CampusContext.Provider>;
@@ -238,7 +249,7 @@ function Splash({ line }: { line: string }) {
     <main className="grid min-h-dvh place-items-center bg-cover px-6 text-white">
       <div className="text-center">
         <Mark className="mx-auto h-20 w-20 rounded-[1.4rem] ring-1 ring-white/30" />
-        <h1 className="mt-5 text-3xl">Edu Bharat</h1>
+        <h1 className="mt-5 text-3xl">{tr("Edu Bharat")}</h1>
         <p role="status" className="mt-1 text-white/85">{line}</p>
       </div>
     </main>

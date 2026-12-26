@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearch } from "@tanstack/react-router";
 import { Bot, Camera, ChevronRight, ClipboardList, Images, LibraryBig, Mic, SendHorizontal, Video, Volume2 } from "lucide-react";
-import { toast } from "sonner";
 import { lessonsFor, stageOf } from "@/lib/edubharat/domain";
 import type { Node, QuizReview } from "@/lib/edubharat/types";
 import { Area, Badge, Btn, Card, Empty, Monogram, PageTitle, SectionTitle, shortDay, subjectColor, Tabs, toneOf, Welcome } from "./bits";
@@ -19,6 +18,7 @@ import { Tiles } from "./principal";
 import { onDay, WeekDesk, weekdayOf } from "./timetable";
 import { useCover } from "./use-cover";
 import { isSmall } from "@/lib/edubharat/power";
+import { toast, tr } from "./words";
 
 export function StudentDesk({ section }: { section: string }) {
   if (section === "timetable") return <WeekDesk />;
@@ -39,7 +39,7 @@ export function StudentDesk({ section }: { section: string }) {
 
 function Papers() {
   const { learner } = useCampus();
-  if (!learner) return <p className="text-sm">This login is not linked to a student yet. Ask the school for a student invite that names you.</p>;
+  if (!learner) return <p className="text-sm">{tr("This login is not linked to a student yet. Ask the school for a student invite that names you.")}</p>;
   return <PaperVault learnerId={learner.id} />;
 }
 
@@ -53,7 +53,7 @@ export function AttendanceStrip({ learnerId }: { learnerId: string }) {
   return (
     <ul className="grid grid-cols-7 gap-1.5">
       {rows.map((row) => (
-        <li key={row.id} aria-label={`${row.day} ${row.status}`} className={`rounded-lg py-1.5 text-center ${ink[row.status]}`}>
+        <li key={row.id} aria-label={`${row.day} ${tr(row.status)}`} className={`rounded-lg py-1.5 text-center ${ink[row.status]}`}>
           <span className="block text-lg leading-tight font-bold">{row.status[0]?.toUpperCase()}</span>
           <span className="block text-xs">{new Date(`${row.day}T00:00:00`).toLocaleDateString(hi ? "hi-IN" : "en-IN", { weekday: "short" })}</span>
         </li>
@@ -73,7 +73,7 @@ function Home() {
   const { ws, learner, school, setSection, save } = useCampus();
   const photo = useCover(school?.id);
   const hi = ws.profile.language === "hi";
-  if (!learner || !school) return <Empty>This login is not linked to a student yet. Ask the school for an invite that names you.</Empty>;
+  if (!learner || !school) return <Empty>{tr("This login is not linked to a student yet. Ask the school for an invite that names you.")}</Empty>;
   const slots = onDay(ws.slots.filter((slot) => slot.schoolId === school.id && slot.classLabel === learner.classLabel), weekdayOf(ws.today));
   const homework = ws.homework.filter((item) => item.schoolId === school.id && item.classLabel === learner.classLabel);
   const event = ws.events.find((item) => item.schoolId === school.id && item.day >= ws.today);
@@ -119,8 +119,8 @@ function Home() {
             <li key={slot.id} className="w-36 shrink-0 overflow-hidden rounded-card bg-surface shadow-lift">
               <p className="px-3 py-1.5 font-semibold text-white" style={{ background: subjectColor(slot.subject) }}>{hi ? `घंटी ${slot.periodNo}` : `Period ${slot.periodNo}`}</p>
               <div className="p-3">
-                <p className="leading-tight font-semibold">{slot.subject}</p>
-                <p className="mt-0.5 truncate text-sm text-muted">{slot.teacherName}</p>
+                <p className="leading-tight font-semibold">{tr(slot.subject)}</p>
+                <p className="mt-0.5 truncate text-sm text-muted">{tr(slot.teacherName)}</p>
                 {slot.startsAt ? <p className="text-sm tabular-nums">{slot.startsAt}{slot.endsAt ? ` – ${slot.endsAt}` : ""}</p> : null}
               </div>
             </li>
@@ -139,7 +139,7 @@ function Home() {
                 <span aria-hidden className="h-10 w-1.5 shrink-0 rounded-full" style={{ background: subjectColor(item.subject) }} />
                 <span className="min-w-0 flex-1">
                   <span className="block leading-tight font-semibold">{item.title}</span>
-                  <span className="block text-sm text-muted">{item.subject}</span>
+                  <span className="block text-sm text-muted">{tr(item.subject)}</span>
                 </span>
                 {sub ? <Badge tone={toneOf(sub.status)}>{sub.status}</Badge> : <Badge tone={days < 0 ? "red" : days <= 1 ? "yellow" : "blue"}>{dueText(days, hi)}</Badge>}
               </button>
@@ -153,14 +153,14 @@ function Home() {
         <Card>
           {event ? (
             <p className="flex items-center justify-between gap-3 pb-1">
-              <span className="font-semibold">{event.title}</span>
+              <span className="font-semibold">{tr(event.title)}</span>
               <Badge tone="blue">{dueText(daysUntil(event.day, ws.today), hi)}</Badge>
             </p>
           ) : null}
           {tasks.map((task) => (
             <label key={task.id} className="flex min-h-11 items-center gap-3">
               <input type="checkbox" checked={task.done} onChange={() => void save({ type: "planner.toggle", schoolId: school.id, taskId: task.id })} />
-              <span className={task.done ? "text-muted line-through" : ""}>{task.title}</span>
+              <span className={task.done ? "text-muted line-through" : ""}>{tr(task.title)}</span>
             </label>
           ))}
         </Card>
@@ -175,16 +175,10 @@ function SampleNote() {
   if (!school) return null;
   return (
     <Card className="mb-4">
-      <p className="text-sm">
-        Kalyan Vidya Mandir is sample data so you can walk through Edu Bharat. It is not a live enrolment. Remove the sample students before a real campus goes live.
-      </p>
+      <p className="text-sm">{tr("Kalyan Vidya Mandir is sample data so you can walk through Edu Bharat. It is not a live enrolment. Remove the sample students before a real campus goes live.")}</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Btn kind="line" onClick={() => void save({ type: "profile", sampleAck: true, schoolId: school.id })}>
-          I understand
-        </Btn>
-        <Btn kind="ghost" onClick={() => void save({ type: "sample.clear", schoolId: school.id })}>
-          Remove sample students
-        </Btn>
+        <Btn kind="line" onClick={() => void save({ type: "profile", sampleAck: true, schoolId: school.id })}>{tr("I understand")}</Btn>
+        <Btn kind="ghost" onClick={() => void save({ type: "sample.clear", schoolId: school.id })}>{tr("Remove sample students")}</Btn>
       </div>
     </Card>
   );
@@ -222,10 +216,10 @@ function Learn() {
                 <span aria-hidden className="w-2.5 shrink-0" style={{ background: subjectColor(node.subject) }} />
                 <span className="min-w-0 flex-1 p-4">
                   <span className="flex items-center justify-between gap-2 text-sm font-semibold" style={{ color: ws.profile.theme === "dark" ? undefined : subjectColor(node.subject) }}>
-                    {node.subject}
+                    {tr(node.subject)}
                     {done ? <Badge tone="green">{hi ? "पूरा" : "Done"}</Badge> : null}
                   </span>
-                  <span className="mt-0.5 block text-lg leading-tight font-semibold">{node.chapterTitle}</span>
+                  <span className="mt-0.5 block text-lg leading-tight font-semibold">{tr(node.chapterTitle)}</span>
                   <span className="mt-1 block text-sm text-muted">{hi ? node.summaryHi : node.summaryEn}</span>
                 </span>
               </button>
@@ -257,7 +251,7 @@ function Lesson({ node }: { node: Node }) {
       <button type="button" className="min-h-11 font-semibold text-blue" onClick={() => setSection("learn")}>
         {lang === "hi" ? "सभी पाठ" : "All lessons"}
       </button>
-      <h1 className="mt-1 text-[1.75rem]">{node.chapterTitle}</h1>
+      <h1 className="mt-1 text-[1.75rem]">{tr(node.chapterTitle)}</h1>
       <p className="mt-3 max-w-prose text-[1.08rem] leading-relaxed whitespace-pre-wrap">{lang === "hi" ? node.bodyHi : node.bodyEn}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <Btn
@@ -320,13 +314,13 @@ function Lesson({ node }: { node: Node }) {
           </Btn>
           {review?.map((item) => (
             <p key={item.id} className={`rounded-xl p-3 ${item.correct ? "bg-mint" : "bg-red-tint"}`}>
-              <strong className={item.correct ? "text-green" : "text-berry"}>{item.correct ? "Correct. " : "Not yet. "}</strong>
+              <strong className={item.correct ? "text-green" : "text-berry"}>{item.correct ? tr("Correct. ") : tr("Not yet. ")}</strong>
               {lang === "hi" ? item.explanationHi : item.explanationEn}
             </p>
           ))}
         </div>
       ) : (
-        <p className="mt-4 text-sm text-muted">Practice questions for this note are not loaded yet.</p>
+        <p className="mt-4 text-sm text-muted">{tr("Practice questions for this note are not loaded yet.")}</p>
       )}
     </article>
   );
@@ -345,12 +339,12 @@ function HomeworkBox() {
         return (
           <Card key={item.id}>
             <div className="flex items-start justify-between gap-3">
-              <h3 className="text-lg">{item.title}</h3>
-              {sub ? <Badge tone={toneOf(sub.status)}>{sub.status}</Badge> : <Badge tone="yellow">Not sent</Badge>}
+              <h3 className="text-lg">{tr(item.title)}</h3>
+              {sub ? <Badge tone={toneOf(sub.status)}>{sub.status}</Badge> : <Badge tone="yellow">{tr("Not sent")}</Badge>}
             </div>
-            <p className="text-sm text-muted">{item.subject}, due {shortDay(item.dueOn)}</p>
+            <p className="text-sm text-muted">{tr("{0}, due {1}", item.subject, shortDay(item.dueOn, ws.profile.language === "hi"))}</p>
             <p className="mt-2 mb-3">{item.instructions}</p>
-            <Area label="Your answer" value={notes[item.id] ?? sub?.note ?? ""} onChange={(event) => setNotes((prev) => ({ ...prev, [item.id]: event.target.value }))} />
+            <Area label={tr("Your answer")} value={notes[item.id] ?? sub?.note ?? ""} onChange={(event) => setNotes((prev) => ({ ...prev, [item.id]: event.target.value }))} />
             <input
               type="file"
               accept="image/*"
@@ -380,14 +374,12 @@ function HomeworkBox() {
                   attachmentData: files[item.id]?.data,
                 })
               }
-            >
-              Submit
-            </Btn>
-            {sub?.feedback ? <p className="mt-3 rounded-xl bg-blue-tint p-3 text-sm"><strong>Teacher:</strong> {sub.feedback}</p> : null}
+            >{tr("Submit")}</Btn>
+            {sub?.feedback ? <p className="mt-3 rounded-xl bg-blue-tint p-3 text-sm"><strong>{tr("Teacher:")}</strong> {sub.feedback}</p> : null}
           </Card>
         );
       })}
-      {!list.length ? <Empty>No homework for class {learner.classLabel} right now.</Empty> : null}
+      {!list.length ? <Empty>{tr("No homework for class {0} right now.", learner.classLabel)}</Empty> : null}
     </div>
   );
 }
@@ -402,20 +394,18 @@ function PlannerBox() {
       {tasks.map((task) => (
         <label key={task.id} className="flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" checked={task.done} onChange={() => void save({ type: "planner.toggle", schoolId: school.id, taskId: task.id })} />
-          {task.title}
+          {tr(task.title)}
         </label>
       ))}
       <div className="mt-3 flex gap-2">
-        <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Add a study block" className="min-h-11 flex-1 rounded-xl border border-line px-3" />
+        <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={tr("Add a study block")} className="min-h-11 flex-1 rounded-xl border border-line px-3" />
         <Btn
           onClick={() => {
             if (!title.trim()) return;
             void save({ type: "planner.add", schoolId: school.id, learnerId: learner.id, title, dayLabel: "Today" });
             setTitle("");
           }}
-        >
-          Add
-        </Btn>
+        >{tr("Add")}</Btn>
       </div>
     </Card>
   );
@@ -436,19 +426,17 @@ function FutureBox() {
       ) : null}
       {ws.scholarships.map((item) => (
         <Card key={item.id}>
-          <h3 className="text-lg">{item.title}</h3>
-          <p className="text-sm text-muted">{item.forClasses}</p>
-          <p className="mt-2 text-sm">{item.eligibility}</p>
-          <p className="mt-2 text-sm">{item.timingNote}</p>
-          <a className="mt-2 inline-flex min-h-11 items-center text-sm text-green" href={item.officialUrl} target="_blank" rel="noreferrer">
-            Official site
-          </a>
+          <h3 className="text-lg">{tr(item.title)}</h3>
+          <p className="text-sm text-muted">{tr(item.forClasses)}</p>
+          <p className="mt-2 text-sm">{tr(item.eligibility)}</p>
+          <p className="mt-2 text-sm">{tr(item.timingNote)}</p>
+          <a className="mt-2 inline-flex min-h-11 items-center text-sm text-green" href={item.officialUrl} target="_blank" rel="noreferrer">{tr("Official site")}</a>
         </Card>
       ))}
       <Card>
-        <p className="text-sm">Board rules: confirm on the official sites, not in a chat forward.</p>
-        <a className="mt-2 block text-sm text-green" href="https://rajeduboard.rajasthan.gov.in" target="_blank" rel="noreferrer">RBSE</a>
-        <a className="block text-sm text-green" href="https://www.cbse.gov.in" target="_blank" rel="noreferrer">CBSE</a>
+        <p className="text-sm">{tr("Board rules: confirm on the official sites, not in a chat forward.")}</p>
+        <a className="mt-2 block text-sm text-green" href="https://rajeduboard.rajasthan.gov.in" target="_blank" rel="noreferrer">{tr("RBSE")}</a>
+        <a className="block text-sm text-green" href="https://www.cbse.gov.in" target="_blank" rel="noreferrer">{tr("CBSE")}</a>
       </Card>
     </div>
   );
@@ -524,7 +512,7 @@ function AiTeacher() {
         {!ws.profile.lowData ? (
           <label className={`${round} cursor-pointer text-muted`}>
             <Camera aria-hidden className="h-5 w-5" />
-            <span className="sr-only">Photo of a question</span>
+            <span className="sr-only">{tr("Photo of a question")}</span>
             <input
               type="file"
               accept="image/*"
@@ -543,9 +531,9 @@ function AiTeacher() {
             />
           </label>
         ) : null}
-        <textarea rows={1} value={text} onChange={(event) => setText(event.target.value)} aria-label={lang === "hi" ? "सवाल" : "Question"} placeholder={listening ? "Listening…" : lang === "hi" ? "सवाल लिखें" : "Type your question"} className="field-sizing-content max-h-32 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 outline-none" />
-        <button type="button" aria-label="Speak the question" disabled={busy} onClick={listen} className={`${round} ${listening ? "bg-red-tint text-berry" : "text-muted"}`}><Mic aria-hidden className="h-5 w-5" /></button>
-        <button type="submit" aria-label="Ask" disabled={busy || !text.trim()} className={`${round} bg-green text-green-ink`}><SendHorizontal aria-hidden className="h-5 w-5" /></button>
+        <textarea rows={1} value={text} onChange={(event) => setText(event.target.value)} aria-label={lang === "hi" ? "सवाल" : "Question"} placeholder={listening ? tr("Listening…") : lang === "hi" ? "सवाल लिखें" : "Type your question"} className="field-sizing-content max-h-32 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 outline-none" />
+        <button type="button" aria-label={tr("Speak the question")} disabled={busy} onClick={listen} className={`${round} ${listening ? "bg-red-tint text-berry" : "text-muted"}`}><Mic aria-hidden className="h-5 w-5" /></button>
+        <button type="submit" aria-label={tr("Ask")} disabled={busy || !text.trim()} className={`${round} bg-green text-green-ink`}><SendHorizontal aria-hidden className="h-5 w-5" /></button>
       </form>
     </div>
   );
@@ -578,8 +566,8 @@ function Progress() {
         {stats.map((item) => (
           <Card key={item.subject}>
             <div className="flex justify-between">
-              <span className="font-semibold">{item.subject}</span>
-              <span className="text-muted tabular-nums">{item.done} of {item.total} lessons</span>
+              <span className="font-semibold">{tr(item.subject)}</span>
+              <span className="text-muted tabular-nums">{tr("{0} of {1} lessons", item.done, item.total)}</span>
             </div>
             <div className="mt-2 h-3 overflow-hidden rounded-full bg-sunk">
               <div className="h-full rounded-full" style={{ width: `${item.total ? (item.done / item.total) * 100 : 0}%`, background: subjectColor(item.subject) }} />
@@ -612,10 +600,10 @@ function Profile() {
         <Monogram name={learner.name} />
         <div className="text-sm">
           <p>{school.name}, {school.branchName}</p>
-          <p>Class {learner.classLabel}-{learner.section} · Roll {learner.rollNo}</p>
+          <p>{tr("Class {0}-{1} · Roll {2}", learner.classLabel, learner.section, learner.rollNo)}</p>
           <p>{school.academicYear} · {learner.boardId.toUpperCase()} {learner.stream ? `· ${learner.stream}` : ""}</p>
-          <p className="text-muted">Guardian {learner.guardianName} · {learner.guardianPhone}</p>
-          <p className="text-muted">Consent recorded {learner.consentOn}</p>
+          <p className="text-muted">{tr("Guardian {0} · {1}", learner.guardianName, learner.guardianPhone)}</p>
+          <p className="text-muted">{tr("Consent recorded {0}", learner.consentOn)}</p>
         </div>
       </Card>
       <Card className="mt-3">
@@ -623,7 +611,7 @@ function Profile() {
           {lang === "hi" ? "कम डेटा" : "Low-data mode"}
           <input type="checkbox" checked={ws.profile.lowData} onChange={(event) => void save({ type: "profile", lowData: event.target.checked })} />
         </label>
-        <p className="text-xs text-muted">Photos stay off. Lessons you saved remain on this device.</p>
+        <p className="text-xs text-muted">{tr("Photos stay off. Lessons you saved remain on this device.")}</p>
       </Card>
       <LearnerSwitch />
     </div>
@@ -635,7 +623,7 @@ export function LearnerSwitch() {
   if (ws.learners.length < 2) return null;
   return (
     <label className="mt-3 block text-sm">
-      <span className="text-muted">Student</span>
+      <span className="text-muted">{tr("Student")}</span>
       <select
         className="mt-1 min-h-11 w-full rounded-xl border border-line px-3"
         value={ws.profile.activeLearnerId ?? ""}

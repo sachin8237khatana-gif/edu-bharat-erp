@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import { classCodes } from "@/lib/edubharat/erp-api";
 import { whatsAppLink } from "@/lib/edubharat/office";
 import { formatOrgCode } from "@/lib/edubharat/org-code";
@@ -8,6 +7,7 @@ import { Btn, Card, Pick } from "./bits";
 import { FindChild } from "./find-child";
 import { useCampus } from "./provider";
 import { useBusy, useT } from "./use-load";
+import { toast } from "./words";
 
 type Codes = Awaited<ReturnType<typeof classCodes>>;
 const site = () => `${window.location.origin}/login`;

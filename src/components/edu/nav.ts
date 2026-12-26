@@ -90,7 +90,7 @@ const desks: Record<Role | "school", RawGroup[]> = {
       ["ai", "AI control", "एआई कंट्रोल", Bot],
       ["keys", "Calls", "कॉल", PhoneCall],
     ]],
-    ["Platform", "मंच", [
+    ["Platform", "पूरा मंच", [
       ["content", "Books", "किताबें", LibraryBig],
       ["support", "Support", "सहायता", LifeBuoy],
       ["prompts", "AI prompts and usage", "एआई प्रॉम्प्ट और उपयोग", SlidersHorizontal],
@@ -178,7 +178,7 @@ const roleNames: Record<string, [string, string]> = {
   parent: ["Parent", "अभिभावक"],
   teacher: ["Teacher", "शिक्षक"],
   school: ["School office", "स्कूल दफ़्तर"],
-  platform: ["Platform owner", "मंच स्वामी"],
+  platform: ["Platform owner", "Edu Bharat एडमिन"],
   driver: ["Driver", "चालक"],
 };
 

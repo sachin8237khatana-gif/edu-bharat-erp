@@ -2,13 +2,13 @@ import { useEffect, useRef, useState, type TouchEvent } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { ArrowLeft, ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from "lucide-react";
-import { toast } from "sonner";
 import { openChapter } from "@/lib/edubharat/books-api";
 import { bookChapters, chapterPages } from "@/lib/edubharat/catalog-api";
 import { openPdf } from "@/lib/edubharat/pdf-client";
 import { bookLinks } from "@/lib/edubharat/power-api";
 import { Btn, Field, Waiting } from "./bits";
 import { useCampus } from "./provider";
+import { toast, tr } from "./words";
 
 type Book = Awaited<ReturnType<typeof bookChapters>>;
 type Chapter = { title: string; from: number; to: number; doc: PDFDocumentProxy | null; photos: string[] };
@@ -86,13 +86,11 @@ export function BookReader() {
     return () => { live = false; };
   }, [place.bookId]);
 
-  if (!book) return <Waiting label="Opening the book" />;
+  if (!book) return <Waiting label={tr("Opening the book")} />;
   return (
     <div>
       <button type="button" onClick={place.closeBook} className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl px-2 font-semibold text-blue">
-        <ArrowLeft aria-hidden className="h-5 w-5" />
-        All books
-      </button>
+        <ArrowLeft aria-hidden className="h-5 w-5" />{tr("All books")}</button>
       <h1 className="mt-1 mb-4 text-[1.75rem]">{book.title}</h1>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {book.chapters.map((chapter) => {
@@ -100,8 +98,8 @@ export function BookReader() {
           return (
             <button key={chapter.id} type="button" disabled={!chapter.pages} className="min-h-24 rounded-card bg-surface p-4 text-left shadow-lift transition active:scale-[0.98] disabled:opacity-50" onClick={() => place.openChapter(chapter.id)}>
               <span className="block text-lg leading-tight font-semibold">{chapter.title}</span>
-              <span className="mt-1 block text-sm text-muted">{chapter.pages ? `${chapter.pages} pages` : "No pages yet"}</span>
-              {at > 1 && at <= chapter.pages ? <span className="mt-1 block text-sm font-semibold text-blue">You were on page {at}</span> : null}
+              <span className="mt-1 block text-sm text-muted">{chapter.pages ? tr("{0} pages", chapter.pages) : tr("No pages yet")}</span>
+              {at > 1 && at <= chapter.pages ? <span className="mt-1 block text-sm font-semibold text-blue">{tr("You were on page {0}", at)}</span> : null}
             </button>
           );
         })}
@@ -200,16 +198,16 @@ function ChapterReader({ chapterId, bookTitle, onClose }: { chapterId: string; b
 
   const tool = "grid h-11 w-11 shrink-0 place-items-center rounded-full active:bg-white/15 disabled:opacity-35";
   return (
-    <div role="dialog" aria-modal="true" aria-label={chapter?.title ?? "Opening the chapter"} className="fixed inset-0 z-50 flex flex-col bg-[#dfe5ef] text-[#17224d]">
+    <div role="dialog" aria-modal="true" aria-label={chapter?.title ?? tr("Opening the chapter")} className="fixed inset-0 z-50 flex flex-col bg-[#dfe5ef] text-[#17224d]">
       <div className="bg-cover pt-[env(safe-area-inset-top)] text-white">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-1 px-2">
-          <button type="button" aria-label="Chapters" onClick={onClose} className={tool}><ArrowLeft className="h-6 w-6" /></button>
+          <button type="button" aria-label={tr("Chapters")} onClick={onClose} className={tool}><ArrowLeft className="h-6 w-6" /></button>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[1.05rem] leading-tight">{chapter?.title ?? "Opening…"}</h2>
+            <h2 className="truncate text-[1.05rem] leading-tight">{chapter?.title ?? tr("Opening…")}</h2>
             <p className="truncate text-sm leading-tight text-white/80">{bookTitle}</p>
           </div>
-          <button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom((value) => Math.max(1, value - 0.25))} className={tool}><ZoomOut className="h-6 w-6" /></button>
-          <button type="button" aria-label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom((value) => Math.min(3, value + 0.25))} className={tool}><ZoomIn className="h-6 w-6" /></button>
+          <button type="button" aria-label={tr("Zoom out")} disabled={zoom <= 1} onClick={() => setZoom((value) => Math.max(1, value - 0.25))} className={tool}><ZoomOut className="h-6 w-6" /></button>
+          <button type="button" aria-label={tr("Zoom in")} disabled={zoom >= 3} onClick={() => setZoom((value) => Math.min(3, value + 0.25))} className={tool}><ZoomIn className="h-6 w-6" /></button>
         </div>
         <div aria-hidden className="h-1 bg-white/20"><div className="h-full bg-yellow transition-[width]" style={{ width: `${total ? (page / total) * 100 : 0}%` }} /></div>
       </div>
@@ -223,21 +221,21 @@ function ChapterReader({ chapterId, bookTitle, onClose }: { chapterId: string; b
           {problem ? (
             <div className="max-w-sm p-6 text-center">
               <p role="alert">{problem}</p>
-              <Btn className="mt-3" onClick={() => setAttempt((value) => value + 1)}>Try again</Btn>
+              <Btn className="mt-3" onClick={() => setAttempt((value) => value + 1)}>{tr("Try again")}</Btn>
             </div>
           ) : null}
-          {!problem && !chapter ? <p role="status" className="p-6">Opening the chapter…</p> : null}
-          {!problem && chapter && !total ? <p className="p-6">No page in this chapter yet.</p> : null}
+          {!problem && !chapter ? <p role="status" className="p-6">{tr("Opening the chapter…")}</p> : null}
+          {!problem && chapter && !total ? <p className="p-6">{tr("No page in this chapter yet.")}</p> : null}
           {!problem && chapter && total && width ? (chapter.doc
-            ? <PdfPage doc={chapter.doc} number={chapter.from + page - 1} label={`${chapter.title}, page ${page}`} width={Math.floor(width * zoom)} onError={(error) => setProblem(message(error))} />
-            : <img src={chapter.photos[page - 1]} alt={`${chapter.title}, page ${page}`} className="block max-w-none" style={{ width: Math.floor(width * zoom) }} />) : null}
+            ? <PdfPage doc={chapter.doc} number={chapter.from + page - 1} label={tr("{0}, page {1}", chapter.title, page)} width={Math.floor(width * zoom)} onError={(error) => setProblem(message(error))} />
+            : <img src={chapter.photos[page - 1]} alt={tr("{0}, page {1}", chapter.title, page)} className="block max-w-none" style={{ width: Math.floor(width * zoom) }} />) : null}
         </div>
       </div>
       <div className="border-t border-[#c6cfde] bg-white pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-3">
-          <button type="button" disabled={page <= 1} onClick={() => turn(-1)} className="inline-flex min-h-12 items-center gap-1 rounded-xl px-3 font-semibold disabled:opacity-35"><ChevronLeft aria-hidden className="h-5 w-5" />Previous</button>
+          <button type="button" disabled={page <= 1} onClick={() => turn(-1)} className="inline-flex min-h-12 items-center gap-1 rounded-xl px-3 font-semibold disabled:opacity-35"><ChevronLeft aria-hidden className="h-5 w-5" />{tr("Previous")}</button>
           <p className="font-semibold tabular-nums" aria-live="polite">{total ? `${page} / ${total}` : ""}</p>
-          <button type="button" disabled={page >= total} onClick={() => turn(1)} className="inline-flex min-h-12 items-center gap-1 rounded-xl bg-[#145a41] px-4 font-semibold text-white disabled:opacity-35">Next<ChevronRight aria-hidden className="h-5 w-5" /></button>
+          <button type="button" disabled={page >= total} onClick={() => turn(1)} className="inline-flex min-h-12 items-center gap-1 rounded-xl bg-[#145a41] px-4 font-semibold text-white disabled:opacity-35">{tr("Next")}<ChevronRight aria-hidden className="h-5 w-5" /></button>
         </div>
       </div>
     </div>
@@ -288,7 +286,7 @@ function PdfPage({ doc, number, label, width, onError }: { doc: PDFDocumentProxy
   return (
     <div aria-busy={busy} className={`relative min-h-40 ${busy ? "opacity-60" : ""}`} style={{ minWidth: width }}>
       <div ref={holder} />
-      {busy ? <p className="absolute top-3 left-3 rounded-lg bg-white px-3 py-1 text-sm shadow">Loading page…</p> : null}
+      {busy ? <p className="absolute top-3 left-3 rounded-lg bg-white px-3 py-1 text-sm shadow">{tr("Loading page…")}</p> : null}
     </div>
   );
 }

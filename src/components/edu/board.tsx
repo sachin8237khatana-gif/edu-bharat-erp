@@ -1,10 +1,10 @@
 import { ArrowUpRight, Baseline, Circle, Download, Eraser, Highlighter, Maximize, Minus, PenLine, Plus, Redo2, Square, Trash2, Undo2, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { BOARD, PAPERS, type BoardPage, type Ink, type Paper, type XY } from "@/lib/edubharat/studio";
 import { Btn, Check, Field, Pick } from "./bits";
 import { wideScreen } from "./slides";
 import { useT } from "./use-load";
+import { toast } from "./words";
 
 const COLORS = ["#17224d", "#c0273a", "#2549c9", "#14694b", "#d97706", "#7c3aed", "#ffffff"];
 const COLOR_NAMES = ["navy", "red", "blue", "green", "orange", "purple", "white"];

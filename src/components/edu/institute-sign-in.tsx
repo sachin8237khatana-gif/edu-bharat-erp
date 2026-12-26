@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ChevronRight } from "lucide-react";
-import { toast } from "sonner";
 import { authClient } from "@/lib/auth/client";
 import { perform } from "@/lib/edubharat/api";
 import { claimOrg } from "@/lib/edubharat/identity-api";
@@ -8,7 +7,8 @@ import { familyEmail, familyStart } from "@/lib/edubharat/erp-api";
 import { lookupOrg, resolveTeacher } from "@/lib/edubharat/platform-api";
 import { Face } from "./art";
 import { Btn, Field } from "./bits";
-import type { Say } from "./public";
+import { chosenLang, type Say } from "./public";
+import { toast } from "./words";
 
 type SchoolCard = Awaited<ReturnType<typeof lookupOrg>>;
 type RoleName = "school" | "teacher" | "parent" | "student" | "driver";
@@ -55,6 +55,8 @@ export function InstituteSignIn({ orgDefault = "", t }: { orgDefault?: string; t
 
   async function enterCampus(nextRole: "school" | "teacher" | "parent" | "student" | "driver") {
     await claimOrg({ data: { orgCode: school?.orgCode ?? orgCode, role: nextRole } });
+    const language = chosenLang();
+    if (language) await perform({ data: { type: "profile", language } }).catch(() => undefined);
     window.location.assign("/app");
   }
 

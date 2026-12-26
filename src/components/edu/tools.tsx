@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { Badge, Btn, Card, Field, Fold, PageTitle, Pick, Tabs, toneOf } from "./bits";
 import { BackupCard } from "./backup";
 import { useCampus } from "./provider";
@@ -48,6 +47,7 @@ import {
   uploadDocument,
 } from "@/lib/edubharat/office-api";
 import { enqueuePaper } from "@/lib/edubharat/paper-queue";
+import { toast, tr } from "./words";
 
 async function qrImage(text: string): Promise<string> {
   const mod = (await import("qrcode")) as { toDataURL: (value: string, opts: { margin: number; width: number }) => Promise<string> };
@@ -120,12 +120,10 @@ export function RegisterScan() {
 
   return (
     <Card className="mt-3">
-      <h2 className="text-lg">Register scanner</h2>
-      <p className="mt-1 text-sm text-muted">
-        Photograph a paper admission form or a register page. Check every name before it is saved. Nothing is added to the student list until you confirm.
-      </p>
+      <h2 className="text-lg">{tr("Register scanner")}</h2>
+      <p className="mt-1 text-sm text-muted">{tr("Photograph a paper admission form or a register page. Check every name before it is saved. Nothing is added to the student list until you confirm.")}</p>
       <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-green px-4 font-semibold text-green-ink">
-        {busy ? "Reading…" : "Camera or files"}
+        {busy ? tr("Reading…") : tr("Camera or files")}
         <input className="sr-only" type="file" accept="image/*" capture="environment" multiple disabled={busy} onChange={(event) => void onFiles(event.target.files)} />
       </label>
       {rows.length ? (
@@ -133,7 +131,7 @@ export function RegisterScan() {
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead>
               <tr className="text-muted">
-                {["Name", "Father", "Mother", "DOB", "Gender", "Class", "Village", "Phone", "Previous school"].map((label) => <th key={label} className="px-1 py-2 font-medium">{label}</th>)}
+                {["Name", "Father", "Mother", "DOB", "Gender", "Class", "Village", "Phone", "Previous school"].map((label) => <th key={label} className="px-1 py-2 font-medium">{tr(label)}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -153,9 +151,7 @@ export function RegisterScan() {
             </tbody>
           </table>
           <label className="mt-3 flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
-            The paper has a guardian signature, or the office already has consent.
-          </label>
+            <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />{tr("The paper has a guardian signature, or the office already has consent.")}</label>
           {ws.profile.activeRole === "school" ? (
             <Btn className="mt-2" disabled={!consent || busy} onClick={() => {
               setBusy(true);
@@ -167,12 +163,12 @@ export function RegisterScan() {
                 })
                 .catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not save"))
                 .finally(() => setBusy(false));
-            }}>Save confirmed rows</Btn>
-          ) : <p className="mt-2 text-sm text-muted">A school office login confirms the rows. Teachers can read and correct them here.</p>}
+            }}>{tr("Save confirmed rows")}</Btn>
+          ) : <p className="mt-2 text-sm text-muted">{tr("A school office login confirms the rows. Teachers can read and correct them here.")}</p>}
         </div>
       ) : null}
-      <Btn className="mt-3" kind="ghost" onClick={() => void scanHistory({ data: { schoolId: campus.id } }).then(setHistory).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "No history"))}>Scan history</Btn>
-      {history.map((item) => <p key={`${item.at}-${item.name}`} className="text-sm text-muted">{item.at.slice(0, 16)} · {item.name || "page"} · {item.status}</p>)}
+      <Btn className="mt-3" kind="ghost" onClick={() => void scanHistory({ data: { schoolId: campus.id } }).then(setHistory).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "No history"))}>{tr("Scan history")}</Btn>
+      {history.map((item) => <p key={`${item.at}-${item.name}`} className="text-sm text-muted">{item.at.slice(0, 16)} · {item.name || tr("page")} · {item.status}</p>)}
     </Card>
   );
 }
@@ -225,20 +221,18 @@ export function DataDesk() {
 
   return (
     <div>
-      <PageTitle title="Import and backup" />
-      <p className="mb-3 max-w-2xl text-sm text-muted">
-        CSV files open in Excel. Map the columns, read the skipped rows, then save. A backup file moves the register between a phone and a computer without a network. Paper files are not inside the backup.
-      </p>
+      <PageTitle title={tr("Import and backup")} />
+      <p className="mb-3 max-w-2xl text-sm text-muted">{tr("CSV files open in Excel. Map the columns, read the skipped rows, then save. A backup file moves the register between a phone and a computer without a network. Paper files are not inside the backup.")}</p>
       <Card>
-        <h2 className="text-lg">Import students</h2>
+        <h2 className="text-lg">{tr("Import students")}</h2>
         <input className="mt-2 block text-sm" type="file" accept=".csv,text/csv" onChange={(event) => loadCsv(event.target.files?.[0])} />
         {headers.length ? (
           <div className="mt-3 grid gap-2 md:grid-cols-2">
             {headers.map((header, index) => (
               <label key={`${header}-${index}`} className="text-sm">
-                <span className="text-muted">{header || `Column ${index + 1}`}</span>
+                <span className="text-muted">{header || tr("Column {0}", index + 1)}</span>
                 <select className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" value={mapping[index] ?? ""} onChange={(event) => setMapping((prev) => ({ ...prev, [index]: event.target.value as StudentField | "" }))}>
-                  <option value="">Skip</option>
+                  <option value="">{tr("Skip")}</option>
                   {STUDENT_FIELDS.map((field) => <option key={field} value={field}>{field}</option>)}
                 </select>
               </label>
@@ -247,27 +241,25 @@ export function DataDesk() {
         ) : null}
         {table.length ? (
           <div className="mt-3 text-sm">
-            <p>{preview.drafts.length} rows ready. {preview.issues.length} skipped.</p>
-            {preview.issues.slice(0, 8).map((issue) => <p key={`${issue.row}-${issue.message}`} className="text-marigold">Row {issue.row}: {issue.message}</p>)}
+            <p>{tr("{0} rows ready. {1} skipped.", preview.drafts.length, preview.issues.length)}</p>
+            {preview.issues.slice(0, 8).map((issue) => <p key={`${issue.row}-${issue.message}`} className="text-marigold">{tr("Row {0}: {1}", issue.row, issue.message)}</p>)}
             <label className="mt-2 flex min-h-11 items-center gap-2">
-              <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
-              This file is the school's own register and consent is on the paper.
-            </label>
+              <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />{tr("This file is the school's own register and consent is on the paper.")}</label>
             <Btn disabled={!consent} onClick={() => void importStudents({ data: { schoolId: school.id, rows: preview.drafts, consent: true } }).then(async (result) => {
               setReport(`Saved ${result.saved}. Skipped ${result.skipped.length}. ${result.skipped.slice(0, 5).join(" · ")}`);
               await qc.invalidateQueries({ queryKey: ["ws"] });
-            }).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Import failed"))}>Save ready rows</Btn>
+            }).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Import failed"))}>{tr("Save ready rows")}</Btn>
             {report ? <p className="mt-2">{report}</p> : null}
           </div>
         ) : null}
       </Card>
       <DeskImport schoolId={school.id} />
       <Card className="mt-3">
-        <h2 className="text-lg">Export and print</h2>
+        <h2 className="text-lg">{tr("Export and print")}</h2>
         <div className="mt-2 flex flex-wrap gap-2">
-          <Btn kind="line" onClick={exportStudents}>Student list</Btn>
-          <Btn kind="line" onClick={exportFees}>Fee defaulters</Btn>
-          <Btn kind="line" onClick={exportAttendance}>Attendance</Btn>
+          <Btn kind="line" onClick={exportStudents}>{tr("Student list")}</Btn>
+          <Btn kind="line" onClick={exportFees}>{tr("Fee defaulters")}</Btn>
+          <Btn kind="line" onClick={exportAttendance}>{tr("Attendance")}</Btn>
           <Btn kind="line" onClick={() => {
             const rows = ws.scores.filter((row) => row.schoolId === school.id).map((row) => {
               const learner = ws.learners.find((item) => item.id === row.learnerId);
@@ -275,8 +267,8 @@ export function DataDesk() {
               return [learner?.name ?? "", exam?.title ?? "", exam?.subject ?? "", String(row.marks), String(exam?.maxMarks ?? "")];
             });
             download("marks.csv", new Blob([toCsv(["student", "exam", "subject", "marks", "max"], rows)], { type: "text/csv" }));
-          }}>Marks</Btn>
-          <Btn kind="line" onClick={() => window.print()}>Print this page</Btn>
+          }}>{tr("Marks")}</Btn>
+          <Btn kind="line" onClick={() => window.print()}>{tr("Print this page")}</Btn>
         </div>
       </Card>
       <BackupCard />
@@ -325,30 +317,28 @@ export function PaperVault({ learnerId }: { learnerId: string }) {
 
   return (
     <div>
-      <PageTitle title="Papers" />
-      {missing.length ? <p className="mb-3 text-sm text-marigold">Still missing: {missing.join(", ").replaceAll("_", " ")}</p> : <p className="mb-3 text-sm text-muted">The checklist has a file in every main category.</p>}
+      <PageTitle title={tr("Papers")} />
+      {missing.length ? <p className="mb-3 text-sm text-marigold">{tr("Still missing: {0}", missing.map((item) => tr(item.replaceAll("_", " "))).join(", "))}</p> : <p className="mb-3 text-sm text-muted">{tr("The checklist has a file in every main category.")}</p>}
       <Card>
         <label className="text-sm">
-          <span className="text-muted">Type</span>
+          <span className="text-muted">{tr("Type")}</span>
           <select className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" value={category} onChange={(event) => setCategory(event.target.value as (typeof DOC_CATEGORIES)[number])}>
-            {DOC_CATEGORIES.map((item) => <option key={item} value={item}>{item.replaceAll("_", " ")}</option>)}
+            {DOC_CATEGORIES.map((item) => <option key={item} value={item}>{tr(item.replaceAll("_", " "))}</option>)}
           </select>
         </label>
-        <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-line px-4 font-semibold">
-          Camera or file
-          <input className="sr-only" type="file" accept="image/*,application/pdf" capture="environment" onChange={(event) => {
+        <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-line px-4 font-semibold">{tr("Camera or file")}<input className="sr-only" type="file" accept="image/*,application/pdf" capture="environment" onChange={(event) => {
             const file = event.target.files?.[0];
             if (!file) return;
             void send(file).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Upload failed"));
           }} />
         </label>
-        <p className="mt-2 text-xs text-muted">JPG, PNG, or PDF, up to 1.2 MB. Photos are made smaller on this device. The file is private to this school. Aadhaar-style numbers in the name are hidden.</p>
+        <p className="mt-2 text-xs text-muted">{tr("JPG, PNG, or PDF, up to 1.2 MB. Photos are made smaller on this device. The file is private to this school. Aadhaar-style numbers in the name are hidden.")}</p>
       </Card>
       {docs.map((doc) => (
         <Card key={doc.id} className="mt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="font-medium">{doc.category.replaceAll("_", " ")}</p>
+              <p className="font-medium">{tr(doc.category.replaceAll("_", " "))}</p>
               <p className="text-sm text-muted">{maskSensitive(doc.fileName)}</p>
               {doc.rejectionReason ? <p className="text-sm text-marigold">{doc.rejectionReason}</p> : null}
             </div>
@@ -360,22 +350,22 @@ export function PaperVault({ learnerId }: { learnerId: string }) {
               link.href = opened.dataUrl;
               link.download = opened.fileName;
               link.click();
-            }).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not open"))}>Download</Btn>
+            }).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not open"))}>{tr("Download")}</Btn>
             {desk && doc.status === "pending" ? (
               <>
-                <Btn kind="line" onClick={() => void reviewDocument({ data: { schoolId: school.id, documentId: doc.id, status: "verified", reason: "" } }).then(() => listDocuments({ data: { schoolId: school.id, learnerId } })).then(setDocs)}>Verify</Btn>
+                <Btn kind="line" onClick={() => void reviewDocument({ data: { schoolId: school.id, documentId: doc.id, status: "verified", reason: "" } }).then(() => listDocuments({ data: { schoolId: school.id, learnerId } })).then(setDocs)}>{tr("Verify")}</Btn>
                 <Btn kind="ghost" onClick={() => {
                   const reason = window.prompt("Why is this rejected?") ?? "";
                   if (!reason.trim()) return;
                   void reviewDocument({ data: { schoolId: school.id, documentId: doc.id, status: "rejected", reason } }).then(() => listDocuments({ data: { schoolId: school.id, learnerId } })).then(setDocs);
-                }}>Reject</Btn>
+                }}>{tr("Reject")}</Btn>
               </>
             ) : null}
           </div>
         </Card>
       ))}
       <div className="mt-3 flex flex-wrap gap-2">
-        {docs.length ? <Btn kind="line" onClick={() => void downloadAll().catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not zip"))}>Download folder</Btn> : null}
+        {docs.length ? <Btn kind="line" onClick={() => void downloadAll().catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not zip"))}>{tr("Download folder")}</Btn> : null}
       </div>
     </div>
   );
@@ -394,7 +384,7 @@ export function PrintCenter() {
       setQr(await qrImage(result.code));
     }).catch(() => undefined);
   }, [school, child]);
-  if (!school || !child) return <p className="text-sm">Choose a student first.</p>;
+  if (!school || !child) return <p className="text-sm">{tr("Choose a student first.")}</p>;
   const scores = ws.scores.filter((row) => row.learnerId === child.id);
   const present = ws.attendance.filter((row) => row.learnerId === child.id && row.status === "present").length;
   const total = ws.attendance.filter((row) => row.learnerId === child.id).length;
@@ -402,7 +392,7 @@ export function PrintCenter() {
   const pay = invoice && school.upiId ? upiUri(school.upiId, school.upiName || school.name, invoice.amountPaise / 100, invoice.title) : null;
   return (
     <div>
-      <PageTitle title="Printouts" />
+      <PageTitle title={tr("Printouts")} />
       <div className="mb-3 flex flex-wrap items-center gap-2 no-print">
         <select className="min-h-11 rounded-xl border border-line px-3" value={child.id} onChange={(event) => {
           setPicked(event.target.value);
@@ -410,27 +400,27 @@ export function PrintCenter() {
         }}>
           {ws.learners.filter((item) => item.schoolId === school.id).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
-        <Btn onClick={() => window.print()}>Print or save PDF</Btn>
+        <Btn onClick={() => window.print()}>{tr("Print or save PDF")}</Btn>
       </div>
       <Card>
         <p className="font-semibold text-muted">{school.name}</p>
         <h2 className="text-2xl">{child.name}</h2>
-        <p className="text-sm">Class {child.classLabel}-{child.section} · Roll {child.rollNo}</p>
+        <p className="text-sm">{tr("Class {0}-{1} · Roll {2}", child.classLabel, child.section, child.rollNo)}</p>
         <p className="text-sm text-muted">{child.guardianName}{child.motherName ? ` · ${child.motherName}` : ""}{child.address ? ` · ${child.address}` : ""}</p>
-        <p className="mt-2 text-sm">Attendance marked present {present} of {total || 0} recorded days.</p>
+        <p className="mt-2 text-sm">{tr("Attendance marked present {0} of {1} recorded days.", present, total || 0)}</p>
         {scores.map((score) => {
           const exam = ws.assessments.find((item) => item.id === score.assessmentId);
           return <p key={score.id} className="text-sm">{exam?.title}: {score.marks}/{exam?.maxMarks}</p>;
         })}
         {qr ? <img src={qr} alt="" className="mt-3 h-36 w-36" /> : null}
         <p className="mt-1 break-all text-xs text-muted">{code}</p>
-        <p className="mt-2 text-xs text-muted">This card is a school printout, not a government identity card.</p>
+        <p className="mt-2 text-xs text-muted">{tr("This card is a school printout, not a government identity card.")}</p>
       </Card>
       {invoice ? (
         <Card className="mt-3">
-          <h2 className="text-lg">Fee note</h2>
+          <h2 className="text-lg">{tr("Fee note")}</h2>
           <p>{invoice.title} · ₹{invoice.amountPaise / 100}</p>
-          <p className="text-sm text-muted">Edu Bharat does not collect this money. {pay ? "The QR opens the school's own UPI app." : "Add the school UPI id before a payment QR can be printed."}</p>
+          <p className="text-sm text-muted">{tr("Edu Bharat does not collect this money. {0}", pay ? tr("The QR opens the school's own UPI app.") : tr("Add the school UPI id before a payment QR can be printed."))}</p>
           {pay ? <PayQr uri={pay} /> : null}
         </Card>
       ) : null}
@@ -442,7 +432,7 @@ function PayQr({ uri }: { uri: string }) {
   const [src, setSrc] = useState("");
   useEffect(() => { void qrImage(uri).then(setSrc); }, [uri]);
   if (!src) return null;
-  return <img src={src} alt="UPI QR" className="mt-3 h-36 w-36" />;
+  return <img src={src} alt={tr("UPI QR")} className="mt-3 h-36 w-36" />;
 }
 
 export function AllPresent({ learnerIds }: { learnerIds: string[] }) {
@@ -450,7 +440,7 @@ export function AllPresent({ learnerIds }: { learnerIds: string[] }) {
   const qc = useQueryClient();
   if (!school) return null;
   return (
-    <Btn className="mb-3 w-full" kind="line" onClick={() => void markBulk({ data: { schoolId: school.id, learnerIds, status: "present" } }).then(() => qc.invalidateQueries({ queryKey: ["ws"] })).then(() => toast.success("The whole class is marked present.")).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not mark"))}>Mark the whole class present</Btn>
+    <Btn className="mb-3 w-full" kind="line" onClick={() => void markBulk({ data: { schoolId: school.id, learnerIds, status: "present" } }).then(() => qc.invalidateQueries({ queryKey: ["ws"] })).then(() => toast.success("The whole class is marked present.")).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not mark"))}>{tr("Mark the whole class present")}</Btn>
   );
 }
 
@@ -460,10 +450,10 @@ export function AttendanceExtra() {
   const [code, setCode] = useState("");
   if (!school) return null;
   return (
-    <Fold title="Scan student cards" hint="Mark present from the QR on a printed card">
-      <Field label="QR code text" value={code} onChange={(event) => setCode(event.target.value)} />
-      <Btn className="mt-2" kind="line" onClick={() => void markQr({ data: { schoolId: school.id, code } }).then(() => qc.invalidateQueries({ queryKey: ["ws"] })).then(() => toast("Present")).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "QR was not accepted"))}>Mark this QR</Btn>
-      <p className="mt-2 text-xs text-muted">Point the phone at a printed card if the browser can read QR, or type the code under the card. The code is signed and only works for this school.</p>
+    <Fold title={tr("Scan student cards")} hint={tr("Mark present from the QR on a printed card")}>
+      <Field label={tr("QR code text")} value={code} onChange={(event) => setCode(event.target.value)} />
+      <Btn className="mt-2" kind="line" onClick={() => void markQr({ data: { schoolId: school.id, code } }).then(() => qc.invalidateQueries({ queryKey: ["ws"] })).then(() => toast("Present")).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "QR was not accepted"))}>{tr("Mark this QR")}</Btn>
+      <p className="mt-2 text-xs text-muted">{tr("Point the phone at a printed card if the browser can read QR, or type the code under the card. The code is signed and only works for this school.")}</p>
       <QrCamera onCode={(value) => { setCode(value); void markQr({ data: { schoolId: school.id, code: value } }).then(() => toast("Present")).catch(() => undefined); }} />
     </Fold>
   );
@@ -502,7 +492,7 @@ function QrCamera({ onCode }: { onCode: (value: string) => void }) {
   }, [on, onCodeRef]);
   return (
     <div className="mt-2">
-      <Btn kind="ghost" onClick={() => setOn((value) => !value)}>{on ? "Stop camera" : "Open camera"}</Btn>
+      <Btn kind="ghost" onClick={() => setOn((value) => !value)}>{on ? tr("Stop camera") : tr("Open camera")}</Btn>
       {on ? <video ref={videoRef} className="mt-2 max-h-48 w-full rounded-xl bg-ink" muted playsInline /> : null}
     </div>
   );
@@ -517,13 +507,13 @@ export function FeeTools() {
   const pending = ws.invoices.filter((row) => row.schoolId === school.id && row.status !== "paid");
   return (
     <Card className="mt-3">
-      <h2 className="text-lg">Parent alerts</h2>
-      <p className="text-sm text-muted">These open WhatsApp or the phone's message app. Edu Bharat does not send SMS from a gateway.</p>
+      <h2 className="text-lg">{tr("Parent alerts")}</h2>
+      <p className="text-sm text-muted">{tr("These open WhatsApp or the phone's message app. Edu Bharat does not send SMS from a gateway.")}</p>
       <div className="mt-2 grid gap-2 md:grid-cols-2">
-        <Field label="School UPI id" value={upi} onChange={(event) => setUpi(event.target.value)} />
-        <Field label="Name on UPI" value={name} onChange={(event) => setName(event.target.value)} />
+        <Field label={tr("School UPI id")} value={upi} onChange={(event) => setUpi(event.target.value)} />
+        <Field label={tr("Name on UPI")} value={name} onChange={(event) => setName(event.target.value)} />
       </div>
-      <Btn className="mt-2" kind="line" onClick={() => void saveUpi({ data: { schoolId: school.id, upiId: upi, upiName: name } }).then(() => qc.invalidateQueries({ queryKey: ["ws"] })).then(() => toast("UPI saved")).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not save"))}>Save UPI</Btn>
+      <Btn className="mt-2" kind="line" onClick={() => void saveUpi({ data: { schoolId: school.id, upiId: upi, upiName: name } }).then(() => qc.invalidateQueries({ queryKey: ["ws"] })).then(() => toast("UPI saved")).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not save"))}>{tr("Save UPI")}</Btn>
       {pending.slice(0, 6).map((invoice) => {
         const learner = ws.learners.find((item) => item.id === invoice.learnerId);
         const text = `${school.name}: ${invoice.title} of Rs ${invoice.amountPaise / 100} is still open for ${learner?.name ?? "the student"}.`;
@@ -531,8 +521,8 @@ export function FeeTools() {
         const sms = learner ? smsLink(learner.guardianPhone, text) : null;
         return (
           <p key={invoice.id} className="mt-2 text-sm">
-            {learner?.name}: {wa ? <a className="underline" href={wa}>WhatsApp</a> : "no phone"}
-            {sms ? <> · <a className="underline" href={sms}>SMS</a></> : null}
+            {learner?.name}: {wa ? <a className="underline" href={wa}>{tr("WhatsApp")}</a> : tr("no phone")}
+            {sms ? <> · <a className="underline" href={sms}>{tr("SMS")}</a></> : null}
           </p>
         );
       })}
@@ -546,20 +536,20 @@ export function AiSettings() {
   const [prompt, setPrompt] = useState("");
   const [promptKey, setPromptKey] = useState("smart_teacher");
   useEffect(() => { void aiDesk().then(setDesk).catch(() => setDesk(null)); }, []);
-  if (!ws.profile.isPlatformAdmin) return <p>This account is not a platform administrator.</p>;
+  if (!ws.profile.isPlatformAdmin) return <p>{tr("This account is not a platform administrator.")}</p>;
   return (
     <div>
-      <PageTitle title="AI prompts and usage" />
+      <PageTitle title={tr("AI prompts and usage")} />
       <Card>
-        <h2 className="text-lg">Prompt</h2>
-        <Pick label="Which job" items={[["smart_teacher", "AI teacher"], ["vision_scan", "Reading a register photo"]]} value={promptKey} onChange={setPromptKey} />
-        <textarea className="mt-2 min-h-28 w-full rounded-xl border border-line px-3 py-2" value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Use {{classLabel}}, {{stream}}, {{lang}}" />
-        <Btn className="mt-2" kind="line" onClick={() => void saveAiPrompt({ data: { promptKey, template: prompt } }).then(() => toast("Prompt saved")).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not save"))}>Save prompt</Btn>
+        <h2 className="text-lg">{tr("Prompt")}</h2>
+        <Pick label={tr("Which job")} items={[["smart_teacher", tr("AI teacher")], ["vision_scan", tr("Reading a register photo")]]} value={promptKey} onChange={setPromptKey} />
+        <textarea className="mt-2 min-h-28 w-full rounded-xl border border-line px-3 py-2" value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={tr("Use {{classLabel}}, {{stream}}, {{lang}}")} />
+        <Btn className="mt-2" kind="line" onClick={() => void saveAiPrompt({ data: { promptKey, template: prompt } }).then(() => toast("Prompt saved")).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not save"))}>{tr("Save prompt")}</Btn>
       </Card>
       <Card className="mt-3">
-        <h2 className="text-lg">Usage</h2>
-        <p className="text-xs text-muted">Token counts are what the provider returns. A rupee cost is not invented here.</p>
-        {(desk?.usage ?? []).map((row) => <p key={`${row.schoolId}-${row.model}`} className="text-sm">{row.schoolId.slice(0, 8)} · {row.model} · {row.calls} calls · {row.tokens} tokens</p>)}
+        <h2 className="text-lg">{tr("Usage")}</h2>
+        <p className="text-xs text-muted">{tr("Token counts are what the provider returns. A rupee cost is not invented here.")}</p>
+        {(desk?.usage ?? []).map((row) => <p key={`${row.schoolId}-${row.model}`} className="text-sm">{tr("{0} · {1} · {2} calls · {3} tokens", row.schoolId.slice(0, 8), row.model, row.calls, row.tokens)}</p>)}
       </Card>
     </div>
   );
@@ -595,17 +585,17 @@ function DeskImport({ schoolId }: { schoolId: string }) {
 
   return (
     <Card className="mt-3">
-      <h2 className="text-lg">Staff, fees, and marks</h2>
-      <p className="mt-1 text-sm text-muted">Save the Excel sheet as CSV. Match each column, then read the skipped rows before saving. A student is matched by roll number or full name.</p>
-      <div className="mt-2"><Tabs items={[["staff", "Staff"], ["fees", "Fees"], ["marks", "Marks"]] as const} value={kind} onChange={(item) => { setKind(item); setTable([]); setHeaders([]); setReport(""); }} /></div>
+      <h2 className="text-lg">{tr("Staff, fees, and marks")}</h2>
+      <p className="mt-1 text-sm text-muted">{tr("Save the Excel sheet as CSV. Match each column, then read the skipped rows before saving. A student is matched by roll number or full name.")}</p>
+      <div className="mt-2"><Tabs items={[["staff", tr("Staff")], ["fees", tr("Fees")], ["marks", tr("Marks")]] as const} value={kind} onChange={(item) => { setKind(item); setTable([]); setHeaders([]); setReport(""); }} /></div>
       <input className="mt-2 block text-sm" type="file" accept=".csv,text/csv" onChange={(event) => load(event.target.files?.[0])} />
       {headers.length ? (
         <div className="mt-3 grid gap-2 md:grid-cols-2">
           {headers.map((header, index) => (
             <label key={`${header}-${index}`} className="text-sm">
-              <span className="text-muted">{header || `Column ${index + 1}`}</span>
+              <span className="text-muted">{header || tr("Column {0}", index + 1)}</span>
               <select className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" value={mapping[index] ?? ""} onChange={(event) => setMapping((prev) => ({ ...prev, [index]: event.target.value }))}>
-                <option value="">Skip</option>
+                <option value="">{tr("Skip")}</option>
                 {fields.map((field) => <option key={field} value={field}>{field}</option>)}
               </select>
             </label>
@@ -614,16 +604,14 @@ function DeskImport({ schoolId }: { schoolId: string }) {
       ) : null}
       {table.length ? (
         <div className="mt-3 text-sm">
-          <p>{preview.rows.length} rows ready. {preview.issues.length} skipped.</p>
-          {preview.issues.slice(0, 8).map((issue) => <p key={`${issue.row}-${issue.message}`} className="text-marigold">Row {issue.row}: {issue.message}</p>)}
+          <p>{tr("{0} rows ready. {1} skipped.", preview.rows.length, preview.issues.length)}</p>
+          {preview.issues.slice(0, 8).map((issue) => <p key={`${issue.row}-${issue.message}`} className="text-marigold">{tr("Row {0}: {1}", issue.row, issue.message)}</p>)}
           <label className="mt-2 flex min-h-11 items-center gap-2">
-            <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
-            This file belongs to this school.
-          </label>
+            <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />{tr("This file belongs to this school.")}</label>
           <Btn disabled={!consent || preview.rows.length === 0} onClick={() => void importDeskData({ data: { schoolId, kind, rows: preview.rows, consent: true } }).then(async (result) => {
             setReport(`Saved ${result.saved}. Skipped ${result.skipped.length}. ${result.skipped.slice(0, 5).join(" · ")}`);
             await qc.invalidateQueries({ queryKey: ["ws"] });
-          }).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Import failed"))}>Save ready rows</Btn>
+          }).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Import failed"))}>{tr("Save ready rows")}</Btn>
           {report ? <p className="mt-2">{report}</p> : null}
         </div>
       ) : null}
@@ -643,12 +631,12 @@ export function SchoolPapers() {
   return (
     <div>
       <label className="mb-3 block max-w-md text-sm">
-        <span className="text-muted">Student</span>
+        <span className="text-muted">{tr("Student")}</span>
         <select className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" value={id} onChange={(event) => setId(event.target.value)}>
           {learners.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.classLabel}-{item.section}</option>)}
         </select>
       </label>
-      {id ? <PaperVault learnerId={id} /> : <p className="text-sm">Admit a student before adding papers.</p>}
+      {id ? <PaperVault learnerId={id} /> : <p className="text-sm">{tr("Admit a student before adding papers.")}</p>}
     </div>
   );
 }
@@ -658,15 +646,15 @@ export function PhoneAlerts({ lines }: { lines: { id: string; label: string; pho
   if (!ready.length) return null;
   return (
     <Card className="mt-3">
-      <h2 className="text-lg">Parent alerts</h2>
-      <p className="text-sm text-muted">Each link opens WhatsApp or the phone's message app for one parent. Edu Bharat does not send the message itself.</p>
+      <h2 className="text-lg">{tr("Parent alerts")}</h2>
+      <p className="text-sm text-muted">{tr("Each link opens WhatsApp or the phone's message app for one parent. Edu Bharat does not send the message itself.")}</p>
       {ready.slice(0, 8).map((line) => {
         const wa = whatsAppLink(line.phone, line.text);
         const sms = smsLink(line.phone, line.text);
         return (
           <p key={line.id} className="mt-2 text-sm">
-            {line.label}: {wa ? <a className="underline" href={wa}>WhatsApp</a> : null}
-            {sms ? <> · <a className="underline" href={sms}>SMS</a></> : null}
+            {line.label}: {wa ? <a className="underline" href={wa}>{tr("WhatsApp")}</a> : null}
+            {sms ? <> · <a className="underline" href={sms}>{tr("SMS")}</a></> : null}
           </p>
         );
       })}

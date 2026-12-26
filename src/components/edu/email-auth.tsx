@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { toast } from "sonner";
 import { authClient, GROK_PROVIDERS, signIn } from "@/lib/auth/client";
 import { Btn, Field } from "./bits";
+import { toast, tr } from "./words";
 
 function brokerHost(): boolean {
   if (typeof window === "undefined") return false;
@@ -68,18 +68,18 @@ export function EmailAuth({ next }: { next: string }) {
     <div className="mt-6">
       <form className="grid gap-3" onSubmit={(event) => void submit(event)}>
         {mode === "up" ? (
-          <Field label="Your name" value={name} autoComplete="name" onChange={(event) => setName(event.target.value)} />
+          <Field label={tr("Your name")} value={name} autoComplete="name" onChange={(event) => setName(event.target.value)} />
         ) : null}
-        <Field label="Email" type="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
-        <Field label="Password" type="password" required minLength={8} autoComplete={mode === "up" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} />
-        <Btn type="submit" disabled={busy}>{busy ? "Please wait…" : mode === "up" ? "Create account" : "Sign in"}</Btn>
+        <Field label={tr("Email")} type="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+        <Field label={tr("Password")} type="password" required minLength={8} autoComplete={mode === "up" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} />
+        <Btn type="submit" disabled={busy}>{busy ? tr("Please wait…") : mode === "up" ? tr("Create account") : tr("Sign in")}</Btn>
       </form>
       <button
         type="button"
         className="mt-3 min-h-11 text-sm font-semibold text-blue"
         onClick={() => setMode(mode === "up" ? "in" : "up")}
       >
-        {mode === "up" ? "I already have an account" : "Create a new account"}
+        {mode === "up" ? tr("I already have an account") : tr("Create a new account")}
       </button>
       {showBroker ? (
         <div className="mt-4 flex flex-col gap-2">
@@ -89,9 +89,7 @@ export function EmailAuth({ next }: { next: string }) {
               type="button"
               onClick={() => signIn(provider.providerId, { callbackURL: next })}
               className="min-h-11 rounded-xl border border-line bg-surface px-4 font-semibold"
-            >
-              Continue with {provider.label}
-            </button>
+            >{tr("Continue with {0}", provider.label)}</button>
           ))}
         </div>
       ) : null}

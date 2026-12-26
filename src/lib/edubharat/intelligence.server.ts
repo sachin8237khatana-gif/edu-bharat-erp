@@ -201,19 +201,19 @@ function answerFromRecords(facts: Facts, question: string): string {
   const hi = facts.lang === "hi" || /[\u0900-\u097F]/.test(question);
   if (!facts.child && (facts.role === "parent" || facts.role === "student")) {
     return hi
-      ? "Is login par koi linked baccha nahi hai. School se usi bacche ka invite lo."
+      ? "इस लॉगिन से कोई बच्चा नहीं जुड़ा है। स्कूल से उस बच्चे का कोड लें।"
       : "No child is linked to this login. Ask the school for an invite that names that child.";
   }
   if (facts.child) {
     const child = facts.child;
     const lines = hi
       ? [
-          `${child.name}, class ${child.classLabel}.`,
-          `Pichle 7 din: ${child.present} hajir, ${child.marked} din mark hue.`,
-          `Pending fee: ${rupees(child.pendingPaise)}.`,
-          child.homework.length ? `Homework: ${child.homework.join("; ")}` : "Abhi koi homework record nahi.",
-          child.marks.length ? `Marks: ${child.marks.join("; ")}` : "Abhi koi marks nahi.",
-          "Yeh sirf is bacche ka record hai. Teacher ki jaanch ke bina yeh final faisla nahi hai.",
+          `${child.name}, कक्षा ${child.classLabel}।`,
+          `पिछले 7 दिन: ${child.marked} में से ${child.present} दिन उपस्थित।`,
+          `बाक़ी फीस: ${rupees(child.pendingPaise)}।`,
+          child.homework.length ? `गृहकार्य: ${child.homework.join("; ")}` : "अभी कोई गृहकार्य दर्ज नहीं है।",
+          child.marks.length ? `अंक: ${child.marks.join("; ")}` : "अभी कोई अंक दर्ज नहीं हैं।",
+          "यह सिर्फ़ इसी बच्चे का रिकॉर्ड है। शिक्षक की जाँच के बिना यह आख़िरी फ़ैसला नहीं है।",
         ]
       : [
           `${child.name}, class ${child.classLabel}.`,
@@ -225,15 +225,15 @@ function answerFromRecords(facts: Facts, question: string): string {
         ];
     return lines.join("\n");
   }
-  const weak = facts.weak.length ? facts.weak.join(", ") : hi ? "koi naam 40% se neeche nahi" : "nobody is under 40% on saved marks";
+  const weak = facts.weak.length ? facts.weak.join(", ") : hi ? "40% से नीचे कोई नहीं" : "nobody is under 40% on saved marks";
   const lines = hi
     ? [
-        `${facts.schoolName}: ${facts.students} bacche.`,
-        `Aaj: ${facts.presentToday} hajir, ${facts.absentToday} anupasthit.`,
-        facts.role === "teacher" ? "Fee is desk par nahi dikhti." : `Pending fee: ${rupees(facts.pendingPaise)}.`,
-        facts.role === "teacher" ? "" : `Naye admission: ${facts.newAdmissions}. Waiting: ${facts.waitingAdmissions}. Duplicate forms: ${facts.duplicateApplications}.`,
-        `Kam marks: ${weak}.`,
-        "AI ne kisi admission ko reject nahi kiya aur kisi bacche ko saja nahi di. Teacher ya principal faisla kare.",
+        `${facts.schoolName}: ${facts.students} विद्यार्थी।`,
+        `आज: ${facts.presentToday} उपस्थित, ${facts.absentToday} अनुपस्थित।`,
+        facts.role === "teacher" ? "फीस इस डेस्क पर नहीं दिखती।" : `बाक़ी फीस: ${rupees(facts.pendingPaise)}।`,
+        facts.role === "teacher" ? "" : `नए प्रवेश: ${facts.newAdmissions}। प्रतीक्षा में: ${facts.waitingAdmissions}। दोहराए गए फ़ॉर्म: ${facts.duplicateApplications}।`,
+        `40% से कम अंक: ${weak}।`,
+        "यहाँ से न कोई प्रवेश रद्द हुआ, न किसी बच्चे पर कार्रवाई हुई। फ़ैसला शिक्षक या प्रधानाचार्य करते हैं।",
       ]
     : [
         `${facts.schoolName}: ${facts.students} students.`,
@@ -258,11 +258,11 @@ async function draftWithModel(sql: Sql, userId: string, schoolId: string, questi
   });
   if (!result.ok) {
     const fallback = lang === "hi"
-      ? `Draft (model available nahi): ${question}\n1. Topic 10 minute mein samjhao.\n2. 5 chhote sawal do.\n3. Ek homework likho.\nTeacher is draft ko check kare, phir class ko de.`
+      ? `ड्राफ़्ट (एआई key नहीं है): ${question}\n1. विषय 10 मिनट में समझाएँ।\n2. 5 छोटे सवाल दें।\n3. एक गृहकार्य लिखें।\nकक्षा को देने से पहले शिक्षक इसे जाँचें।`
       : `Draft (no model key): ${question}\n1. Explain the topic in 10 minutes.\n2. Give 5 short questions.\n3. Set one homework.\nA teacher must check this before it is used.`;
     return { text: fallback, source: "draft" as const };
   }
-  return { text: `${result.text}\n\nA teacher must check this before it is used.`, source: "draft" as const };
+  return { text: `${result.text}\n\n${lang === "hi" ? "इस्तेमाल से पहले शिक्षक इसे जाँचें।" : "A teacher must check this before it is used."}`, source: "draft" as const };
 }
 
 export async function governmentPack(userId: string, schoolId: string) {

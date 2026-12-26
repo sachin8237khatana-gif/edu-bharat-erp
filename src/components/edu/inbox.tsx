@@ -6,6 +6,7 @@ import { Badge, Btn, Empty, Fold, Monogram, PageTitle, Waiting } from "./bits";
 import { FindChild } from "./find-child";
 import { useCampus } from "./provider";
 import { useBusy, useLoad, useT } from "./use-load";
+import { tr } from "./words";
 
 type Line = { id: string; from: string; body: string; at: string };
 
@@ -62,7 +63,7 @@ export function InboxDesk() {
       <Fold title={t("Write to a parent", "अभिभावक को लिखें")}>
         <FindChild value={fresh} onChange={(id) => { setFresh(""); if (id) setOpen(id); }} />
       </Fold>
-      {list.error ? <div className="mt-3"><Empty>{list.error}</Empty></div> : !list.data ? <div className="mt-3"><Waiting label="Opening messages" /></div> : null}
+      {list.error ? <div className="mt-3"><Empty>{list.error}</Empty></div> : !list.data ? <div className="mt-3"><Waiting label={tr("Opening messages")} /></div> : null}
       {list.data?.length ? (
         <div className="mt-3 overflow-hidden rounded-card bg-surface shadow-lift">
           {list.data.map((row) => (
@@ -89,7 +90,7 @@ function Thread({ learnerId, onBack }: { learnerId: string; onBack: () => void }
   return (
     <div>
       <button type="button" onClick={onBack} className="mb-2 inline-flex min-h-11 items-center gap-2 font-semibold text-blue"><ArrowLeft aria-hidden className="h-5 w-5" />{t("All messages", "सभी संदेश")}</button>
-      {error ? <Empty>{error}</Empty> : !data ? <Waiting label="Opening the chat" /> : (
+      {error ? <Empty>{error}</Empty> : !data ? <Waiting label={tr("Opening the chat")} /> : (
         <>
           <PageTitle title={data.name} eyebrow={`${t("Class", "कक्षा")} ${data.classLabel}${data.guardian ? `, ${data.guardian}` : ""}`}>
             {data.phone ? <a href={`tel:${data.phone}`} aria-label={t(`Call the parent of ${data.name}`, `${data.name} के घर फ़ोन करें`)} className="grid h-11 w-11 place-items-center rounded-full bg-mint text-green"><Phone aria-hidden className="h-5 w-5" /></a> : null}
@@ -109,7 +110,7 @@ export function FamilyChat() {
   return (
     <div>
       <PageTitle title={t("Messages", "संदेश")} eyebrow={learner ? t(`With the school, about ${learner.name}`, `स्कूल से, ${learner.name} के बारे में`) : undefined} />
-      {error ? <Empty>{error}</Empty> : !data ? <Waiting label="Opening messages" /> : <Chat lines={data} mine={[ws.profile.activeRole]} onSend={async (body) => { await familyWrite({ data: { body } }); await reload(); }} />}
+      {error ? <Empty>{error}</Empty> : !data ? <Waiting label={tr("Opening messages")} /> : <Chat lines={data} mine={[ws.profile.activeRole]} onSend={async (body) => { await familyWrite({ data: { body } }); await reload(); }} />}
     </div>
   );
 }

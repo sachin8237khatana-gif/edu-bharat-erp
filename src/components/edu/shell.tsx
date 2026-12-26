@@ -14,10 +14,13 @@ import { Sheet } from "./sheet";
 import { groupsFor, hueOf, roleName, type Group, type Item } from "./nav";
 import { StudentDesk } from "./student";
 import { DriverDesk, ParentDesk, PlatformDesk, SchoolDesk, TeacherDesk } from "./desks";
+import { tr, trNote, useWords } from "./words";
+import { LangSwitch } from "./public";
 
 export function Shell({ section }: { section: string }) {
-  const { ws, school, learner, sync, queued } = useCampus();
+  const { ws, school, learner, sync, queued, setLang } = useCampus();
   const lang = ws.profile.language;
+  useWords(lang);
   const groups = groupsFor(ws.profile.activeRole, lang, { off: ws.offFeatures, small: isSmall(learner?.classLabel ?? "") });
   const items = groups.flatMap((group) => group.items);
   const current = items.some((item) => item.id === section) ? section : (items[0]?.id ?? "home");
@@ -29,7 +32,7 @@ export function Shell({ section }: { section: string }) {
   useEffect(() => { window.scrollTo(0, 0); }, [current, ws.profile.activeRole]);
 
   return (
-    <div className="min-h-dvh bg-bg text-ink">
+    <div lang={lang} className="min-h-dvh bg-bg text-ink">
       <header className="no-print sticky top-0 z-30 bg-cover pt-[env(safe-area-inset-top)] text-white">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4">
           <Mark className="h-8 w-8 shrink-0 rounded-lg ring-1 ring-white/30" />
@@ -37,6 +40,7 @@ export function Shell({ section }: { section: string }) {
             <p className="truncate text-[1.05rem] leading-tight font-semibold">{name}</p>
             <p className="truncate text-sm leading-tight text-white/80">{roleName(ws.profile.activeRole, lang)}</p>
           </div>
+          <button type="button" lang={lang === "hi" ? "en" : "hi"} aria-label={lang === "hi" ? "Use English" : "हिंदी में देखें"} onClick={() => setLang(lang === "hi" ? "en" : "hi")} className="min-h-10 shrink-0 rounded-full border border-white/45 px-3 text-[0.95rem] font-semibold transition active:scale-[0.95]">{lang === "hi" ? "EN" : "हिं"}</button>
           <Inbox />
           <Account />
         </div>
@@ -48,9 +52,7 @@ export function Shell({ section }: { section: string }) {
       ) : null}
       {school?.status === "trial" && school.trialEndsOn ? (
         <p className="bg-yellow-tint px-4 py-1.5 text-center text-sm text-marigold">
-          {school.trialEndsOn < ws.today
-            ? `Trial ended on ${school.trialEndsOn}. New records are paused.`
-            : `Trial open until ${school.trialEndsOn}.`}
+          {school.trialEndsOn < ws.today ? tr("Trial ended on {0}. New records are paused.", school.trialEndsOn) : tr("Trial open until {0}.", school.trialEndsOn)}
         </p>
       ) : null}
       <div className="mx-auto flex max-w-7xl">
@@ -61,7 +63,7 @@ export function Shell({ section }: { section: string }) {
           <OpenSection.Provider value={Here ? { icon: Here, hue: hueOf(current) } : null}><Desk section={current} /></OpenSection.Provider>
         </main>
       </div>
-      <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label={tr("Main")} className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
         <div className="grid" style={{ gridTemplateColumns: `repeat(${bar.length + (items.length > bar.length ? 1 : 0)}, minmax(0, 1fr))` }}>
           {bar.map((item) => <BarButton key={item.id} item={item} on={item.id === current} />)}
           {items.length > bar.length ? (
@@ -118,7 +120,7 @@ function MenuGrid({ groups, current, onPick }: { groups: Group[]; current: strin
 function SideNav({ groups, current }: { groups: Group[]; current: string }) {
   const { setSection } = useCampus();
   return (
-    <nav aria-label="Sections" className="grid gap-5">
+    <nav aria-label={tr("Sections")} className="grid gap-5">
       {groups.map((group) => (
         <div key={group.title}>
           <p className="mb-1 px-3 text-sm text-muted">{group.title}</p>
@@ -144,22 +146,22 @@ function Inbox() {
   const unread = ws.notifications.filter((note) => !note.readAt);
   return (
     <>
-      <button type="button" aria-label={unread.length ? `Notifications, ${unread.length} unread` : "Notifications"} onClick={() => setOpen(true)} className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full active:bg-white/15">
+      <button type="button" aria-label={unread.length ? tr("Notifications, {0} unread", unread.length) : tr("Notifications")} onClick={() => setOpen(true)} className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full active:bg-white/15">
         <Bell className="h-[1.35rem] w-[1.35rem]" />
         {unread.length ? <span className="absolute top-1 right-1 grid h-5 min-w-5 place-items-center rounded-full bg-yellow px-1 text-xs font-bold text-[#17224d]">{unread.length > 9 ? "9+" : unread.length}</span> : null}
       </button>
-      <Sheet open={open} onOpenChange={setOpen} title="Notifications">
+      <Sheet open={open} onOpenChange={setOpen} title={tr("Notifications")}>
         {ws.notifications.map((note) => (
           <button key={note.id} type="button" disabled={Boolean(note.readAt)} onClick={() => void save({ type: "notification.read", notificationId: note.id })} className="mb-2 flex w-full gap-3 rounded-card bg-surface p-3 text-left shadow-lift">
             <span aria-hidden className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${note.readAt ? "bg-line" : "bg-blue"}`} />
             <span className="min-w-0">
-              <span className={`block ${note.readAt ? "text-muted" : "font-semibold"}`}>{note.title}</span>
-              <span className="block text-sm">{note.body}</span>
-              <span className="block text-sm text-muted">{note.createdAt.slice(0, 16).replace("T", " ")}{note.readAt ? "" : ". Tap to mark read."}</span>
+              <span className={`block ${note.readAt ? "text-muted" : "font-semibold"}`}>{trNote(note.title)}</span>
+              <span className="block text-sm">{trNote(note.body)}</span>
+              <span className="block text-sm text-muted">{note.createdAt.slice(0, 16).replace("T", " ")}{note.readAt ? "" : tr(". Tap to mark read.")}</span>
             </span>
           </button>
         ))}
-        {!ws.notifications.length ? <Empty>Homework, attendance, fee and school notices for this login will show here.</Empty> : null}
+        {!ws.notifications.length ? <Empty>{tr("Homework, attendance, fee and school notices for this login will show here.")}</Empty> : null}
       </Sheet>
     </>
   );
@@ -167,7 +169,7 @@ function Inbox() {
 
 /** Desk, language, theme, phone alerts, and sign out. They used to crowd the top bar. */
 function Account() {
-  const { ws, school, save } = useCampus();
+  const { ws, school, save, setLang } = useCampus();
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const lang = ws.profile.language;
@@ -175,11 +177,11 @@ function Account() {
   const name = ws.profile.displayName || ws.profile.email || "Account";
   return (
     <>
-      <button type="button" aria-label="Account and settings" onClick={() => setOpen(true)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white font-bold text-[#145a41]">
+      <button type="button" aria-label={tr("Account and settings")} onClick={() => setOpen(true)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white font-bold text-[#145a41]">
         {name.charAt(0).toUpperCase()}
       </button>
       <Sheet open={open} onOpenChange={setOpen} title={name}>
-        <p className="mb-4 text-sm text-muted">{ws.profile.email}{school?.orgCode ? `. Organization ID ${formatOrgCode(school.orgCode)}` : ""}</p>
+        <p className="mb-4 text-sm text-muted">{ws.profile.email}{school?.orgCode ? tr(". Organization ID {0}", formatOrgCode(school.orgCode)) : ""}</p>
         {ws.roles.length > 1 ? (
           <section className="mb-4">
             <h3 className="mb-2 text-[0.95rem] text-muted">{lang === "hi" ? "कौन सा डेस्क" : "Open as"}</h3>
@@ -187,16 +189,14 @@ function Account() {
               {ws.roles.map((role: Role) => (
                 <button key={role} type="button" aria-pressed={role === ws.profile.activeRole} onClick={() => { setOpen(false); void save({ type: "profile", activeRole: role }); }} className="flex min-h-12 w-full items-center justify-between border-b border-line px-4 text-left last:border-0">
                   <span className={role === ws.profile.activeRole ? "font-semibold text-green" : ""}>{roleName(role, lang)}</span>
-                  {role === ws.profile.activeRole ? <span className="text-sm font-semibold text-green">Open now</span> : <ChevronRight aria-hidden className="h-5 w-5 text-muted" />}
+                  {role === ws.profile.activeRole ? <span className="text-sm font-semibold text-green">{tr("Open now")}</span> : <ChevronRight aria-hidden className="h-5 w-5 text-muted" />}
                 </button>
               ))}
             </div>
           </section>
         ) : null}
+        <div className="mb-3 flex items-center justify-between gap-3 rounded-card bg-surface py-1.5 pr-1.5 pl-4 shadow-lift"><span className="font-semibold">Language / भाषा</span><LangSwitch lang={lang} choose={setLang} className="bg-sunk" /></div>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => void save({ type: "profile", language: lang === "en" ? "hi" : "en" })} className="min-h-12 rounded-card bg-surface px-3 font-semibold shadow-lift">
-            {lang === "en" ? "हिंदी में देखें" : "Use English"}
-          </button>
           <button type="button" onClick={() => void save({ type: "profile", theme: dark ? "light" : "dark" })} className="flex min-h-12 items-center justify-center gap-2 rounded-card bg-surface px-3 font-semibold shadow-lift">
             {dark ? <Sun aria-hidden className="h-5 w-5" /> : <Moon aria-hidden className="h-5 w-5" />}
             {dark ? t(lang, "light") : t(lang, "dark")}
@@ -205,7 +205,7 @@ function Account() {
           {authEnabled && !hasGateSessionMarker() ? (
             <button type="button" disabled={leaving} onClick={() => { setLeaving(true); void signOut().catch(() => setLeaving(false)); }} className="flex min-h-12 items-center justify-center gap-2 rounded-card bg-surface px-3 font-semibold text-berry shadow-lift">
               <LogOut aria-hidden className="h-5 w-5" />
-              {leaving ? "Signing out…" : "Sign out"}
+              {leaving ? tr("Signing out…") : tr("Sign out")}
             </button>
           ) : null}
         </div>
@@ -222,13 +222,13 @@ function Desk({ section }: { section: string }) {
   if (!ws.schools.length && role !== "platform") {
     return (
       <div className="mx-auto max-w-lg">
-        <h1 className="text-[1.75rem]">This account is not on a live school</h1>
-        <p className="mt-2 text-muted">Schools are opened by the platform admin. If you already have an invite, paste it. Otherwise sign in again with the Organization ID.</p>
+        <h1 className="text-[1.75rem]">{tr("This account is not on a live school")}</h1>
+        <p className="mt-2 text-muted">{tr("Schools are opened by the platform admin. If you already have an invite, paste it. Otherwise sign in again with the Organization ID.")}</p>
         <form className="mt-5 rounded-card bg-surface p-4 shadow-lift" onSubmit={(event) => { event.preventDefault(); void save({ type: "invite.accept", code: code.trim() }); }}>
-          <input value={code} onChange={(event) => setCode(event.target.value)} placeholder="Invite code" className="min-h-11 w-full rounded-xl border border-line px-3" />
-          <button type="submit" className="mt-3 min-h-11 rounded-xl bg-green px-4 font-semibold text-green-ink">Use invite</button>
+          <input value={code} onChange={(event) => setCode(event.target.value)} placeholder={tr("Invite code")} className="min-h-11 w-full rounded-xl border border-line px-3" />
+          <button type="submit" className="mt-3 min-h-11 rounded-xl bg-green px-4 font-semibold text-green-ink">{tr("Use invite")}</button>
         </form>
-        <a href="/login" className="mt-4 inline-flex min-h-11 items-center text-green">Enter an Organization ID</a>
+        <a href="/login" className="mt-4 inline-flex min-h-11 items-center text-green">{tr("Enter an Organization ID")}</a>
       </div>
     );
   }

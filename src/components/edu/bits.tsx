@@ -1,6 +1,7 @@
 import { ChevronDown, type LucideIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { inr } from "@/lib/edubharat/domain";
+import { tr } from "./words";
 import { EmptyArt, Scene, type SceneName } from "./art";
 
 export function rupees(paise: number) {
@@ -151,7 +152,7 @@ export function toneOf(status: string): Tone {
 }
 
 export function Badge({ children, tone = "plain" }: { children: ReactNode; tone?: Tone }) {
-  return <span className={`inline-block shrink-0 rounded-md px-2 py-0.5 text-sm font-semibold first-letter:uppercase ${tones[tone]}`}>{children}</span>;
+  return <span className={`inline-block shrink-0 rounded-md px-2 py-0.5 text-sm font-semibold first-letter:uppercase ${tones[tone]}`}>{typeof children === "string" ? tr(children) : children}</span>;
 }
 
 export function Stat({ label, value, tone = "plain", onClick }: { label: string; value: ReactNode; tone?: Tone; onClick?: () => void }) {

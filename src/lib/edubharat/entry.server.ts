@@ -159,7 +159,7 @@ export async function codeSend(input: { orgCode: string; role: Family; who: stri
   const sql = await getSql();
   const school = await liveSchool(sql, input.orgCode);
   const wa = await import("./whatsapp.server");
-  const row = (await sql<Row>`select sample, phone from schools where id = ${school.id}`)[0]!;
+  const row = (await sql<Row>`select sample, is_demo, phone from schools where id = ${school.id}`)[0]!;
   const lang = wa.isDemo(row) ? null : await wa.otpReady(sql, input.lang);
   if (!lang) throw new Error("WhatsApp codes are not switched on yet. Ask the office for a login code.");
   const keys: [string, number][] = [[`ask:${school.id}:${registerKey(input.who)}`, 6], [`net:${visitor()}`, 30]];

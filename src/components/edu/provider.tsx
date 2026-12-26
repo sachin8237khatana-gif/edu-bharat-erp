@@ -4,6 +4,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { EmailAuth } from "./email-auth";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { askTeacher, getWorkspace, perform } from "@/lib/edubharat/api";
+import { swapQuotes } from "@/lib/edubharat/pack";
 import { flushPaperQueue } from "@/lib/edubharat/paper-queue";
 import type { Action, Learner, PerformResult, School, Workspace } from "@/lib/edubharat/types";
 import { Mark } from "./bits";
@@ -81,7 +82,7 @@ function CampusProvider({ children }: { children: ReactNode }) {
   const [cached] = useState<Workspace | null>(() => readCache());
   const query = useQuery({
     queryKey: ["ws"],
-    queryFn: () => getWorkspace(),
+    queryFn: async () => JSON.parse(swapQuotes(await getWorkspace())) as Workspace,
     initialData: cached ?? undefined,
     initialDataUpdatedAt: cached ? 0 : undefined,
     staleTime: 20_000,
@@ -165,7 +166,10 @@ function CampusProvider({ children }: { children: ReactNode }) {
     setBusy(true);
     try {
       const result = await perform({ data: action });
-      if (action.type !== "bus.ping") await queryClient.invalidateQueries({ queryKey: ["ws"] });
+      if (action.type === "attendance") {
+        // One tap changes one mark. The whole school is not loaded again for it.
+        queryClient.setQueryData<Workspace>(["ws"], (old) => old && { ...old, attendance: [...old.attendance.filter((row) => row.learnerId !== action.learnerId || row.day !== action.day), { id: `${action.learnerId}:${action.day}`, schoolId: action.schoolId, learnerId: action.learnerId, day: action.day, status: action.status }] });
+      } else if (action.type !== "bus.ping") await queryClient.invalidateQueries({ queryKey: ["ws"] });
       return result;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not save";

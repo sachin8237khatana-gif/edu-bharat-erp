@@ -28,6 +28,7 @@ export type School = {
   founding: boolean;
   sample: boolean;
   sampleAck: boolean;
+  demo: boolean;
   phone: string;
   hostelEnabled: boolean;
   trialEndsOn: string | null;

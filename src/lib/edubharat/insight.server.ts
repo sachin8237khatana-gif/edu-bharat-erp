@@ -27,10 +27,9 @@ async function gather(sql: Sql, schoolId: string, span: Span, at: string, classL
     q(`select to_char(m.day, '${bucket}') as key, count(*)::int as marked, count(*) filter (where m.status <> 'absent')::int as here, count(distinct m.day)::int as days
        from attendance_marks m join learners_all l on l.id = m.learner_id where m.school_id = $1 and m.day between $2::date and $3::date and ($4 = '' or l.class_label = $4) group by 1 order by 1`),
     q(`select l.id, l.name, l.class_label, l.section, count(*)::int as marked, count(*) filter (where m.status = 'absent')::int as absent, count(*) filter (where m.status = 'late')::int as late,
-         count(*) filter (where m.status = 'absent' and m.day > coalesce(c.came, '2000-01-01'))::int as streak
-       from attendance_marks m join learners l on l.id = m.learner_id
-       left join (select learner_id, max(day) as came from attendance_marks where school_id = $1 and status <> 'absent' and day <= $3::date group by learner_id) c on c.learner_id = m.learner_id
-       where m.school_id = $1 and m.day between $2::date and $3::date and ($4 = '' or l.class_label = $4)
+         count(*) filter (where m.status = 'absent' and m.day > coalesce(m.came, '2000-01-01'))::int as streak
+       from (select learner_id, day, status, max(day) filter (where status <> 'absent') over (partition by learner_id) as came from attendance_marks where school_id = $1 and day between $2::date and $3::date) m
+       join learners l on l.id = m.learner_id where l.school_id = $1 and ($4 = '' or l.class_label = $4)
        group by l.id, l.name, l.class_label, l.section having count(*) filter (where m.status = 'absent') > 0
        order by count(*) filter (where m.status = 'absent') desc, count(*) asc, l.name limit 40`),
     q(`select coalesce(sum(f.amount_paise), 0)::bigint as got, count(*)::int as n from fee_invoices f join learners_all l on l.id = f.learner_id
@@ -83,15 +82,15 @@ async function examsOf(sql: Sql, schoolId: string, learnerId = "") {
 /** Children who need a word this week, from the last 60 days. Fixed rules in insight.ts, no AI. */
 async function needsHelp(sql: Sql, schoolId: string, classLabel: string): Promise<NeedsHelp[]> {
   const [rows, exams] = await Promise.all([
+    // Each sum is worked out once and kept, so the time does not depend on how the database chooses to join them.
     sql.query<Row>(`
+      with m as materialized (
+        select learner_id, count(*) as marked, count(*) filter (where status = 'absent') as absent, count(*) filter (where status = 'absent' and day > coalesce(came, '2000-01-01')) as streak
+        from (select learner_id, day, status, max(day) filter (where status <> 'absent') over (partition by learner_id) as came from attendance_marks where school_id = $1 and day > current_date - 60 and day <= current_date) a group by learner_id
+      ), f as materialized (select learner_id, max(current_date - due_on) as days from fee_invoices where school_id = $1 and status <> 'paid' and due_on < current_date group by learner_id)
       select l.id, l.name, l.class_label, l.section, coalesce(m.marked, 0)::int as marked, coalesce(m.absent, 0)::int as absent, coalesce(m.streak, 0)::int as streak, coalesce(f.days, 0)::int as fee_days
       from learners l
-      left join (
-        select a.learner_id, count(*) as marked, count(*) filter (where a.status = 'absent') as absent, count(*) filter (where a.status = 'absent' and a.day > coalesce(c.came, '2000-01-01')) as streak
-        from attendance_marks a left join (select learner_id, max(day) as came from attendance_marks where school_id = $1 and status <> 'absent' group by learner_id) c on c.learner_id = a.learner_id
-        where a.school_id = $1 and a.day > current_date - 60 and a.day <= current_date group by a.learner_id
-      ) m on m.learner_id = l.id
-      left join (select learner_id, max(current_date - due_on) as days from fee_invoices where school_id = $1 and status <> 'paid' and due_on < current_date group by learner_id) f on f.learner_id = l.id
+      left join m on m.learner_id = l.id left join f on f.learner_id = l.id
       where l.school_id = $1 and ($2 = '' or l.class_label = $2)`, [schoolId, classLabel]),
     examsOf(sql, schoolId),
   ]);
@@ -233,9 +232,16 @@ async function writeDue(sql: Sql, schoolId: string, again: boolean) {
   return made;
 }
 
+/** The reports of the last ten days and three months, for the demo school that was only just made. */
+export async function fillReports(sql: Sql, schoolId: string, today: string) {
+  for (let back = 10; back >= 1; back -= 1) await writeReport(sql, schoolId, "day", step("day", today, -back), false);
+  for (let back = 3; back >= 1; back -= 1) await writeReport(sql, schoolId, "month", step("month", today.slice(0, 7), -back), false);
+}
+
 /** Any open staff screen of the school can bring the report. The numbers stay with the office. */
 export async function reportTick(userId: string, schoolId: string) {
-  const { sql } = await staffOf(userId, schoolId);
+  const { sql, school } = await staffOf(userId, schoolId);
+  if (school.is_demo === true) await (await import("./demo.server")).keepFresh(sql, schoolId);
   await writeDue(sql, schoolId, false);
   return { ok: true as const };
 }

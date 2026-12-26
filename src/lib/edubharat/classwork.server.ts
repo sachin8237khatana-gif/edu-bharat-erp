@@ -218,3 +218,22 @@ export async function draftAnswer(userId: string, input: { schoolId: string; id:
   if (!result.ok) throw new Error(result.error);
   return { text: result.text };
 }
+
+/* ---------- Rows a desk asks for itself ---------- */
+
+export async function classScores(userId: string, input: { schoolId: string; classLabel: string }) {
+  const { sql, sees } = await staffOf(userId, input.schoolId);
+  if (!sees(input.classLabel)) return [];
+  const rows = await sql<Row>`select s.assessment_id, s.learner_id, s.marks from assessment_scores s join assessments a on a.id = s.assessment_id where a.school_id = ${input.schoolId} and a.class_label = ${input.classLabel}`;
+  return rows.map((row) => ({ assessmentId: String(row.assessment_id), learnerId: String(row.learner_id), marks: count(row.marks) }));
+}
+
+/** The office's Excel files: a month of attendance, or every mark. */
+export async function exportRows(userId: string, input: { schoolId: string; kind: "attendance" | "marks" }) {
+  const { sql, office } = await staffOf(userId, input.schoolId);
+  if (!office) throw new Error("Only this school's office can open this.");
+  const rows = input.kind === "attendance"
+    ? await sql<Row>`select l.name, l.class_label, l.section, m.day::text as a, m.status as b, '' as c, '' as d from attendance_marks m join learners l on l.id = m.learner_id where m.school_id = ${input.schoolId} and m.day > current_date - 31 order by m.day, l.class_label, l.section, l.name limit 60000`
+    : await sql<Row>`select l.name, l.class_label, l.section, a.title as a, a.subject as b, s.marks::text as c, a.max_marks::text as d from assessment_scores s join assessments a on a.id = s.assessment_id join learners l on l.id = s.learner_id where s.school_id = ${input.schoolId} order by a.title, l.class_label, l.section, l.name, a.subject limit 60000`;
+  return rows.map((row) => [row.name, `${row.class_label} ${row.section ?? ""}`.trim(), row.a, row.b, row.c, row.d].map(String).slice(0, input.kind === "attendance" ? 4 : 6));
+}

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getSql, type Sql } from "@/lib/db";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { canStoreKeys } from "./crypto";
+import { demoRole } from "./demo-role";
 import { writesAllowed } from "./domain";
 import { noteEvent } from "./events";
 import { attendanceCode, readAttendanceCode } from "./gateway";
@@ -24,8 +25,9 @@ function asNum(value: unknown): number {
 }
 
 async function roleOf(sql: Sql, userId: string, schoolId: string) {
-  const owned = await sql<{ id: string }>`select id from schools where id = ${schoolId} and owner_user_id = ${userId}`;
-  if (owned[0]) return "owner" as const;
+  const owned = await sql<{ id: string; is_demo: boolean }>`select id, is_demo from schools where id = ${schoolId} and owner_user_id = ${userId}`;
+  const acting = owned[0]?.is_demo ? await demoRole(sql, userId) : "school";
+  if (owned[0]) return acting === "school" || acting === "driver" ? ("owner" as const) : acting;
   const mem = await sql<{ role: string }>`select role from memberships where school_id = ${schoolId} and user_id = ${userId}`;
   for (const role of ["school", "teacher", "parent", "student"] as const) {
     if (mem.some((row) => row.role === role)) return role;

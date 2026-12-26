@@ -1,12 +1,13 @@
 import "@tanstack/react-start/server-only";
 import { getSql } from "@/lib/db";
+import { demoRole } from "./demo-role";
 
 type Row = Record<string, unknown>;
 type Sql = Awaited<ReturnType<typeof getSql>>;
 
 async function roleAt(sql: Sql, userId: string, schoolId: string) {
-  const owned = await sql`select id from schools where id = ${schoolId} and owner_user_id = ${userId}`;
-  if (owned[0]) return "school";
+  const owned = await sql`select id, is_demo from schools where id = ${schoolId} and owner_user_id = ${userId}`;
+  if (owned[0]) return owned[0].is_demo === true ? await demoRole(sql, userId) : "school";
   const member = await sql<{ role: string }>`select role from memberships where user_id = ${userId} and school_id = ${schoolId}`;
   return member[0]?.role ?? "";
 }
@@ -36,7 +37,7 @@ export async function dailyHome(userId: string, schoolId: string) {
     select count(*)::int as n from attendance_marks where school_id = ${schoolId} and day = current_date and status = ${"present"}
   `;
   const fees = await sql<{ n: number; rupees: number }>`
-    select count(*)::int as n, coalesce(sum(amount_paise), 0)::int / 100 as rupees
+    select count(*)::int as n, coalesce(sum(amount_paise), 0)::bigint / 100 as rupees
     from fee_invoices where school_id = ${schoolId} and status <> ${"paid"}
   `;
   const month = new Date().toISOString().slice(5, 7);
@@ -66,7 +67,7 @@ export async function dailyHome(userId: string, schoolId: string) {
   const summary = [
     `${name} evening note`,
     `Present ${Number(presentCount[0]?.n ?? 0)}, absent ${Number(absentCount[0]?.n ?? 0)}`,
-    `Pending fee invoices ${Number(fees[0]?.n ?? 0)}, about ₹${Number(fees[0]?.rupees ?? 0)}`,
+    ...(role === "school" ? [`Pending fee invoices ${Number(fees[0]?.n ?? 0)}, about ₹${Math.round(Number(fees[0]?.rupees ?? 0))}`] : []),
     `Data readiness ${Math.min(100, readiness)}%`,
     "Counts only. No child list is in this note.",
   ].join("\n");
@@ -74,8 +75,9 @@ export async function dailyHome(userId: string, schoolId: string) {
     absent: absent.map((row) => ({ name: String(row.name), classLabel: String(row.class_label) })),
     absentCount: Number(absentCount[0]?.n ?? 0),
     presentCount: Number(presentCount[0]?.n ?? 0),
-    feeCount: Number(fees[0]?.n ?? 0),
-    feeRupees: Number(fees[0]?.rupees ?? 0),
+    // School money stays with the office.
+    feeCount: role === "school" ? Number(fees[0]?.n ?? 0) : null,
+    feeRupees: role === "school" ? Math.round(Number(fees[0]?.rupees ?? 0)) : 0,
     birthdays,
     away,
     cover,

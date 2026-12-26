@@ -1,13 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ScanLine } from "lucide-react";
 import { useState } from "react";
-import { makeExam, saveResults } from "@/lib/edubharat/classwork-api";
+import { classScores, makeExam, saveResults } from "@/lib/edubharat/classwork-api";
 import { removeTest } from "@/lib/edubharat/erp-api";
 import { classSort, gradeOf, percent } from "@/lib/edubharat/power";
 import { Btn, Card, Check, Empty, Field, Fold, PageTitle, Pick, Stat, subjectColor, Tabs } from "./bits";
 import { useCampus } from "./provider";
 import { useSubjects } from "./subjects";
-import { useBusy, useT } from "./use-load";
+import { useBusy, useLoad, useT } from "./use-load";
 import { toast, tr } from "./words";
 
 type View = "subject" | "child" | "sheet";
@@ -29,6 +29,7 @@ export function MarksDesk() {
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [tell, setTell] = useState(false);
   const { busy, run } = useBusy();
+  const saved = useLoad(`scores-${schoolId}-${klass}`, async () => (klass ? classScores({ data: { schoolId, classLabel: klass } }) : []));
   if (!labels.length) return <><PageTitle title={t("Marks", "अंक")} /><Empty>{t("No student is in your classes yet.", "आपकी कक्षाओं में अभी कोई विद्यार्थी नहीं है।")}</Empty></>;
 
   const all = ws.assessments.filter((row) => row.schoolId === schoolId && row.classLabel === klass);
@@ -38,7 +39,7 @@ export function MarksDesk() {
   const exam = exams.find((row) => row.subject === subject) ?? exams[0];
   const kids = ws.learners.filter((row) => row.schoolId === schoolId && row.classLabel === klass).sort((a, b) => a.section.localeCompare(b.section) || Number(a.rollNo) - Number(b.rollNo) || a.name.localeCompare(b.name));
   const child = kids.find((row) => row.id === childId) ?? kids[0];
-  const book = new Map(ws.scores.filter((row) => exams.some((item) => item.id === row.assessmentId)).map((row) => [`${row.assessmentId}:${row.learnerId}`, row.marks]));
+  const book = new Map((saved.data ?? []).filter((row) => exams.some((item) => item.id === row.assessmentId)).map((row) => [`${row.assessmentId}:${row.learnerId}`, row.marks]));
   const old = (examId: string, id: string) => book.get(`${examId}:${id}`);
   const value = (examId: string, id: string) => typed[`${examId}:${id}`] ?? old(examId, id)?.toString() ?? "";
   const wrong = (text: string, max: number) => text.trim() !== "" && (!/^\d+$/.test(text.trim()) || Number(text) > max);
@@ -69,7 +70,7 @@ export function MarksDesk() {
       {exam ? (
         <>
           <div className="no-print mt-3 grid gap-3">
-            <Pick label={t("Exam", "परीक्षा")} items={titles.map((name) => [name, `${name} (${all.filter((row) => row.title === name).length} ${t("subjects", "विषय")})`] as const)} value={nowTitle} onChange={(next) => leave(() => { setTitle(next); setSubject(""); })} />
+            <Pick label={t("Exam", "परीक्षा")} items={titles.map((name) => [name, `${name} (${all.filter((row) => row.title === name).length} ${all.filter((row) => row.title === name).length === 1 ? t("subject", "विषय") : t("subjects", "विषय")})`] as const)} value={nowTitle} onChange={(next) => leave(() => { setTitle(next); setSubject(""); })} />
             <div role="tablist" className="grid grid-cols-3 gap-1 rounded-xl bg-sunk p-1">{([["subject", t("By subject", "विषय से")], ["child", t("By child", "बच्चे से")], ["sheet", t("Result sheet", "परिणाम")]] as const).map(([id, name]) => <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)} className={`min-h-12 rounded-lg px-1 leading-tight font-semibold ${view === id ? "bg-surface text-ink shadow-lift" : "text-muted"}`}>{name}</button>)}</div>
           </div>
           {view === "subject" ? (
@@ -109,12 +110,12 @@ export function MarksDesk() {
               <Btn className="no-print mt-3 w-full" kind="line" onClick={() => window.print()}>{t("Print or PDF", "प्रिंट या पीडीएफ़")}</Btn>
             </div>
           )}
-          {view !== "sheet" ? (
+          {view !== "sheet" && (cells.length || bad) ? (
             <Card className="no-print sticky bottom-20 z-10 mt-3 border border-line md:bottom-4">
               <Check label={t("Tell the parents that marks are ready", "अभिभावकों को बताएँ कि अंक आ गए")} on={tell} onChange={setTell} />
               <Btn className="mt-1 w-full" disabled={busy || !cells.length || bad} onClick={() => void run(async () => {
                 const result = await saveResults({ data: { schoolId, tell, cells } });
-                await qc.invalidateQueries({ queryKey: ["ws"] });
+                await saved.reload();
                 setTyped({}); setTell(false);
                 toast.success(hi ? `${result.saved} अंक सहेजे।` : `${result.saved} marks saved.`);
               })}>{cells.length ? (hi ? `${cells.length} अंक सहेजें` : `Save ${cells.length} marks`) : t("Save marks", "अंक सहेजें")}</Btn>

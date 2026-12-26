@@ -27,7 +27,11 @@ import {
   type ScoreQuestion,
 } from "./domain";
 import { seedSampleCampus } from "./seed";
+import { DEMO } from "./demo";
+import { demoRole } from "./demo-role";
 import { FAMILY_MAX } from "./entry";
+import { swapQuotes } from "./pack";
+import { classSort } from "./power";
 import { completeChat, SCHOOL_AI_CAP } from "./gateway";
 import { noteEvent } from "./events";
 import { assignOrg } from "./identity-api";
@@ -135,10 +139,11 @@ async function teacherClassGuard(sql: Sql, userId: string, schoolId: string, act
 }
 
 async function campusRole(sql: Sql, userId: string, schoolId: string) {
-  const owned = await sql<{ id: string }>`
-    select id from schools where id = ${schoolId} and owner_user_id = ${userId}
+  const owned = await sql<{ id: string; is_demo: boolean }>`
+    select id, is_demo from schools where id = ${schoolId} and owner_user_id = ${userId}
   `;
-  if (owned[0]) return "owner" as const;
+  const acting = owned[0]?.is_demo ? await demoRole(sql, userId) : "school";
+  if (owned[0]) return acting === "school" ? ("owner" as const) : acting;
   const mem = await sql<{ role: string }>`
     select role from memberships where school_id = ${schoolId} and user_id = ${userId}
   `;
@@ -266,6 +271,7 @@ function mapSchool(row: Row): School {
     founding: asBool(row.founding),
     sample: asBool(row.sample),
     sampleAck: asBool(row.sample_ack),
+    demo: asBool(row.is_demo),
     phone: String(row.phone ?? ""),
     hostelEnabled: asBool(row.hostel_enabled),
     trialEndsOn: row.trial_ends_on ? asDate(row.trial_ends_on) : null,
@@ -377,15 +383,21 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
   let activeRole = String(profileRow.active_role) as Role;
   if (!roles.includes(activeRole)) activeRole = roles[0] ?? "school";
 
-  const learnerRows = await rowsFor(sql, schoolIds, "learners", "order by class_label, roll_no");
-  let learners = visibleLearnersForRole(learnerRows.map(mapLearner), access, userId, activeRole);
+  const learnerRows = await rowsFor(sql, schoolIds, "learners", "order by section, case when roll_no ~ '^[0-9]{1,6}$' then roll_no::int else 999999 end, name");
+  let learners = visibleLearnersForRole(learnerRows.map(mapLearner).sort((a, b) => classSort(a.classLabel, b.classLabel)), access, userId, activeRole);
+  const given = new Map<string, string>();
   if (activeRole === "teacher") {
     // A teacher receives only the classes the office gave them.
     const mine = await sql<{ school_id: string; assigned_classes: string }>`select school_id, assigned_classes from staff where user_id = ${userId} and left_on is null`;
-    learners = learners.filter((learner) => teacherSeesClass(mine.find((row) => row.school_id === learner.schoolId)?.assigned_classes ?? "*", learner.classLabel));
+    for (const row of mine) given.set(row.school_id, row.assigned_classes);
+    learners = learners.filter((learner) => teacherSeesClass(given.get(learner.schoolId) ?? "*", learner.classLabel));
   }
   const learnerIds = new Set(learners.map((learner) => learner.id));
   const needsLessons = activeRole === "student" || activeRole === "parent";
+  // A family gets its own children's rows and nothing else leaves the database. A staff login gets today's register;
+  // old attendance and marks are fetched by the desk that shows them, so a school of a thousand opens as fast as a small one.
+  const own = (more: string) => (needsLessons ? sql.query<Row>(more, [JSON.stringify([...learnerIds])]) : Promise.resolve([] as Row[]));
+  const mine = "learner_id in (select jsonb_array_elements_text($1::jsonb))";
 
   const [
     staffRows,
@@ -417,18 +429,14 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
     messageRows,
   ] = await Promise.all([
     rowsFor(sql, schoolIds, "staff", "and left_on is null order by name"),
-    rowsFor(sql, schoolIds, "attendance_marks", "and day >= current_date - interval '7 days'"),
+    needsLessons ? own(`select * from attendance_marks where ${mine} and day >= current_date - 9`) : rowsFor(sql, schoolIds, "attendance_marks", "and day = current_date"),
     rowsFor(sql, schoolIds, "homework", "order by due_on desc limit 80"),
-    rowsFor(
-      sql,
-      schoolIds,
-      "homework_submissions",
-      "and submitted_at >= current_date - interval '21 days'",
-    ),
-    rowsFor(sql, schoolIds, "fee_invoices", "and (status <> 'paid' or paid_on >= current_date - interval '45 days')"),
+    needsLessons ? own(`select * from homework_submissions where ${mine} and submitted_at >= current_date - 60`) : rowsFor(sql, schoolIds, "homework_submissions", "and submitted_at >= current_date - interval '21 days' order by (status = 'submitted') desc, submitted_at desc limit 200"),
+    // School money stays with the office, so a teacher's phone is not sent any of it.
+    needsLessons ? own(`select * from fee_invoices where ${mine}`) : activeRole === "teacher" ? Promise.resolve([] as Row[]) : rowsFor(sql, schoolIds, "fee_invoices", "and (status <> 'paid' or paid_on >= current_date - interval '45 days')"),
     rowsFor(sql, schoolIds, "notices", "order by created_at desc limit 40"),
     rowsFor(sql, schoolIds, "assessments"),
-    rowsFor(sql, schoolIds, "assessment_scores"),
+    own(`select * from assessment_scores where ${mine}`),
     needsLessons
       ? sql<Row>`select * from curriculum_nodes order by class_label, chapter_no, subject`
       : Promise.resolve([] as Row[]),
@@ -828,7 +836,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
   const classesOf = (schoolId: string) =>
     new Set(learners.filter((learner) => learner.schoolId === schoolId).map((learner) => learner.classLabel));
   const classVisible = (schoolId: string, classLabel: string) =>
-    seesClassRow(tierOf(schoolId), classLabel, classesOf(schoolId));
+    seesClassRow(tierOf(schoolId), classLabel, classesOf(schoolId)) && (activeRole !== "teacher" || teacherSeesClass(given.get(schoolId) ?? "*", classLabel));
 
   const staffVisible = staff.filter((row) => tierOf(row.schoolId) !== "family");
   const homeworkVisible = homework.filter((row) => classVisible(row.schoolId, row.classLabel));
@@ -859,7 +867,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
     union all select true from profiles where user_id = ${userId} and must_change_password = true limit 1
   `;
   const profile: Profile = {
-    displayName: String(profileRow.display_name),
+    displayName: activeRole === "teacher" && schools.some((row) => row.demo && row.id === activeSchoolId) ? DEMO.teacher : String(profileRow.display_name),
     email: String(profileRow.email ?? ""),
     language: profileRow.language === "hi" ? "hi" : "en",
     theme: profileRow.theme === "dark" ? "dark" : "light",
@@ -1788,9 +1796,10 @@ async function runAction(
 
 export const getWorkspace = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<Workspace> => {
+  // Sent as plain JSON text. The framework's own format wraps every value, which more than doubles a big school.
+  .handler(async ({ context }): Promise<string> => {
     const sql = await getSql();
-    return buildWorkspace(sql, context.userId);
+    return swapQuotes(JSON.stringify(await buildWorkspace(sql, context.userId)));
   });
 
 export const perform = createServerFn({ method: "POST" })

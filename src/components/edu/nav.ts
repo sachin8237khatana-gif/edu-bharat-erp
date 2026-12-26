@@ -98,7 +98,7 @@ const desks: Record<Role | "school", RawGroup[]> = {
     ]],
     ["Platform", "पूरा मंच", [
       ["whatsapp", "WhatsApp setup", "व्हाट्सऐप सेटअप", MessageCircle],
-      ["front", "First page and demos", "पहला पेज और डेमो", Globe],
+      ["front", "First page and calls", "पहला पेज और अनुरोध", Globe],
       ["social", "Facebook and Instagram", "Facebook और Instagram", Share2],
       ["content", "Books", "किताबें", LibraryBig],
       ["support", "Support", "सहायता", LifeBuoy],

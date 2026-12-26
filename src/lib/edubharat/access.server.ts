@@ -1,5 +1,6 @@
 import "@tanstack/react-start/server-only";
 import { getSql, type Sql } from "@/lib/db";
+import { demoRole } from "./demo-role";
 import { teacherSeesClass, writesAllowed } from "./domain";
 import { offFeatures } from "./secrets.server";
 import { FEATURE_NAMES, type Feature } from "./power";
@@ -48,7 +49,9 @@ export async function staffOf(userId: string, schoolId: string, need: Need = {})
     union all
     select role from memberships where school_id = ${schoolId} and user_id = ${userId}
   `).map((row) => row.role);
-  const office = roles.includes("school");
+  // The demo login holds every role at once. While it is open as a teacher, it is a teacher and not the office.
+  const acting = roles.includes("school") && roles.includes("teacher") && (await sql`select 1 as ok from schools where id = ${schoolId} and is_demo = true`)[0] && (await demoRole(sql, userId)) === "teacher";
+  const office = roles.includes("school") && !acting;
   if (!office && !roles.includes("teacher")) throw new Error("Only this school's office or teachers can open this.");
   const staff = office ? null : (await sql<{ assigned_classes: string }>`select assigned_classes from staff where school_id = ${schoolId} and user_id = ${userId}`)[0];
   const sees = (label: string) => office || teacherSeesClass(String(staff?.assigned_classes ?? "*"), label);

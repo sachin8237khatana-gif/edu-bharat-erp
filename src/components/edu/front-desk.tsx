@@ -24,8 +24,8 @@ function Desk({ data, reload }: { data: Awaited<ReturnType<typeof frontDesk>>; r
   const save = () => run(async () => { await saveFront({ data: { whatsapp: front.whatsapp, phone: front.phone, email: front.email, address: front.address, prices: front.prices, quotes: front.quotes } }); toast.success("Saved."); await reload(); });
   return (
     <div>
-      <PageTitle title={t("First page and demo requests", "पहला पेज और डेमो")} />
-      <SectionTitle title={t("Who asked for a demo", "डेमो किसने माँगा")} />
+      <PageTitle title={t("First page and calls asked for", "पहला पेज और फ़ोन के अनुरोध")} />
+      <SectionTitle title={t("Who asked for a call", "फ़ोन के लिए किसने कहा")} />
       {data.asks.length ? (
         <Card>{data.asks.map((row) => (
           <div key={row.id} className="border-b border-line py-3 first:pt-0 last:border-0 last:pb-0">

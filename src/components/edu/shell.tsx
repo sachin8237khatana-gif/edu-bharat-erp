@@ -12,6 +12,7 @@ import { Empty, Fold, IconTile, Mark, OpenSection } from "./bits";
 import { PasswordForm } from "./password";
 import { reportTick } from "@/lib/edubharat/insight-api";
 import { useCampus } from "./provider";
+import { DemoStrip } from "./demo-guide";
 import { Sheet } from "./sheet";
 import { groupsFor, hueOf, roleName, type Group, type Item } from "./nav";
 import { StudentDesk } from "./student";
@@ -78,6 +79,7 @@ export function Shell({ section }: { section: string }) {
           {school.trialEndsOn < ws.today ? tr("Trial ended on {0}. New records are paused.", school.trialEndsOn) : tr("Trial open until {0}.", school.trialEndsOn)}
         </p>
       ) : null}
+      {school?.demo && ws.profile.activeRole !== "platform" ? <DemoStrip home={current === items[0]?.id} /> : null}
       <div className="mx-auto flex max-w-7xl">
         <aside className="no-print sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-64 shrink-0 overflow-y-auto p-4 md:block">
           <SideNav groups={groups} current={current} />
@@ -232,7 +234,7 @@ function Account() {
             </button>
           ) : null}
         </div>
-        {authEnabled && !hasGateSessionMarker() ? <Fold title={lang === "hi" ? "पासवर्ड बदलें" : "Change password"}><PasswordForm /></Fold> : null}
+        {authEnabled && !hasGateSessionMarker() && !school?.demo ? <Fold title={lang === "hi" ? "पासवर्ड बदलें" : "Change password"}><PasswordForm /></Fold> : null}
       </Sheet>
     </>
   );

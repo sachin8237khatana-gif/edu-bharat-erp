@@ -60,7 +60,7 @@ export async function socialDesk(userId: string, schoolId: string, pick: string)
   const keys = await serviceKeys(sql);
   const [accounts, posts, sends, waiting] = await Promise.all([
     sql<Row>`select id, kind, account_id, name, link, problem, secret <> '' as live from school_social where school_id = ${schoolId} order by created_at`,
-    sql<Row>`select id, body, left(image, 1) <> '' as has_image, created_at::text as at from social_posts where school_id = ${schoolId} order by created_at desc limit 20`,
+    sql<Row>`select id, body, left(image, 1) <> '' as has_image, to_char(created_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from social_posts where school_id = ${schoolId} order by created_at desc limit 20`,
     sql<Row>`select s.post_id, s.social_id, s.kind, s.name, s.status, s.link, s.detail from social_sends s join social_posts p on p.id = s.post_id where p.school_id = ${schoolId} order by p.created_at desc limit 160`,
     pick ? sql<Row>`select data from social_states where state = ${pick} and school_id = ${schoolId} and user_id = ${userId} and kind = 'found' and created_at > now() - interval '20 minutes'` : Promise.resolve([] as Row[]),
   ]);
@@ -69,7 +69,7 @@ export async function socialDesk(userId: string, schoolId: string, pick: string)
     accounts: accounts.filter((row) => row.live).map((row) => ({ id: String(row.id), kind: String(row.kind) as PostKind, name: String(row.name), link: String(row.link), problem: String(row.problem) })),
     links: Object.fromEntries(accounts.filter((row) => !row.live).map((row) => [String(row.kind), String(row.link)])) as Partial<Record<LinkKind, string>>,
     found: waiting[0] ? readFound(waiting[0].data).map(({ kind, accountId, name }) => ({ kind, id: accountId, name })) : [],
-    posts: posts.map((row) => ({ id: String(row.id), body: String(row.body), image: row.has_image ? `/api/social/image/${row.id}` : "", at: String(row.at).replace(" ", "T"), sends: sends.filter((send) => send.post_id === row.id).map((send) => ({ socialId: String(send.social_id), kind: String(send.kind) as PostKind, name: String(send.name), status: String(send.status), link: String(send.link), detail: String(send.detail) })) })),
+    posts: posts.map((row) => ({ id: String(row.id), body: String(row.body), image: row.has_image ? `/api/social/image/${row.id}` : "", at: String(row.at), sends: sends.filter((send) => send.post_id === row.id).map((send) => ({ socialId: String(send.social_id), kind: String(send.kind) as PostKind, name: String(send.name), status: String(send.status), link: String(send.link), detail: String(send.detail) })) })),
   };
 }
 
@@ -77,7 +77,8 @@ const readFound = (value: unknown): Account[] => { try { return JSON.parse(decry
 
 /** Sends the office to Meta's own page. The app never sees the Facebook password. */
 export async function startMeta(userId: string, input: { schoolId: string; origin: string }) {
-  const { sql } = await officeOf(userId, input.schoolId, { write: true });
+  const { sql, school } = await officeOf(userId, input.schoolId, { write: true });
+  if (school.is_demo === true) throw new Error("This is the demo school, so nothing is posted from here. In your own school this works.");
   const keys = await serviceKeys(sql);
   if (!keys.SOCIAL_APP_ID || !keys.SOCIAL_APP_SECRET) throw new Error("Edu Bharat has not joined Facebook and Instagram yet. Ask the platform owner.");
   await sql`delete from social_states where created_at < now() - interval '1 hour'`;
@@ -142,7 +143,8 @@ export async function pickMeta(userId: string, input: { schoolId: string; state:
 
 /** A school's own bot, so one school can never post in another school's channel. */
 export async function joinTelegram(userId: string, input: { schoolId: string; token: string; channel: string }) {
-  const { sql } = await officeOf(userId, input.schoolId, { write: true });
+  const { sql, school } = await officeOf(userId, input.schoolId, { write: true });
+  if (school.is_demo === true) throw new Error("This is the demo school, so nothing is posted from here. In your own school this works.");
   const token = input.token.trim();
   const channel = channelName(input.channel);
   if (!/^\d{6,12}:[A-Za-z0-9_-]{30,50}$/.test(token)) throw new Error("This is not a bot key. Copy the whole line that BotFather gave.");
@@ -232,7 +234,8 @@ async function deliver(sql: Sql, account: Row, post: { id: string; body: string;
 }
 
 export async function postEverywhere(userId: string, input: { schoolId: string; body: string; image: string; ids: string[]; origin: string }) {
-  const { sql } = await officeOf(userId, input.schoolId, { write: true });
+  const { sql, school } = await officeOf(userId, input.schoolId, { write: true });
+  if (school.is_demo === true) throw new Error("This is the demo school, so nothing is posted from here. In your own school this works.");
   const body = input.body.trim().slice(0, 10_000);
   const image = input.image ? smallImage(input.image, 900_000) : "";
   if (image && !image.startsWith("data:image/jpeg")) throw new Error("Use a JPG photo.");
@@ -252,7 +255,8 @@ export async function postEverywhere(userId: string, input: { schoolId: string; 
 }
 
 export async function sendAgain(userId: string, input: { schoolId: string; postId: string; socialId: string; origin: string }) {
-  const { sql } = await officeOf(userId, input.schoolId, { write: true });
+  const { sql, school } = await officeOf(userId, input.schoolId, { write: true });
+  if (school.is_demo === true) throw new Error("This is the demo school, so nothing is posted from here. In your own school this works.");
   const post = (await sql<Row>`select id, body, image from social_posts where id = ${input.postId} and school_id = ${input.schoolId}`)[0];
   const account = (await sql<Row>`select id, kind, account_id, name, link, secret from school_social where id = ${input.socialId} and school_id = ${input.schoolId} and secret <> ''`)[0];
   if (!post || !account) throw new Error("This account is not connected any more.");

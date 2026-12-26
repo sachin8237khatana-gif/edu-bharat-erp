@@ -19,7 +19,7 @@ async function put(sql: Sql, name: string, value: string) {
 }
 
 /** A demo school has made-up numbers that may belong to real strangers. Nothing is ever sent from one. */
-export const isDemo = (school: Row) => school.sample === true || String(school.phone ?? "") === PRINCE_DEMO.mobile;
+export const isDemo = (school: Row) => school.is_demo === true || school.sample === true || String(school.phone ?? "") === PRINCE_DEMO.mobile;
 
 /** Keeps the work alive on Vercel after the answer has gone to the phone. Elsewhere the process simply carries on. */
 function afterwards(work: () => Promise<unknown>) {
@@ -50,7 +50,7 @@ export async function waTell(schoolId: string, kind: WaKind, plan: Plan): Promis
 
 async function line(sql: Sql, schoolId: string, kind: WaKind, plan: Plan): Promise<number> {
   const mine = (await sql<Row>`
-    select w.lang, w.off_kinds, s.sample, s.phone, s.status, s.trial_ends_on::text as trial, coalesce(nullif(s.app_display_name, ''), s.name) as school
+    select w.lang, w.off_kinds, s.sample, s.is_demo, s.phone, s.status, s.trial_ends_on::text as trial, coalesce(nullif(s.app_display_name, ''), s.name) as school
     from wa_schools w join schools s on s.id = w.school_id where w.school_id = ${schoolId} and w.enabled = true
   `)[0];
   const now = new Date();

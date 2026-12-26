@@ -62,7 +62,7 @@ async function schoolChoice(schoolId: string) {
   const off = await offFeatures(sql, schoolId);
   // A demo school's numbers are made up and may belong to strangers.
   const { isDemo } = await import("./whatsapp.server");
-  const school = (await sql<Row>`select sample, phone from schools where id = ${schoolId}`)[0];
+  const school = (await sql<Row>`select sample, is_demo, phone from schools where id = ${schoolId}`)[0];
   if (!school || isDemo(school)) return { calls: false, messages: false };
   return { calls: row?.calls_enabled === true && !off.includes("calls"), messages: row?.messages_enabled === true && !off.includes("sms") };
 }

@@ -300,7 +300,7 @@ function ReportCard({ schoolId, learnerId }: { schoolId: string; learnerId: stri
         {data.rows.length ? (
           <table className="mt-3 w-full text-sm">
             <thead><tr className="border-b border-[#145a41] text-left"><th className="py-1.5 font-semibold">{t("Subject and test", "विषय और परीक्षा")}</th><th className="text-right font-semibold">{t("Marks", "अंक")}</th><th className="w-14 text-right font-semibold">{t("Grade", "ग्रेड")}</th></tr></thead>
-            <tbody>{data.rows.map((row, index) => <tr key={index} className="border-b border-[#d9e0ec]"><td className="py-1.5"><strong className="font-semibold">{row.subject}</strong> {row.title}</td><td className="text-right tabular-nums">{row.marks}/{row.max}</td><td className="text-right font-semibold">{row.grade}</td></tr>)}</tbody>
+            <tbody>{data.rows.map((row, index) => <tr key={index} className="border-b border-[#d9e0ec]"><td className="py-1.5"><strong className="font-semibold">{tr(row.subject)}</strong> {row.title}</td><td className="text-right tabular-nums">{row.marks}/{row.max}</td><td className="text-right font-semibold">{row.grade}</td></tr>)}</tbody>
             <tfoot><tr className="font-bold"><td className="py-2">{t("Total", "कुल")}</td><td className="text-right tabular-nums">{data.got}/{data.max}</td><td className="text-right">{data.grade}</td></tr></tfoot>
           </table>
         ) : <p className="mt-3 text-sm">{t("No marks are saved in this class yet.", "इस कक्षा के अंक अभी नहीं चढ़े हैं।")}</p>}

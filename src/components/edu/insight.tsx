@@ -444,7 +444,7 @@ export function FamilyCards() {
               <span className="flex items-center gap-3">
                 {row.image ? <img src={row.image} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" /> : <Monogram name={row.name} />}
                 <span className="min-w-0 flex-1 leading-tight"><span className="block text-lg font-semibold">{row.name}</span><span className="text-sm text-muted">{t("Class", "कक्षा")} {row.classLabel} {row.section}</span></span>
-                {row.live ? <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#c0273a] px-2 py-0.5 text-sm font-semibold text-white"><Video aria-hidden className="h-4 w-4" />{t("Live", "लाइव")}</span> : today ? <Badge tone={today[0]}>{today[1]}</Badge> : <Badge>{t("Not marked yet", "हाज़िरी बाक़ी")}</Badge>}
+                <span className="flex shrink-0 flex-col items-end gap-1">{row.live ? <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#c0273a] px-2 py-0.5 text-sm font-semibold text-white"><Video aria-hidden className="h-4 w-4" />{t("Live", "लाइव")}</span> : null}{today ? <Badge tone={today[0]}>{today[1]}</Badge> : row.live ? null : <Badge>{t("Not marked yet", "हाज़िरी बाक़ी")}</Badge>}</span>
               </span>
               <span className="mt-3 grid grid-cols-3 gap-2 text-sm text-muted">
                 <span><strong className="block text-lg leading-tight text-ink tabular-nums">{row.marked ? `${percent(row.marked - row.absent, row.marked)}%` : "–"}</strong>{t("this month", "इस महीने")}</span>

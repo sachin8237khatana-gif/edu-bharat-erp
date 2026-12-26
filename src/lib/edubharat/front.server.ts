@@ -32,9 +32,9 @@ export async function askDemo(input: { name: string; school: string; phone: stri
   if (Number(seen.near) >= 8) throw new Error("Too many requests from this internet connection today. Call or write to us instead.");
   await sql`insert into demo_requests (id, name, school_name, phone, city, students, message, visitor) values (${crypto.randomUUID()}, ${name}, ${school}, ${phone}, ${text(input.city, 80)}, ${text(input.students, 20)}, ${text(input.message, 600)}, ${visitor})`;
   const owners = await sql<{ user_id: string }>`
-    insert into notifications (id, user_id, title, body) select gen_random_uuid()::text, user_id, ${"A school asked for a demo"}, ${`${school}, ${phone}`.slice(0, 180)} from profiles where is_platform_admin = true returning user_id`;
+    insert into notifications (id, user_id, title, body) select gen_random_uuid()::text, user_id, ${"A school asked for a call"}, ${`${school}, ${phone}`.slice(0, 180)} from profiles where is_platform_admin = true returning user_id`;
   const { sendPush } = await import("./push.server");
-  await sendPush(owners.map((row) => row.user_id), "A school asked for a demo", school.slice(0, 160)).catch(() => undefined);
+  await sendPush(owners.map((row) => row.user_id), "A school asked for a call", school.slice(0, 160)).catch(() => undefined);
   return { ok: true as const };
 }
 

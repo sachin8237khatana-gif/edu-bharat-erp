@@ -1,12 +1,13 @@
 import "@tanstack/react-start/server-only";
 import { getSql } from "@/lib/db";
+import { demoRole } from "./demo-role";
 
 type Row = Record<string, unknown>;
 type Sql = Awaited<ReturnType<typeof getSql>>;
 
 async function roleAt(sql: Sql, userId: string, schoolId: string) {
-  const owned = await sql`select id from schools where id = ${schoolId} and owner_user_id = ${userId}`;
-  if (owned[0]) return "school";
+  const owned = await sql`select id, is_demo from schools where id = ${schoolId} and owner_user_id = ${userId}`;
+  if (owned[0]) return owned[0].is_demo === true ? await demoRole(sql, userId) : "school";
   const member = await sql<{ role: string }>`
     select role from memberships where user_id = ${userId} and school_id = ${schoolId}
   `;

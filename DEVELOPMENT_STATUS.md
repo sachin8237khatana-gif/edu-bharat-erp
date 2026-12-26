@@ -135,7 +135,22 @@ Open the campus, switch the workspace to School, then use People (scanner and ch
 
 ## The first page
 
-- `src/routes/index.tsx` with `front-dash.tsx` (the dashboard, drawn with sample numbers and marked so), `front-parts.tsx` and the pictures in `public/front`, which are the app's own screens with made-up children.
-- Nothing on it is invented: prices, the WhatsApp number, schools' own words and the two photos stay off the page until the platform owner writes them under Platform, First page and demos. Demo requests from the form come to the same desk (`demo_requests`, migration `0028`).
-- What each of the three plans holds is written in `front-parts.tsx`. It is not tied to what a school can open in the app.
-- Headlines use Eczar (SIL Open Font License), which was drawn for Hindi and English together.
+- It says one thing first: one app, and the principal, teachers, parents and students each see their own work in it. Then it follows one job (fee, homework, exam, admission, bus) from hand to hand, lists who does what, names everything in the app, and shows how to start. The code is in `front-story.tsx`, `front-parts.tsx` and `routes/index.tsx`.
+- The phone pictures in `public/front` are the app's own screens, taken from the demo school under another name. No drawn dashboard, no sample label, no attendance numbers.
+- Nothing on it is invented: prices, the contact numbers, schools' own words and the two photos stay off the page until the platform owner writes them under Platform, First page and calls.
+- The list of schools leaves out the demo school and the older sample schools.
+
+## Demo school
+
+- The platform owner makes it at `/super-admin` with one button, in eight steps so that no single request does everything. It has 1,000 made-up children from LKG to 12, 44 staff, about five months of attendance, fees, exams, papers and every other desk filled. New names come each time. "Make it fresh again" and "Take the demo school away" touch only the school whose `is_demo` is true.
+- One login, `demo@edubharat.app`, is the principal, a teacher, a parent of three, a student and the driver. A strip on top changes the person, and the server treats the login as that person (`demo-role.ts`). Only the scrypt hash of the shared password is in the code; making the school fresh puts that password back.
+- Nothing goes out from it. Calls, SMS, WhatsApp, OTP and social posts are refused, and its phone numbers begin with 5, which no Indian mobile does. Every document says SAMPLE and that it is not real, and the children's faces are drawn.
+- When it is opened after some days, the missing attendance is filled and homework, live classes and exam dates move forward.
+- Anyone who has the login can change what is in it.
+
+## A school of a thousand
+
+- The first answer of the app holds today's register and open fees, not the whole history. Marks and old attendance are fetched by the desk that shows them. A family's login asks the database only for its own children's rows. With 1,000 children the office's first answer is about 1.2 MB before compression.
+- One attendance tap changes one mark and does not load the school again.
+- The sums behind the principal's report read the register once. The older form could take minutes on a fresh table.
+- A teacher's phone is no longer sent any fee rows, or homework and exams of classes the office did not give them.

@@ -78,11 +78,11 @@ export async function cashBook(userId: string, schoolId: string) {
   if (await memberRole(userId, schoolId) !== "school") throw new Error("Only the school office can see the cash book.");
   const sql = await getSql();
   const fees = await sql<{ n: number }>`
-    select coalesce(sum(amount_paise), 0)::int as n from fee_invoices
+    select coalesce(sum(amount_paise), 0)::bigint as n from fee_invoices
     where school_id = ${schoolId} and status = ${"paid"} and paid_on >= date_trunc('month', current_date)::date
   `;
   const spent = await sql<{ n: number }>`
-    select coalesce(sum(amount_paise), 0)::int as n from expenses
+    select coalesce(sum(amount_paise), 0)::bigint as n from expenses
     where school_id = ${schoolId} and spent_on >= date_trunc('month', current_date)::date
   `;
   const receipts = await sql<Row>`

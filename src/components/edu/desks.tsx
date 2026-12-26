@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { DoubtsDesk, SyllabusDesk } from "./classwork";
 import { ChildSheet, FamilyCards, InsightDesk } from "./insight";
 import { ScanDesk } from "./scan-desk";
@@ -13,6 +13,7 @@ import { Area, Badge, Btn, Card, Empty, Field, Fold, Monogram, PageTitle, rupees
 import { groupsFor } from "./nav";
 import { RecentActivity } from "./command-center";
 import { AttendanceStrip, LearnerSwitch, SampleBanner } from "./student";
+import { classSort } from "@/lib/edubharat/power";
 import { useCampus } from "./provider";
 import { WaOwnerDesk, WaParentSwitch, WaSchoolDesk } from "./whatsapp-desk";
 import { AiSettings, AllPresent, AttendanceExtra, DataDesk, PaperVault, PhoneAlerts, PrintCenter, SchoolPapers } from "./tools";
@@ -261,10 +262,12 @@ export function TeacherDesk({ section }: { section: string }) {
         <RollCount ids={learners.map((learner) => learner.id)} />
         {learners.length ? <AllPresent learnerIds={learners.map((learner) => learner.id)} /> : null}
         <div className="overflow-hidden rounded-card bg-surface shadow-lift">
-        {learners.map((learner) => {
+        {learners.map((learner, at) => {
           const mark = todayRows.find((row) => row.learnerId === learner.id);
           return (
-            <div key={learner.id} className="flex items-center gap-2 border-b border-line py-2 pr-2 pl-3 last:border-0">
+            <Fragment key={learner.id}>
+            {learner.section !== learners[at - 1]?.section && learners.some((row) => row.section !== learner.section) ? <p className="bg-sunk px-3 py-1.5 text-sm font-semibold text-muted">{tr("Section {0}", learner.section)}</p> : null}
+            <div className="flex items-center gap-2 border-b border-line py-2 pr-2 pl-3 last:border-0">
               <span className="w-7 shrink-0 text-sm text-muted tabular-nums">{learner.rollNo}</span>
               <span className="min-w-0 flex-1 leading-tight font-medium">{learner.name}</span>
               {(["present", "absent", "late"] as const).map((status) => (
@@ -313,6 +316,7 @@ export function TeacherDesk({ section }: { section: string }) {
                 </button>
               ))}
             </div>
+            </Fragment>
           );
         })}
         </div>
@@ -436,7 +440,7 @@ function RollCount({ ids }: { ids: string[] }) {
 
 function classLabels(ws: { learners: { schoolId: string; classLabel: string }[] }, schoolId?: string) {
   return [...new Set(ws.learners.filter((learner) => learner.schoolId === schoolId).map((learner) => learner.classLabel))]
-    .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+    .sort(classSort);
 }
 
 function ClassPick({ value, onChange }: { value: string; onChange: (value: string) => void }) {

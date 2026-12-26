@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { addPtmSlot, bookPtm, dailyHome, fileTicket, listTickets, closeTicket, makePickupCode, openSlots, practicePlan, verifyPickupCode } from "@/lib/edubharat/daily-api";
 import { listAbsenceCalls, saveSchoolNotify, schoolUsage } from "@/lib/edubharat/voice-api";
 import { postBillNotice } from "@/lib/edubharat/advance-api";
-import { Badge, Btn, Card, Empty, Fold, PageTitle, toneOf, Waiting } from "./bits";
+import { Badge, Btn, Card, Empty, Fold, PageTitle, shortDay, toneOf, Waiting } from "./bits";
 import { OfficeNotices } from "./office-notices";
 import { useCampus } from "./provider";
 import { toast, tr, trLine } from "./words";
@@ -18,6 +18,7 @@ export function DailyDesk() {
 
 function OfficeDaily({ schoolId }: { schoolId: string }) {
   const { ws } = useCampus();
+  const hi = ws.profile.language === "hi";
   const [home, setHome] = useState<Awaited<ReturnType<typeof dailyHome>> | null>(null);
   const [calls, setCalls] = useState<Awaited<ReturnType<typeof listAbsenceCalls>>>([]);
   const [usage, setUsage] = useState<Awaited<ReturnType<typeof schoolUsage>> | null>(null);
@@ -39,12 +40,12 @@ function OfficeDaily({ schoolId }: { schoolId: string }) {
       <PageTitle title={tr("Day report")} />
       <p className="mb-3 text-sm text-muted">{tr("The evening note is not sent by itself. Parent SMS and calls go only if this school turned them on. Aadhaar is not stored.")}</p>
       <Card>
-        <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="grid auto-cols-fr grid-flow-col gap-2 text-center">
           <div className="rounded-xl bg-mint p-2"><p className="text-2xl leading-tight font-bold text-green tabular-nums">{home.presentCount}</p><p className="text-sm">{tr("Present")}</p></div>
           <div className="rounded-xl bg-red-tint p-2"><p className="text-2xl leading-tight font-bold text-berry tabular-nums">{home.absentCount}</p><p className="text-sm">{tr("Absent")}</p></div>
-          <div className="rounded-xl bg-yellow-tint p-2"><p className="text-2xl leading-tight font-bold text-marigold tabular-nums">{home.feeCount}</p><p className="text-sm">{tr("Fees due")}</p></div>
+          {home.feeCount != null ? <div className="rounded-xl bg-yellow-tint p-2"><p className="text-2xl leading-tight font-bold text-marigold tabular-nums">{home.feeCount}</p><p className="text-sm">{tr("Fees due")}</p></div> : null}
         </div>
-        <p className="mt-3 text-sm">{tr("Fees worth ₹{0} are pending. Student records are {1}% complete: phone, date of birth, class, district and UDISE code.", home.feeRupees.toLocaleString("en-IN"), home.readiness)}</p>
+        <p className="mt-3 text-sm">{home.feeCount != null ? `${tr("Fees worth ₹{0} are pending.", home.feeRupees.toLocaleString("en-IN"))} ` : ""}{tr("Student records are {0}% complete: phone, date of birth, class, district and UDISE code.", home.readiness)}</p>
         {home.absent.length ? <p className="mt-2 text-sm"><strong>{tr("Absent:")}</strong> {home.absent.map((row) => `${row.name} (${row.classLabel})`).join(", ")}</p> : null}
         <Btn className="mt-2" kind="line" onClick={() => void navigator.clipboard.writeText(home.summary).then(() => toast.success("Evening note copied."))}>{tr("Copy evening note")}</Btn>
       </Card>
@@ -87,7 +88,7 @@ function OfficeDaily({ schoolId }: { schoolId: string }) {
         </form>
       </Fold>
       <Fold title={tr("PTM slots")}>
-        {home.slots.map((slot) => <p key={slot.id} className="text-sm">{slot.day} {slot.label} · {slot.status} {slot.student}</p>)}
+        {home.slots.map((slot) => <p key={slot.id} className="text-sm">{shortDay(slot.day, hi)}, {slot.label}. {tr(slot.status)} {slot.student}</p>)}
         <form className="mt-2 grid gap-2" onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -105,6 +106,7 @@ function OfficeDaily({ schoolId }: { schoolId: string }) {
 
 function FamilyDaily({ learnerId }: { learnerId: string }) {
   const { ws } = useCampus();
+  const hi = ws.profile.language === "hi";
   const [plan, setPlan] = useState<{ name: string; lines: string[] } | null>(null);
   const [slots, setSlots] = useState<{ id: string; day: string; label: string }[]>([]);
   const [code, setCode] = useState("");
@@ -133,7 +135,7 @@ function FamilyDaily({ learnerId }: { learnerId: string }) {
         <h2 className="text-lg">{tr("PTM")}</h2>
         {slots.map((slot) => (
           <div key={slot.id} className="mt-2 flex items-center gap-2 text-sm">
-            <span>{slot.day} {slot.label}</span>
+            <span>{shortDay(slot.day, hi)}, {slot.label}</span>
             {ws.profile.activeRole === "parent" ? <Btn kind="line" onClick={() => void bookPtm({ data: { slotId: slot.id } }).then(() => toast.success("Booked.")).catch((error) => toast.error(error instanceof Error ? error.message : "Could not book."))}>{tr("Book")}</Btn> : null}
           </div>
         ))}

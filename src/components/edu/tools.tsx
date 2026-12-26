@@ -2,7 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Badge, Btn, Card, Field, Fold, PageTitle, Pick, Tabs, toneOf } from "./bits";
 import { BackupCard } from "./backup";
+import { exportRows } from "@/lib/edubharat/classwork-api";
+import { childFile } from "@/lib/edubharat/insight-api";
+import { FindChild } from "./find-child";
+import { Sheet } from "./sheet";
 import { useCampus } from "./provider";
+import { useLoad } from "./use-load";
 import {
   DOC_CATEGORIES,
   STUDENT_FIELDS,
@@ -119,13 +124,9 @@ export function DataDesk() {
     download("fee-defaulters.csv", new Blob([toCsv(["student", "phone", "title", "rupees"], rows)], { type: "text/csv" }));
   }
 
-  function exportAttendance() {
-    const rows = ws.attendance.filter((row) => row.schoolId === campus.id).map((row) => {
-      const learner = ws.learners.find((item) => item.id === row.learnerId);
-      return [learner?.name ?? "", row.day, row.status];
-    });
-    download("attendance.csv", new Blob([toCsv(["student", "day", "status"], rows)], { type: "text/csv" }));
-  }
+  const exportFile = (kind: "attendance" | "marks") => void exportRows({ data: { schoolId: campus.id, kind } }).then((rows) => {
+    download(`${kind}.csv`, new Blob([`\ufeff${toCsv(kind === "attendance" ? ["student", "class", "day", "status"] : ["student", "class", "exam", "subject", "marks", "max"], rows)}`], { type: "text/csv" }));
+  }).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not make the file"));
 
   return (
     <div>
@@ -167,15 +168,8 @@ export function DataDesk() {
         <div className="mt-2 flex flex-wrap gap-2">
           <Btn kind="line" onClick={exportStudents}>{tr("Student list")}</Btn>
           <Btn kind="line" onClick={exportFees}>{tr("Fee defaulters")}</Btn>
-          <Btn kind="line" onClick={exportAttendance}>{tr("Attendance")}</Btn>
-          <Btn kind="line" onClick={() => {
-            const rows = ws.scores.filter((row) => row.schoolId === school.id).map((row) => {
-              const learner = ws.learners.find((item) => item.id === row.learnerId);
-              const exam = ws.assessments.find((item) => item.id === row.assessmentId);
-              return [learner?.name ?? "", exam?.title ?? "", exam?.subject ?? "", String(row.marks), String(exam?.maxMarks ?? "")];
-            });
-            download("marks.csv", new Blob([toCsv(["student", "exam", "subject", "marks", "max"], rows)], { type: "text/csv" }));
-          }}>{tr("Marks")}</Btn>
+          <Btn kind="line" onClick={() => exportFile("attendance")}>{tr("Attendance")}</Btn>
+          <Btn kind="line" onClick={() => exportFile("marks")}>{tr("Marks")}</Btn>
           <Btn kind="line" onClick={() => window.print()}>{tr("Print this page")}</Btn>
         </div>
       </Card>
@@ -188,6 +182,7 @@ export function PaperVault({ learnerId }: { learnerId: string }) {
   const { school, ws } = useCampus();
   const [docs, setDocs] = useState<Awaited<ReturnType<typeof listDocuments>>>([]);
   const [category, setCategory] = useState<(typeof DOC_CATEGORIES)[number]>("photo");
+  const [seen, setSeen] = useState<{ title: string; image: string } | null>(null);
   const desk = ws.profile.activeRole === "school";
   useEffect(() => {
     if (!school) return;
@@ -246,13 +241,14 @@ export function PaperVault({ learnerId }: { learnerId: string }) {
         <Card key={doc.id} className="mt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="font-medium">{tr(doc.category.replaceAll("_", " "))}</p>
+              <p className="font-medium first-letter:uppercase">{tr(doc.category.replaceAll("_", " "))}</p>
               <p className="text-sm text-muted">{maskSensitive(doc.fileName)}</p>
               {doc.rejectionReason ? <p className="text-sm text-marigold">{doc.rejectionReason}</p> : null}
             </div>
             <Badge tone={toneOf(doc.status)}>{doc.status}</Badge>
           </div>
           <div className="mt-2 flex flex-wrap gap-2">
+            {!/\.pdf$/i.test(doc.fileName) ? <Btn kind="line" onClick={() => void openDocument({ data: { schoolId: school.id, documentId: doc.id } }).then((opened) => setSeen({ title: tr(doc.category.replaceAll("_", " ")), image: opened.dataUrl })).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not open"))}>{tr("See")}</Btn> : null}
             <Btn kind="line" onClick={() => void openDocument({ data: { schoolId: school.id, documentId: doc.id } }).then((opened) => {
               const link = document.createElement("a");
               link.href = opened.dataUrl;
@@ -273,6 +269,7 @@ export function PaperVault({ learnerId }: { learnerId: string }) {
         </Card>
       ))}
       <div className="mt-3 flex flex-wrap gap-2">
+        <Sheet open={Boolean(seen)} onOpenChange={(open) => { if (!open) setSeen(null); }} title={seen?.title ?? ""}>{seen ? <img src={seen.image} alt={seen.title} className="w-full rounded-xl" /> : null}</Sheet>
         {docs.length ? <Btn kind="line" onClick={() => void downloadAll().catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not zip"))}>{tr("Download folder")}</Btn> : null}
       </div>
     </div>
@@ -283,6 +280,7 @@ export function PrintCenter() {
   const { school, ws, learner, save } = useCampus();
   const [picked, setPicked] = useState(learner?.id ?? "");
   const child = ws.learners.find((item) => item.id === picked) ?? learner;
+  const file = useLoad(`print-${child?.id}`, async () => (school && child ? childFile({ data: { schoolId: school.id, learnerId: child.id } }) : null)).data;
   const [code, setCode] = useState("");
   const [qr, setQr] = useState("");
   useEffect(() => {
@@ -293,21 +291,13 @@ export function PrintCenter() {
     }).catch(() => undefined);
   }, [school, child]);
   if (!school || !child) return <p className="text-sm">{tr("Choose a student first.")}</p>;
-  const scores = ws.scores.filter((row) => row.learnerId === child.id);
-  const present = ws.attendance.filter((row) => row.learnerId === child.id && row.status === "present").length;
-  const total = ws.attendance.filter((row) => row.learnerId === child.id).length;
   const invoice = ws.invoices.find((row) => row.learnerId === child.id && row.status !== "paid");
   const pay = invoice && school.upiId ? upiUri(school.upiId, school.upiName || school.name, invoice.amountPaise / 100, invoice.title) : null;
   return (
     <div>
       <PageTitle title={tr("Printouts")} />
       <div className="mb-3 flex flex-wrap items-center gap-2 no-print">
-        <select className="min-h-11 rounded-xl border border-line px-3" value={child.id} onChange={(event) => {
-          setPicked(event.target.value);
-          void save({ type: "profile", activeLearnerId: event.target.value });
-        }}>
-          {ws.learners.filter((item) => item.schoolId === school.id).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
+<div className="min-w-64 flex-1"><FindChild value={picked} onChange={(id) => { setPicked(id); if (id) void save({ type: "profile", activeLearnerId: id }); }} /></div>
         <Btn onClick={() => window.print()}>{tr("Print or save PDF")}</Btn>
       </div>
       <Card>
@@ -315,11 +305,8 @@ export function PrintCenter() {
         <h2 className="text-2xl">{child.name}</h2>
         <p className="text-sm">{tr("Class {0}-{1} · Roll {2}", child.classLabel, child.section, child.rollNo)}</p>
         <p className="text-sm text-muted">{child.guardianName}{child.motherName ? ` · ${child.motherName}` : ""}{child.address ? ` · ${child.address}` : ""}</p>
-        <p className="mt-2 text-sm">{tr("Attendance marked present {0} of {1} recorded days.", present, total || 0)}</p>
-        {scores.map((score) => {
-          const exam = ws.assessments.find((item) => item.id === score.assessmentId);
-          return <p key={score.id} className="text-sm">{exam?.title}: {score.marks}/{exam?.maxMarks}</p>;
-        })}
+        <p className="mt-2 text-sm">{tr("Attendance marked present {0} of {1} recorded days.", (file?.marks ?? []).filter((mark) => mark.status !== "absent").length, file?.marks.length ?? 0)}</p>
+        {(file?.scores ?? []).slice(0, 24).map((score, index) => <p key={index} className="text-sm">{score.title}, {tr(score.subject)}: {score.marks}/{score.max}</p>)}
         {qr ? <img src={qr} alt="" className="mt-3 h-36 w-36" /> : null}
         <p className="mt-1 break-all text-xs text-muted">{code}</p>
         <p className="mt-2 text-xs text-muted">{tr("This card is a school printout, not a government identity card.")}</p>

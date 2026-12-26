@@ -120,7 +120,7 @@ async function loadFacts(sql: Sql, userId: string, schoolId: string, role: strin
       where school_id = ${schoolId} and learner_id = ${String(child.id)} and day >= current_date - interval '7 days'
     `;
     const fees = await sql<{ n: number }>`
-      select coalesce(sum(amount_paise), 0)::int as n from fee_invoices
+      select coalesce(sum(amount_paise), 0)::bigint as n from fee_invoices
       where school_id = ${schoolId} and learner_id = ${String(child.id)} and status <> ${"paid"}
     `;
     const homework = await sql<Row>`
@@ -154,7 +154,7 @@ async function loadFacts(sql: Sql, userId: string, schoolId: string, role: strin
     select count(*)::int as n from attendance_marks where school_id = ${schoolId} and day = current_date and status = ${"absent"}
   `;
   const fees = await sql<{ n: number }>`
-    select coalesce(sum(amount_paise), 0)::int as n from fee_invoices where school_id = ${schoolId} and status <> ${"paid"}
+    select coalesce(sum(amount_paise), 0)::bigint as n from fee_invoices where school_id = ${schoolId} and status <> ${"paid"}
   `;
   const admissions = await sql<Row>`
     select status, count(*)::int as n from admission_applications where school_id = ${schoolId} group by status

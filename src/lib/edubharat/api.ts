@@ -42,21 +42,14 @@ import type {
   Attendance,
   Audit,
   Board,
-  Book,
   BusLive,
   CareerNote,
-  Certificate,
   DirectoryRow,
-  Doc,
-  Expense,
   Homework,
   Invoice,
-  Item,
   Lang,
   Learner,
-  Leave,
   Material,
-  Message,
   Node,
   Note,
   Notice,
@@ -69,9 +62,7 @@ import type {
   QuizReview,
   QuizScore,
   Role,
-  Room,
   RouteStop,
-  Salary,
   Scholarship,
   School,
   SchoolEvent,
@@ -109,12 +100,7 @@ function asNull(value: unknown): string | null {
 }
 
 async function rowsFor(sql: Sql, schoolIds: string[], table: string, extra = ""): Promise<Row[]> {
-  const all: Row[] = [];
-  for (const schoolId of schoolIds) {
-    const part = await sql.query<Row>(`select * from ${table} where school_id = $1 ${extra}`, [schoolId]);
-    all.push(...part);
-  }
-  return all;
+  return (await Promise.all(schoolIds.map((schoolId) => sql.query<Row>(`select * from ${table} where school_id = $1 ${extra}`, [schoolId])))).flat();
 }
 
 async function audit(sql: Sql, userId: string, schoolId: string | null, action: string, detail: string) {
@@ -139,14 +125,13 @@ async function teacherClassGuard(sql: Sql, userId: string, schoolId: string, act
 }
 
 async function campusRole(sql: Sql, userId: string, schoolId: string) {
-  const owned = await sql<{ id: string; is_demo: boolean }>`
-    select id, is_demo from schools where id = ${schoolId} and owner_user_id = ${userId}
-  `;
-  const acting = owned[0]?.is_demo ? await demoRole(sql, userId) : "school";
+  const [owned, mem, now] = await Promise.all([
+    sql<{ id: string; is_demo: boolean }>`select id, is_demo from schools where id = ${schoolId} and owner_user_id = ${userId}`,
+    sql<{ role: string }>`select role from memberships where school_id = ${schoolId} and user_id = ${userId}`,
+    demoRole(sql, userId),
+  ]);
+  const acting = owned[0]?.is_demo ? now : "school";
   if (owned[0]) return acting === "school" ? ("owner" as const) : acting;
-  const mem = await sql<{ role: string }>`
-    select role from memberships where school_id = ${schoolId} and user_id = ${userId}
-  `;
   const order = ["school", "teacher", "parent", "student", "driver"] as const;
   for (const role of order) {
     if (mem.some((row) => row.role === role)) return role;
@@ -162,8 +147,7 @@ function assertCan(role: string | null, allowed: string[]) {
 
 async function liveBuses(sql: Sql, schoolIds: string[]): Promise<BusLive[]> {
   const buses: BusLive[] = [];
-  for (const schoolId of schoolIds) {
-    const rows = await sql<Row>`
+  const lists = await Promise.all(schoolIds.map((schoolId) => sql<Row>`
       select r.id, r.name, r.vehicle, r.stops, p.lat, p.lng, p.recorded_at
       from bus_routes r
       left join lateral (
@@ -174,8 +158,9 @@ async function liveBuses(sql: Sql, schoolIds: string[]): Promise<BusLive[]> {
       ) p on true
       where r.school_id = ${schoolId}
       order by r.name
-    `;
-    for (const row of rows) {
+    `));
+  for (const [at, schoolId] of schoolIds.entries()) {
+    for (const row of lists[at]!) {
       buses.push({
         routeId: String(row.id),
         schoolId,
@@ -231,12 +216,11 @@ async function notifyFamily(
      where l.school_id = $1 ${extra} and p.${flag} = true`,
     params,
   );
-  for (const person of people) {
-    await sql`
-      insert into notifications (id, user_id, school_id, title, body)
-      values (${crypto.randomUUID()}, ${person.user_id}, ${schoolId}, ${title}, ${body.slice(0, 180)})
-    `;
-  }
+  if (!people.length) return;
+  await sql.query(
+    "insert into notifications (id, user_id, school_id, title, body) select gen_random_uuid()::text, x, $1, $2, $3 from jsonb_array_elements_text($4::jsonb) x",
+    [schoolId, title, body.slice(0, 180), JSON.stringify(people.map((person) => person.user_id))],
+  );
   const { sendPush } = await import("./push.server");
   await sendPush(people.map((person) => person.user_id), title, body.slice(0, 160));
 }
@@ -345,22 +329,37 @@ async function ensureProfile(sql: Sql, userId: string) {
 }
 
 async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
-  await ensureProfile(sql, userId);
-  const profileRow = (await sql<Row>`select * from profiles where user_id = ${userId}`)[0];
-  if (!profileRow) throw new Error("Profile missing");
-
-  const owned = await sql<Row>`select * from schools where owner_user_id = ${userId} order by created_at`;
-  const membership = await sql<{ school_id: string; role: string }>`
-    select school_id, role from memberships where user_id = ${userId}
-  `;
-  const extraIds = membership
-    .map((row) => row.school_id)
-    .filter((id) => !owned.some((school) => String(school.id) === id));
-  const extraSchools: Row[] = [];
-  for (const schoolId of extraIds) {
-    const found = await sql<Row>`select * from schools where id = ${schoolId}`;
-    if (found[0]) extraSchools.push(found[0]);
+  // First trip: everything that belongs to this login. The second trip, below, asks for its schools.
+  const first = () => Promise.all([
+    sql<Row>`select * from profiles where user_id = ${userId}`,
+    sql<Row>`select * from schools where owner_user_id = ${userId} order by created_at`,
+    sql<{ school_id: string; role: string }>`select school_id, role from memberships where user_id = ${userId}`,
+    sql<Row>`select * from schools where id in (select school_id from memberships where user_id = ${userId})`,
+    sql<{ school_id: string; assigned_classes: string }>`select school_id, assigned_classes from staff where user_id = ${userId} and left_on is null`,
+    sql<Row>`select * from notifications where user_id = ${userId} order by created_at desc limit 30`,
+    sql<Row>`select * from ai_messages where user_id = ${userId} order by created_at desc limit 40`,
+    sql<Row>`select learner_id, node_id from lesson_progress where user_id = ${userId}`,
+    sql<Row>`select learner_id, node_id, score, total from quiz_attempts where user_id = ${userId} order by created_at desc`,
+    sql<Row>`select * from planner_tasks where user_id = ${userId}`,
+    sql<{ n: number }>`select count(*)::int as n from ai_logs where user_id = ${userId} and created_at::date = current_date`,
+    sql<{ n: number }>`select count(*)::int as n from schools where founding = true`,
+    sql<{ today: string }>`select current_date::text as today`,
+    sql<{ must: boolean }>`
+      select true as must from staff where user_id = ${userId} and must_change_password = true
+      union all select true from profiles where user_id = ${userId} and must_change_password = true limit 1
+    `,
+    import("./secrets.server").then(({ aiLimits }) => aiLimits(sql, AI_DAILY_CAP, SCHOOL_AI_CAP)),
+  ]);
+  let firstTrip = await first();
+  if (!firstTrip[0][0]) {
+    await ensureProfile(sql, userId);
+    firstTrip = await first();
   }
+  const [[profileRow], owned, membership, memberSchools, staffOfMe, noteRows, aiRows, progressRows, quizRows, plannerRows, used, founding, todayRow, passwordFlag, limits] = firstTrip;
+  if (!profileRow) throw new Error("Profile missing");
+  const extraSchools = [...new Set(membership.map((row) => row.school_id))]
+    .filter((id) => !owned.some((school) => String(school.id) === id))
+    .flatMap((id) => memberSchools.filter((school) => String(school.id) === id));
   const schoolRows = [...owned, ...extraSchools];
   const schools = schoolRows.map(mapSchool);
   const schoolIds = schools.map((school) => school.id);
@@ -383,23 +382,18 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
   let activeRole = String(profileRow.active_role) as Role;
   if (!roles.includes(activeRole)) activeRole = roles[0] ?? "school";
 
-  const learnerRows = await rowsFor(sql, schoolIds, "learners", "order by section, case when roll_no ~ '^[0-9]{1,6}$' then roll_no::int else 999999 end, name");
-  let learners = visibleLearnersForRole(learnerRows.map(mapLearner).sort((a, b) => classSort(a.classLabel, b.classLabel)), access, userId, activeRole);
-  const given = new Map<string, string>();
-  if (activeRole === "teacher") {
-    // A teacher receives only the classes the office gave them.
-    const mine = await sql<{ school_id: string; assigned_classes: string }>`select school_id, assigned_classes from staff where user_id = ${userId} and left_on is null`;
-    for (const row of mine) given.set(row.school_id, row.assigned_classes);
-    learners = learners.filter((learner) => teacherSeesClass(given.get(learner.schoolId) ?? "*", learner.classLabel));
-  }
-  const learnerIds = new Set(learners.map((learner) => learner.id));
   const needsLessons = activeRole === "student" || activeRole === "parent";
   // A family gets its own children's rows and nothing else leaves the database. A staff login gets today's register;
   // old attendance and marks are fetched by the desk that shows them, so a school of a thousand opens as fast as a small one.
-  const own = (more: string) => (needsLessons ? sql.query<Row>(more, [JSON.stringify([...learnerIds])]) : Promise.resolve([] as Row[]));
-  const mine = "learner_id in (select jsonb_array_elements_text($1::jsonb))";
+  const link = activeRole === "student" ? "linked_user_id" : "guardian_user_id";
+  const own = (more: string) => (needsLessons && schoolIds.length ? sql.query<Row>(more, [JSON.stringify(schoolIds), userId]) : Promise.resolve([] as Row[]));
+  const mine = `learner_id in (select id from learners where school_id in (select jsonb_array_elements_text($1::jsonb)) and ${link} = $2)`;
+  const savedSchool = asNull(profileRow.active_school_id);
+  const openSchool = savedSchool && schoolIds.includes(savedSchool) ? savedSchool : schoolIds[0] ?? null;
+  const none = Promise.resolve([] as Row[]);
 
   const [
+    learnerRows,
     staffRows,
     attendanceRows,
     homeworkRows,
@@ -415,19 +409,19 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
     scholarshipRows,
     careerRows,
     slotRows,
-    bookRows,
     routeRows,
-    roomRows,
-    itemRows,
-    expenseRows,
-    leaveRows,
-    salaryRows,
-    certificateRows,
     eventRows,
-    documentRows,
     materialRows,
-    messageRows,
+    busRows,
+    activityRows,
+    auditRows,
+    directoryRows,
+    countRows,
+    off,
   ] = await Promise.all([
+    needsLessons
+      ? own(`select * from learners where school_id in (select jsonb_array_elements_text($1::jsonb)) and ${link} = $2 order by section, name`)
+      : rowsFor(sql, schoolIds, "learners", "order by section, case when roll_no ~ '^[0-9]{1,6}$' then roll_no::int else 999999 end, name"),
     rowsFor(sql, schoolIds, "staff", "and left_on is null order by name"),
     needsLessons ? own(`select * from attendance_marks where ${mine} and day >= current_date - 9`) : rowsFor(sql, schoolIds, "attendance_marks", "and day = current_date"),
     rowsFor(sql, schoolIds, "homework", "order by due_on desc limit 80"),
@@ -448,19 +442,40 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
     sql<Row>`select * from scholarships`,
     sql<Row>`select * from career_notes`,
     rowsFor(sql, schoolIds, "timetable_slots", "order by period_no"),
-    rowsFor(sql, schoolIds, "library_books"),
     rowsFor(sql, schoolIds, "bus_routes"),
-    rowsFor(sql, schoolIds, "hostel_rooms"),
-    rowsFor(sql, schoolIds, "inventory_items"),
-    rowsFor(sql, schoolIds, "expenses", "order by spent_on desc limit 40"),
-    rowsFor(sql, schoolIds, "leave_requests"),
-    rowsFor(sql, schoolIds, "salary_slips"),
-    rowsFor(sql, schoolIds, "certificates"),
     rowsFor(sql, schoolIds, "school_events", "order by day"),
-    rowsFor(sql, schoolIds, "documents", "order by created_at desc limit 30"),
     rowsFor(sql, schoolIds, "teacher_materials", "order by created_at desc limit 30"),
-    rowsFor(sql, schoolIds, "messages", "order by created_at desc limit 40"),
+    liveBuses(sql, schoolIds),
+    Promise.all(schoolIds.map((schoolId) => sql<Row>`select * from institute_events where school_id = ${schoolId} order by created_at desc limit 40`)),
+    admin ? sql<Row>`select * from audit_logs order by created_at desc limit 40` : none,
+    admin
+      ? sql<Row>`
+          select s.id, s.name, s.district, s.state_name, s.plan_id, s.status, s.founding,
+            (select count(*)::int from learners l where l.school_id = s.id) as students
+          from schools s order by s.created_at desc
+        `
+      : none,
+    admin
+      ? sql<Row>`
+          select
+            (select count(*)::int from schools) as schools,
+            (select count(*)::int from learners) as learners,
+            (select count(*)::int from staff) as staff,
+            (select count(*)::int from schools where founding = true) as founding,
+            (select count(*)::int from ai_logs) as ai_calls
+        `
+      : none,
+    openSchool ? import("./secrets.server").then(({ offFeatures }) => offFeatures(sql, openSchool)) : Promise.resolve([] as string[]),
   ]);
+
+  let learners = visibleLearnersForRole(learnerRows.map(mapLearner).sort((a, b) => classSort(a.classLabel, b.classLabel)), access, userId, activeRole);
+  const given = new Map<string, string>();
+  if (activeRole === "teacher") {
+    // A teacher receives only the classes the office gave them.
+    for (const row of staffOfMe) given.set(row.school_id, row.assigned_classes);
+    learners = learners.filter((learner) => teacherSeesClass(given.get(learner.schoolId) ?? "*", learner.classLabel));
+  }
+  const learnerIds = new Set(learners.map((learner) => learner.id));
 
   const staff = staffRows.map(
     (row): Staff => ({
@@ -634,16 +649,6 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         endsAt: String(row.ends_at ?? ""),
       }),
     ),
-    books: bookRows.map(
-      (row): Book => ({
-        id: String(row.id),
-        schoolId: String(row.school_id),
-        title: String(row.title),
-        author: String(row.author ?? ""),
-        copies: asNum(row.copies),
-        issuedTo: asNull(row.issued_to),
-      }),
-    ),
     routes: routeRows.map(
       (row): RouteStop => ({
         id: String(row.id),
@@ -653,68 +658,6 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         vehicle: String(row.vehicle),
       }),
     ),
-    rooms: roomRows.map(
-      (row): Room => ({
-        id: String(row.id),
-        schoolId: String(row.school_id),
-        roomNo: String(row.room_no),
-        capacity: asNum(row.capacity),
-        occupied: asNum(row.occupied),
-      }),
-    ),
-    items: itemRows.map(
-      (row): Item => ({
-        id: String(row.id),
-        schoolId: String(row.school_id),
-        name: String(row.name),
-        qty: asNum(row.qty),
-        unit: String(row.unit),
-        reorderAt: asNum(row.reorder_at),
-      }),
-    ),
-    expenses: expenseRows.map(
-      (row): Expense => ({
-        id: String(row.id),
-        schoolId: String(row.school_id),
-        category: String(row.category),
-        amountPaise: asNum(row.amount_paise),
-        note: String(row.note),
-        spentOn: asDate(row.spent_on),
-      }),
-    ),
-    leaves: leaveRows.map(
-      (row): Leave => ({
-        id: String(row.id),
-        schoolId: String(row.school_id),
-        staffId: String(row.staff_id),
-        fromDay: asDate(row.from_day),
-        toDay: asDate(row.to_day),
-        reason: String(row.reason),
-        status: String(row.status),
-      }),
-    ),
-    salaries: salaryRows.map(
-      (row): Salary => ({
-        id: String(row.id),
-        schoolId: String(row.school_id),
-        staffId: String(row.staff_id),
-        monthLabel: String(row.month_label),
-        amountPaise: asNum(row.amount_paise),
-        status: String(row.status),
-      }),
-    ),
-    certificates: certificateRows
-      .map(
-        (row): Certificate => ({
-          id: String(row.id),
-          schoolId: String(row.school_id),
-          learnerId: String(row.learner_id),
-          kind: String(row.kind),
-          body: String(row.body),
-          issuedOn: asDate(row.issued_on),
-        }),
-      )
-      .filter((row) => learnerIds.has(row.learnerId)),
     events: eventRows.map(
       (row): SchoolEvent => ({
         id: String(row.id),
@@ -722,14 +665,6 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         title: String(row.title),
         day: asDate(row.day),
         place: String(row.place),
-      }),
-    ),
-    documents: documentRows.map(
-      (row): Doc => ({
-        id: String(row.id),
-        schoolId: String(row.school_id),
-        title: String(row.title),
-        note: String(row.note),
       }),
     ),
     materials: materialRows.map(
@@ -742,23 +677,9 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
         body: String(row.body),
       }),
     ),
-    messages: messageRows
-      .map(
-        (row): Message => ({
-          id: String(row.id),
-          schoolId: String(row.school_id),
-          fromRole: String(row.from_role),
-          learnerId: asNull(row.learner_id),
-          body: String(row.body),
-          createdAt: asString(row.created_at),
-        }),
-      )
-      .filter((row) => !row.learnerId || learnerIds.has(row.learnerId)),
   };
 
-  const notifications = (
-    await sql<Row>`select * from notifications where user_id = ${userId} order by created_at desc limit 30`
-  ).map(
+  const notifications = noteRows.map(
     (row): Note => ({
       id: String(row.id),
       title: String(row.title),
@@ -767,11 +688,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
       createdAt: asString(row.created_at),
     }),
   );
-  const audits = (
-    admin
-      ? await sql<Row>`select * from audit_logs order by created_at desc limit 40`
-      : await sql<Row>`select * from audit_logs where user_id = ${userId} order by created_at desc limit 40`
-  ).map(
+  const audits = auditRows.map(
     (row): Audit => ({
       id: String(row.id),
       schoolId: asNull(row.school_id),
@@ -780,9 +697,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
       createdAt: asString(row.created_at),
     }),
   );
-  const aiTurns = (
-    await sql<Row>`select * from ai_messages where user_id = ${userId} order by created_at desc limit 40`
-  )
+  const aiTurns = aiRows
     .map(
       (row): AiTurn => ({
         id: String(row.id),
@@ -792,14 +707,10 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
       }),
     )
     .reverse();
-  const progress = (
-    await sql<Row>`select learner_id, node_id from lesson_progress where user_id = ${userId}`
-  )
+  const progress = progressRows
     .map((row): Progress => ({ learnerId: String(row.learner_id), nodeId: String(row.node_id) }))
     .filter((row) => learnerIds.has(row.learnerId));
-  const quizzes = (
-    await sql<Row>`select learner_id, node_id, score, total from quiz_attempts where user_id = ${userId} order by created_at desc`
-  )
+  const quizzes = quizRows
     .map(
       (row): QuizScore => ({
         learnerId: String(row.learner_id),
@@ -809,9 +720,7 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
       }),
     )
     .filter((row) => learnerIds.has(row.learnerId));
-  const planner = (
-    await sql<Row>`select * from planner_tasks where user_id = ${userId}`
-  )
+  const planner = plannerRows
     .map(
       (row): PlannerTask => ({
         id: String(row.id),
@@ -822,12 +731,6 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
       }),
     )
     .filter((row) => learnerIds.has(row.learnerId));
-  const used = await sql<{ n: number }>`
-    select count(*)::int as n from ai_logs where user_id = ${userId} and created_at::date = current_date
-  `;
-  const founding = await sql<{ n: number }>`select count(*)::int as n from schools where founding = true`;
-  const todayRow = await sql<{ today: string }>`select current_date as today`;
-
   const tierOf = (schoolId: string) =>
     tierForRole(
       activeRole,
@@ -848,24 +751,12 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
   const assessmentsVisible = assessments.filter((row) => classVisible(row.schoolId, row.classLabel));
   const slotsVisible = mapSimple.slots.filter((row) => classVisible(row.schoolId, row.classLabel));
   const materialsVisible = mapSimple.materials.filter((row) => classVisible(row.schoolId, row.classLabel));
-  const messagesVisible = mapSimple.messages.filter((row) => {
-    const tier = tierOf(row.schoolId);
-    if (tier === "desk") return true;
-    return row.learnerId != null && learnerIds.has(row.learnerId);
-  });
-  const certificatesVisible = mapSimple.certificates.filter((row) => tierOf(row.schoolId) !== "teacher");
   const office = <T extends { schoolId: string }>(rows: T[]) => rows.filter((row) => seesOfficeData(tierOf(row.schoolId)));
-  let activeSchoolId = asNull(profileRow.active_school_id);
-  if (activeSchoolId && !schoolIds.includes(activeSchoolId)) activeSchoolId = schoolIds[0] ?? null;
-  if (!activeSchoolId) activeSchoolId = schoolIds[0] ?? null;
+  const activeSchoolId = openSchool;
   let activeLearnerId = asNull(profileRow.active_learner_id);
   if (activeLearnerId && !learnerIds.has(activeLearnerId)) activeLearnerId = learners[0]?.id ?? null;
   if (!activeLearnerId) activeLearnerId = learners[0]?.id ?? null;
 
-  const passwordFlag = await sql<{ must: boolean }>`
-    select true as must from staff where user_id = ${userId} and must_change_password = true
-    union all select true from profiles where user_id = ${userId} and must_change_password = true limit 1
-  `;
   const profile: Profile = {
     displayName: activeRole === "teacher" && schools.some((row) => row.demo && row.id === activeSchoolId) ? DEMO.teacher : String(profileRow.display_name),
     email: String(profileRow.email ?? ""),
@@ -886,11 +777,6 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
   let directory: DirectoryRow[] | null = null;
   let platformCounts: Workspace["platformCounts"] = null;
   if (admin) {
-    const directoryRows = await sql<Row>`
-      select s.id, s.name, s.district, s.state_name, s.plan_id, s.status, s.founding,
-        (select count(*)::int from learners l where l.school_id = s.id) as students
-      from schools s order by s.created_at desc
-    `;
     directory = directoryRows.map((row) => ({
       id: String(row.id),
       name: String(row.name),
@@ -901,29 +787,19 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
       founding: asBool(row.founding),
       students: asNum(row.students),
     }));
-    const counts = await sql<Row>`
-      select
-        (select count(*)::int from schools) as schools,
-        (select count(*)::int from learners) as learners,
-        (select count(*)::int from staff) as staff,
-        (select count(*)::int from schools where founding = true) as founding,
-        (select count(*)::int from ai_logs) as ai_calls
-    `;
     platformCounts = {
-      schools: asNum(counts[0]?.schools),
-      learners: asNum(counts[0]?.learners),
-      staff: asNum(counts[0]?.staff),
-      founding: asNum(counts[0]?.founding),
-      aiCalls: asNum(counts[0]?.ai_calls),
+      schools: asNum(countRows[0]?.schools),
+      learners: asNum(countRows[0]?.learners),
+      staff: asNum(countRows[0]?.staff),
+      founding: asNum(countRows[0]?.founding),
+      aiCalls: asNum(countRows[0]?.ai_calls),
     };
   }
 
   const activity: InstituteEvent[] = [];
-  for (const schoolId of schoolIds) {
+  for (const [at, schoolId] of schoolIds.entries()) {
     const tier = tierOf(schoolId);
-    const rows = await sql<Row>`
-      select * from institute_events where school_id = ${schoolId} order by created_at desc limit 40
-    `;
+    const rows = activityRows[at]!;
     const ids = new Set(learners.filter((learner) => learner.schoolId === schoolId).map((learner) => learner.id));
     for (const row of rows) {
       const audience = row.audience === "office" || row.audience === "staff" ? row.audience : "family";
@@ -942,9 +818,6 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
     }
   }
   activity.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-  const { aiLimits, offFeatures } = await import("./secrets.server");
-  const limits = await aiLimits(sql, AI_DAILY_CAP, SCHOOL_AI_CAP);
-  const off = profile.activeSchoolId ? await offFeatures(sql, profile.activeSchoolId) : [];
 
   return {
     profile,
@@ -967,18 +840,9 @@ async function buildWorkspace(sql: Sql, userId: string): Promise<Workspace> {
     boards,
     ...mapSimple,
     slots: slotsVisible,
-    books: mapSimple.books.map((book) => (seesOfficeData(tierOf(book.schoolId)) ? book : { ...book, issuedTo: null })),
     routes: office(mapSimple.routes),
-    buses: await liveBuses(sql, schoolIds),
-    rooms: office(mapSimple.rooms),
-    items: office(mapSimple.items),
-    expenses: office(mapSimple.expenses),
-    leaves: office(mapSimple.leaves),
-    salaries: office(mapSimple.salaries),
-    certificates: certificatesVisible,
-    documents: office(mapSimple.documents),
+    buses: busRows,
     materials: materialsVisible,
-    messages: messagesVisible,
     notifications,
     audits,
     aiTurns,
@@ -1150,10 +1014,12 @@ async function runAction(
 
   if (!("schoolId" in action) || !action.schoolId) throw new Error("School is required");
   const schoolId = action.schoolId;
-  const role = await campusRole(sql, userId, schoolId);
-  const school = (await sql<Row>`select * from schools where id = ${schoolId}`)[0];
+  const [role, [school], todayRow] = await Promise.all([
+    campusRole(sql, userId, schoolId),
+    sql<Row>`select * from schools where id = ${schoolId}`,
+    sql<{ today: string }>`select current_date::text as today`,
+  ]);
   if (!school) throw new Error("School not found");
-  const todayRow = await sql<{ today: string }>`select current_date::text as today`;
   const today = String(todayRow[0]?.today ?? "").slice(0, 10);
   const trialEnds = school.trial_ends_on ? asDate(school.trial_ends_on) : null;
   if (!writesAllowed(String(school.status), trialEnds, today)) {
@@ -1180,29 +1046,25 @@ async function runAction(
         values (${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.learnerId}, ${action.day}, ${action.status})
         on conflict (learner_id, day) do update set status = ${action.status}
       `;
-      await audit(sql, userId, schoolId, "attendance", `${action.day} ${action.status}`);
-      await noteEvent(sql, {
-        schoolId,
-        actorUserId: userId,
-        entityType: "attendance",
-        entityId: action.learnerId,
-        learnerId: action.learnerId,
-        audience: "family",
-        summary: `${action.day}: marked ${action.status}`,
-      });
-      if (action.status === "absent" || action.status === "late") {
-        await notifyFamily(sql, schoolId, "attendance", "Attendance", `${action.day}: ${action.status}`, {
+      // The mark is saved. What follows from it does not depend on each other, so it goes out side by side.
+      const absent = action.status === "absent";
+      const [voice, whatsapp] = await Promise.all([import("./voice.server"), import("./whatsapp.server")]);
+      const [call, sms] = await Promise.all([
+        absent ? voice.callAbsentParent(schoolId, action.learnerId, action.day) : undefined,
+        absent ? voice.textAbsentParent(schoolId, action.learnerId, action.day) : undefined,
+        audit(sql, userId, schoolId, "attendance", `${action.day} ${action.status}`),
+        noteEvent(sql, {
+          schoolId,
+          actorUserId: userId,
+          entityType: "attendance",
+          entityId: action.learnerId,
           learnerId: action.learnerId,
-        });
-      }
-      let call: "sent" | "failed" | "no_phone" | "not_configured" | "skipped" | "pending" | "off" | "paused" | "school_off" | undefined;
-      let sms: "sent" | "failed" | "no_phone" | "not_configured" | "skipped" | "pending" | "off" | "paused" | "school_off" | undefined;
-      if (action.status === "absent") {
-        const { callAbsentParent, textAbsentParent } = await import("./voice.server");
-        call = await callAbsentParent(schoolId, action.learnerId, action.day);
-        sms = await textAbsentParent(schoolId, action.learnerId, action.day);
-      }
-      await (await import("./whatsapp.server")).waAttendance(schoolId, [action.learnerId], action.day, action.status);
+          audience: "family",
+          summary: `${action.day}: marked ${action.status}`,
+        }),
+        absent || action.status === "late" ? notifyFamily(sql, schoolId, "attendance", "Attendance", `${action.day}: ${action.status}`, { learnerId: action.learnerId }) : undefined,
+        whatsapp.waAttendance(schoolId, [action.learnerId], action.day, action.status),
+      ]);
       return { ok: true as const, call, sms };
     }
     case "homework.create": {

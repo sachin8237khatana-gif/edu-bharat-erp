@@ -23,7 +23,7 @@ export function CertificatesDesk() {
   const { hi, t } = useT();
   const qc = useQueryClient();
   const schoolId = school?.id ?? "";
-  const { data, error, reload } = useLoad(schoolId, () => certificateDesk({ data: { schoolId } }));
+  const { data, error, reload } = useLoad(schoolId, () => certificateDesk({ data: { schoolId } }), "certificateDesk");
   const { busy, run } = useBusy();
   const [tab, setTab] = useState<"new" | "made" | "left">("new");
   const [open, setOpen] = useState<{ kind: CertificateKind; facts: CertificateFacts } | null>(null);

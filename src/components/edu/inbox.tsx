@@ -55,7 +55,7 @@ export function InboxDesk() {
   const [open, setOpen] = useState("");
   const [fresh, setFresh] = useState("");
   const schoolId = school?.id ?? "";
-  const list = useLoad(schoolId, () => inbox({ data: { schoolId } }));
+  const list = useLoad(schoolId, () => inbox({ data: { schoolId } }), "inbox");
   if (open) return <Thread learnerId={open} onBack={() => { setOpen(""); void list.reload(); }} />;
   return (
     <div>
@@ -86,7 +86,7 @@ function Thread({ learnerId, onBack }: { learnerId: string; onBack: () => void }
   const { school } = useCampus();
   const { t } = useT();
   const schoolId = school?.id ?? "";
-  const { data, error, reload } = useLoad(learnerId, () => thread({ data: { schoolId, learnerId } }));
+  const { data, error, reload } = useLoad(learnerId, () => thread({ data: { schoolId, learnerId } }), "thread");
   return (
     <div>
       <button type="button" onClick={onBack} className="mb-2 inline-flex min-h-11 items-center gap-2 font-semibold text-blue"><ArrowLeft aria-hidden className="h-5 w-5" />{t("All messages", "सभी संदेश")}</button>
@@ -106,7 +106,7 @@ function Thread({ learnerId, onBack }: { learnerId: string; onBack: () => void }
 export function FamilyChat() {
   const { learner, ws } = useCampus();
   const { t } = useT();
-  const { data, error, reload } = useLoad(learner?.id ?? "", () => familyThread());
+  const { data, error, reload } = useLoad(learner?.id ?? "", () => familyThread(), "familyThread");
   return (
     <div>
       <PageTitle title={t("Messages", "संदेश")} eyebrow={learner ? t(`With the school, about ${learner.name}`, `स्कूल से, ${learner.name} के बारे में`) : undefined} />

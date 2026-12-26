@@ -376,13 +376,15 @@ async function staffBook(userId: string, bookId: string, role: string) {
 export async function bookChapters(userId: string, bookId: string) {
   const book = await visibleBook(userId, bookId);
   const sql = await getSql();
-  const rows = await sql<Row>`
-    select c.id, c.title, c.file_id, c.page_from, c.page_to,
-      (select count(*)::int from catalog_pages p where p.chapter_id = c.id) as pages
-    from catalog_chapters c where c.book_id = ${book.bookId}
-    order by c.sort_order
-  `;
-  const info = (await sql<Row>`select subject, class_label, code, language from catalog_books where id = ${book.bookId}`)[0];
+  const [rows, [info]] = await Promise.all([
+    sql<Row>`
+      select c.id, c.title, c.file_id, c.page_from, c.page_to,
+        (select count(*)::int from catalog_pages p where p.chapter_id = c.id) as pages
+      from catalog_chapters c where c.book_id = ${book.bookId}
+      order by c.sort_order
+    `,
+    sql<Row>`select subject, class_label, code, language from catalog_books where id = ${book.bookId}`,
+  ]);
   return { title: book.title, subject: String(info?.subject ?? ""), classLabel: String(info?.class_label ?? ""), code: String(info?.code ?? ""), language: String(info?.language ?? ""), chapters: rows.map(mapChapter) };
 }
 

@@ -41,7 +41,7 @@ function Register() {
   const labels = [...new Set(ws.learners.filter((row) => row.schoolId === schoolId).map((row) => row.classLabel))].sort(classSort);
   const [klass, setKlass] = useState(labels[0] ?? "");
   const [month, setMonth] = useState(ws.today.slice(0, 7));
-  const { data, error } = useLoad(`${klass}-${month}`, async () => (klass ? monthRegister({ data: { schoolId, classLabel: klass, month } }) : { days: 0, rows: [] }));
+  const { data, error } = useLoad(`${klass}-${month}`, async () => (klass ? monthRegister({ data: { schoolId, classLabel: klass, month } }) : { days: 0, rows: [] }), "monthRegister");
   const days = Array.from({ length: data?.days ?? 0 }, (_, index) => index + 1);
   const sunday = (day: number) => new Date(`${month}-${String(day).padStart(2, "0")}T00:00:00Z`).getUTCDay() === 0;
   const tone: Record<string, string> = { p: "text-green", a: "bg-red-tint font-bold text-berry", l: "bg-yellow-tint text-marigold" };
@@ -73,7 +73,7 @@ function Money() {
   const schoolId = school?.id ?? "";
   const [from, setFrom] = useState(`${ws.today.slice(0, 7)}-01`);
   const [to, setTo] = useState(ws.today);
-  const { data, error } = useLoad(`${from}-${to}`, () => moneyReport({ data: { schoolId, from, to } }));
+  const { data, error } = useLoad(`${from}-${to}`, () => moneyReport({ data: { schoolId, from, to } }), "moneyReport");
   const total = (rows: { amountPaise: number }[]) => rows.reduce((sum, row) => sum + row.amountPaise, 0);
   const group = <T extends { amountPaise: number }>(rows: T[], key: (row: T) => string) => [...rows.reduce((map, row) => map.set(key(row), (map.get(key(row)) ?? 0) + row.amountPaise), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
   const Lines = ({ rows }: { rows: [string, number][] }) => <>{rows.map(([name, paise]) => <p key={name} className="flex justify-between gap-3 border-b border-line py-2 last:border-0"><span>{name}</span><span className="font-semibold tabular-nums">{rupees(paise)}</span></p>)}</>;
@@ -106,7 +106,7 @@ function Strength() {
   const { school } = useCampus();
   const { t } = useT();
   const schoolId = school?.id ?? "";
-  const { data, error } = useLoad(schoolId, () => strength({ data: { schoolId } }));
+  const { data, error } = useLoad(schoolId, () => strength({ data: { schoolId } }), "strength");
   if (error) return <Empty>{error}</Empty>;
   if (!data) return <Waiting label={tr("Counting students")} />;
   const rows = [...data].sort((a, b) => classSort(a.classLabel, b.classLabel) || a.section.localeCompare(b.section));

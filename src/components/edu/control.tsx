@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { broadcast, controlHome, listModels, removeProvider, saveLimits, saveProvider, saveSchoolControl, saveServiceKey, schoolControls, testProvider, testService } from "@/lib/edubharat/power-api";
+import { broadcast, controlHome, listModels, removeProvider, saveLimits, saveProvider, saveSchoolControl, saveServiceKey, schoolControls, speedCheck, testProvider, testService } from "@/lib/edubharat/power-api";
 import { FEATURE_NAMES, FEATURES } from "@/lib/edubharat/power";
 import { resetOffice } from "@/lib/edubharat/erp-api";
 import { formatOrgCode } from "@/lib/edubharat/org-code";
@@ -49,7 +49,29 @@ export function AiControl() {
         {data.providers.length && data.hostAi.length ? <p className="mt-3 text-sm text-muted">{tr("If all of these fail, {0} from Vercel answers.", data.hostAi.join(", "))}</p> : null}
       </Card>
       <p className="mt-2 text-sm text-muted">{tr("Number 1 answers first. If it is down or its balance is over, the next one answers by itself.")}</p>
+      <SpeedCard />
     </div>
+  );
+}
+
+/** Most of a slow app is the way between the server and the database. This measures it on the live site. */
+function SpeedCard() {
+  const [found, setFound] = useState<Awaited<ReturnType<typeof speedCheck>> | null>(null);
+  const { busy, run } = useBusy();
+  return (
+    <>
+      <SectionTitle title={tr("Speed of the app")} />
+      <Card>
+        {found ? (
+          <>
+            <p className="flex items-baseline gap-2"><strong className="text-3xl tabular-nums">{tr("{0} ms", found.ms)}</strong><span className="text-muted">{tr("for one answer from the database")}</span></p>
+            {found.server || found.database ? <p className="mt-1 text-sm text-muted">{tr("Server: {0}. Database: {1}.", found.server || tr("unknown"), found.database || tr("unknown"))}</p> : null}
+            <p className={`mt-3 rounded-xl p-3 text-sm ${found.wanted ? "bg-yellow-tint" : "bg-mint"}`}>{found.wanted ? tr("The server and the database are far apart, so every screen is slower. On Vercel open Settings, Functions, Function Regions, choose {0}, then deploy again.", found.wanted) : found.ms > 60 ? tr("The database answers slowly right now. Check again in a minute: it may have just woken up.") : tr("Good. The server and the database are close together.")}</p>
+          </>
+        ) : <p className="text-sm text-muted">{tr("See how fast the server reaches the database, and what to change if it is slow.")}</p>}
+        <Btn className="mt-3" kind="line" disabled={busy} onClick={() => void run(async () => setFound(await speedCheck()))}>{busy ? tr("Please wait…") : tr("Check the speed")}</Btn>
+      </Card>
+    </>
   );
 }
 

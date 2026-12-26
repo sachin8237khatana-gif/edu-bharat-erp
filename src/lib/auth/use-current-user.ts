@@ -1,5 +1,6 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { authClient, authEnabled } from "./client";
+import { steadySession } from "./steady-session";
 
 /** Normalized user shape used across the app, auth on or off. */
 export type AppUser = {
@@ -32,9 +33,14 @@ export type CurrentUserState = {
   user: AppUser | null;
   /** True while the session is still resolving — don't treat `user: null` as signed out yet. */
   isPending: boolean;
+  /** True when the network failed before anyone could say who this is. Not the same as signed out. */
+  unsure: boolean;
 };
 
-const DEV_STATE: CurrentUserState = { user: DEV_USER, isPending: false };
+const DEV_STATE: CurrentUserState = { user: DEV_USER, isPending: false, unsure: false };
+
+/** Set once the first answer is in. Only ever set in the browser, where there is one person. */
+let answered = false;
 
 /**
  * Current user + loading state. Same behavior in live preview and when deployed:
@@ -64,7 +70,9 @@ export function useCurrentUserState(): CurrentUserState {
 }
 
 function useSessionUserState(): CurrentUserState {
-  const { data, isPending } = authClient.useSession();
+  const { data, isPending: asking, error } = authClient.useSession();
+  useEffect(() => { if (!asking) answered = true; }, [asking]);
+  const { isPending, unsure } = steadySession({ hasUser: Boolean(data?.user), isPending: asking, failed: Boolean(error) && (error as { status?: number }).status !== 401 }, answered);
   const id = data?.user.id;
   const displayName = data?.user.name ?? null;
   const primaryEmail = data?.user.email ?? null;
@@ -73,7 +81,7 @@ function useSessionUserState(): CurrentUserState {
     () => (id ? { id, displayName, primaryEmail, profileImageUrl, isDevFallback: false } : null),
     [id, displayName, primaryEmail, profileImageUrl],
   );
-  return useMemo(() => ({ user, isPending }), [user, isPending]);
+  return useMemo(() => ({ user, isPending, unsure }), [user, isPending, unsure]);
 }
 
 /**

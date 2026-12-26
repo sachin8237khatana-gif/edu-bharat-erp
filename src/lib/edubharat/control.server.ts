@@ -1,5 +1,6 @@
 import "@tanstack/react-start/server-only";
 import { superAdmin, log, text, type Row } from "./access.server";
+import { databasePlace, vercelCity } from "@/lib/db-region";
 import { AI_DAILY_CAP } from "./domain";
 import { canStoreKeys, decryptSecret, encryptSecret, keyHint } from "./crypto";
 import { anthropicBody, openAiBody, readText, SCHOOL_AI_CAP, type Route } from "./gateway";
@@ -13,14 +14,16 @@ export async function controlHome(userId: string) {
   const limits = await aiLimits(sql, AI_DAILY_CAP, SCHOOL_AI_CAP);
   const saved = await sql<Row>`select name, hint from platform_secrets`;
   const hints = new Map(saved.map((row) => [String(row.name), String(row.hint)]));
-  const providers = await sql<Row>`
-    select p.id, p.provider_name, p.key_hint, p.base_url, p.is_active, p.priority,
-      (select m.model_name from ai_models m where m.provider_id = p.id order by (m.alias = ${"smart_teacher"}) desc, m.priority limit 1) as model
-    from ai_providers p where p.school_id is null order by p.priority, p.created_at
-  `;
-  const today = (await sql<Row>`
-    select count(*)::int as calls, coalesce(sum(tokens), 0)::int as tokens from ai_usage_logs where created_at::date = current_date
-  `)[0];
+  const [providers, [today]] = await Promise.all([
+    sql<Row>`
+      select p.id, p.provider_name, p.key_hint, p.base_url, p.is_active, p.priority,
+        (select m.model_name from ai_models m where m.provider_id = p.id order by (m.alias = ${"smart_teacher"}) desc, m.priority limit 1) as model
+      from ai_providers p where p.school_id is null order by p.priority, p.created_at
+    `,
+    sql<Row>`
+      select count(*)::int as calls, coalesce(sum(tokens), 0)::int as tokens from ai_usage_logs where created_at::date = current_date
+    `,
+  ]);
   return {
     canStore: canStoreKeys(),
     limits,
@@ -191,16 +194,18 @@ export async function testProvider(userId: string, input: { id: string; name: st
 
 export async function schoolControls(userId: string) {
   const sql = await superAdmin(userId);
-  const schools = await sql<Row>`
-    select s.id, s.name, s.city, s.district, s.org_code, s.board_id, s.status, s.plan_id, s.student_cap, s.is_live, s.trial_ends_on::text as trial, s.academic_year,
-      (select count(*)::int from learners l where l.school_id = s.id) as students,
-      (select count(*)::int from staff t where t.school_id = s.id) as staff,
-      (select count(*)::int from ai_usage_logs a where a.school_id = s.id and a.created_at > now() - interval '30 days') as ai_calls,
-      (select max(m.day)::text from attendance_marks m where m.school_id = s.id) as last_day
-    from schools s order by s.created_at desc limit 300
-  `;
-  const off = await sql<Row>`select school_id, feature from school_features where enabled = false`;
-  const plans = await sql<Row>`select id, name from plans order by price_inr`;
+  const [schools, off, plans] = await Promise.all([
+    sql<Row>`
+      select s.id, s.name, s.city, s.district, s.org_code, s.board_id, s.status, s.plan_id, s.student_cap, s.is_live, s.trial_ends_on::text as trial, s.academic_year,
+        (select count(*)::int from learners l where l.school_id = s.id) as students,
+        (select count(*)::int from staff t where t.school_id = s.id) as staff,
+        (select count(*)::int from ai_usage_logs a where a.school_id = s.id and a.created_at > now() - interval '30 days') as ai_calls,
+        (select max(m.day)::text from attendance_marks m where m.school_id = s.id) as last_day
+      from schools s order by s.created_at desc limit 300
+    `,
+    sql<Row>`select school_id, feature from school_features where enabled = false`,
+    sql<Row>`select id, name from plans order by price_inr`,
+  ]);
   return {
     plans: plans.map((row) => ({ id: String(row.id), name: String(row.name) })),
     schools: schools.map((row) => ({
@@ -252,4 +257,18 @@ export async function broadcast(userId: string, input: { title: string; body: st
   );
   await log(sql, userId, null, "control.broadcast", `${rows.length} schools: ${title}`);
   return { ok: true as const, schools: rows.length };
+}
+
+/** How long one question to the database takes from here, and whether the server and the database are in the same place. */
+export async function speedCheck(userId: string) {
+  const sql = await superAdmin(userId);
+  const times: number[] = [];
+  for (let turn = 0; turn < 5; turn += 1) {
+    const from = performance.now();
+    await sql`select 1 as ok`;
+    times.push(performance.now() - from);
+  }
+  const region = process.env.VERCEL_REGION ?? "";
+  const place = databasePlace(process.env.DATABASE_URL);
+  return { ms: Math.round(times.sort((a, b) => a - b)[2]!), server: region && vercelCity(region), database: place?.city ?? "", wanted: place && region && place.vercel !== region ? `${place.city} (${place.vercel})` : "" };
 }

@@ -164,11 +164,13 @@ export async function reportCard(userId: string, input: { schoolId: string; lear
     from learners l join schools s on s.id = l.school_id left join learner_photos p on p.learner_id = l.id where l.id = ${id} and l.school_id = ${input.schoolId}
   `)[0];
   if (!row || !who.sees(String(row.class_label))) throw new Error("Student not found.");
-  const marks = await who.sql<Row>`
-    select a.subject, a.title, a.max_marks, x.marks from assessment_scores x join assessments a on a.id = x.assessment_id
-    where x.learner_id = ${id} and x.school_id = ${input.schoolId} and a.class_label = ${String(row.class_label)} order by a.subject, a.title
-  `;
-  const seen = (await who.sql<Row>`select count(*)::int as marked, count(*) filter (where status <> 'absent')::int as here from attendance_marks where learner_id = ${id} and school_id = ${input.schoolId} and day > current_date - 365`)[0];
+  const [marks, [seen]] = await Promise.all([
+    who.sql<Row>`
+      select a.subject, a.title, a.max_marks, x.marks from assessment_scores x join assessments a on a.id = x.assessment_id
+      where x.learner_id = ${id} and x.school_id = ${input.schoolId} and a.class_label = ${String(row.class_label)} order by a.subject, a.title
+    `,
+    who.sql<Row>`select count(*)::int as marked, count(*) filter (where status <> 'absent')::int as here from attendance_marks where learner_id = ${id} and school_id = ${input.schoolId} and day > current_date - 365`,
+  ]);
   const got = marks.reduce((sum, item) => sum + count(item.marks), 0);
   const max = marks.reduce((sum, item) => sum + count(item.max_marks), 0);
   return {

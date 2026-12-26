@@ -27,41 +27,43 @@ export async function campusHome(userId: string, schoolId: string) {
   const sql = await getSql();
   const role = await roleAt(sql, userId, schoolId);
   if (!role || role === "parent" || role === "student" || role === "driver") throw new Error("Open the school office desk.");
-  const school = (await sql<Row>`
-    select recognition_no, affiliation, recognition_expires from schools where id = ${schoolId}
-  `)[0];
-  const stops = await sql<Row>`
-    select s.id, s.name, s.sort_order, r.name as route_name, s.route_id
-    from bus_stops s join bus_routes r on r.id = s.route_id
-    where s.school_id = ${schoolId} order by r.name, s.sort_order limit 40
-  `;
-  const boardings = await sql<Row>`
-    select b.id, b.kind, b.stop_name, b.created_at, l.name
-    from bus_boardings b join learners l on l.id = b.learner_id
-    where b.school_id = ${schoolId} order by b.created_at desc limit 20
-  `;
-  const loans = await sql<Row>`
-    select n.id, n.due_on, n.returned_on, k.title, l.name
-    from library_loans n
-    join library_books k on k.id = n.book_id
-    join learners l on l.id = n.learner_id
-    where n.school_id = ${schoolId} and n.returned_on is null
-    order by n.due_on limit 30
-  `;
-  const calendar = await sql<Row>`
-    select id, title, day, kind from calendar_items where school_id = ${schoolId} and day >= current_date - 7 order by day limit 20
-  `;
-  const staffToday = await sql<Row>`
-    select staff_id, status from staff_attendance where school_id = ${schoolId} and day = current_date
-  `;
-  const incidents = await sql<Row>`
-    select id, kind, body, status, created_at from incidents where school_id = ${schoolId} order by created_at desc limit 20
-  `;
-  const books = await sql<Row>`select id, title, copies from library_books where school_id = ${schoolId} order by title limit 40`;
-  const routes = await sql<Row>`select id, name from bus_routes where school_id = ${schoolId} order by name`;
-  const lastPing = await sql<Row>`
-    select recorded_at from bus_pings where school_id = ${schoolId} order by recorded_at desc limit 1
-  `;
+  const [[school], stops, boardings, loans, calendar, staffToday, incidents, books, routes, lastPing] = await Promise.all([
+    sql<Row>`
+      select recognition_no, affiliation, recognition_expires from schools where id = ${schoolId}
+    `,
+    sql<Row>`
+      select s.id, s.name, s.sort_order, r.name as route_name, s.route_id
+      from bus_stops s join bus_routes r on r.id = s.route_id
+      where s.school_id = ${schoolId} order by r.name, s.sort_order limit 40
+    `,
+    sql<Row>`
+      select b.id, b.kind, b.stop_name, b.created_at, l.name
+      from bus_boardings b join learners l on l.id = b.learner_id
+      where b.school_id = ${schoolId} order by b.created_at desc limit 20
+    `,
+    sql<Row>`
+      select n.id, n.due_on, n.returned_on, k.title, l.name
+      from library_loans n
+      join library_books k on k.id = n.book_id
+      join learners l on l.id = n.learner_id
+      where n.school_id = ${schoolId} and n.returned_on is null
+      order by n.due_on limit 30
+    `,
+    sql<Row>`
+      select id, title, day, kind from calendar_items where school_id = ${schoolId} and day >= current_date - 7 order by day limit 20
+    `,
+    sql<Row>`
+      select staff_id, status from staff_attendance where school_id = ${schoolId} and day = current_date
+    `,
+    sql<Row>`
+      select id, kind, body, status, created_at from incidents where school_id = ${schoolId} order by created_at desc limit 20
+    `,
+    sql<Row>`select id, title, copies from library_books where school_id = ${schoolId} order by title limit 40`,
+    sql<Row>`select id, name from bus_routes where school_id = ${schoolId} order by name`,
+    sql<Row>`
+      select recorded_at from bus_pings where school_id = ${schoolId} order by recorded_at desc limit 1
+    `,
+  ]);
   return {
     recognitionNo: String(school?.recognition_no ?? ""),
     affiliation: String(school?.affiliation ?? ""),
@@ -240,22 +242,24 @@ export async function familyCampus(userId: string) {
   const column = role === "parent" ? "guardian_user_id" : "linked_user_id";
   const child = (await sql.query<Row>(`select id, name, class_label from learners where school_id = $1 and id = $2 and ${column} = $3`, [schoolId, learnerId, userId]))[0];
   if (!child) return { linked: false as const };
-  const pickup = (await sql<Row>`select pickup_name, pickup_phone, note from safety_contacts where learner_id = ${String(child.id)}`)[0];
-  const loans = await sql<Row>`
-    select k.title, n.due_on from library_loans n join library_books k on k.id = n.book_id
-    where n.learner_id = ${String(child.id)} and n.returned_on is null
-  `;
-  const boarding = (await sql<Row>`
-    select kind, stop_name, created_at from bus_boardings where learner_id = ${String(child.id)} order by created_at desc limit 1
-  `)[0];
-  const calendar = await sql<Row>`
-    select title, day, kind from calendar_items where school_id = ${schoolId} and day >= current_date order by day limit 8
-  `;
-  const marks = await sql<Row>`
-    select a.title, a.subject, a.max_marks, s.marks from assessment_scores s
-    join assessments a on a.id = s.assessment_id
-    where s.learner_id = ${String(child.id)} and s.school_id = ${schoolId}
-  `;
+  const [[pickup], loans, [boarding], calendar, marks] = await Promise.all([
+    sql<Row>`select pickup_name, pickup_phone, note from safety_contacts where learner_id = ${String(child.id)}`,
+    sql<Row>`
+      select k.title, n.due_on from library_loans n join library_books k on k.id = n.book_id
+      where n.learner_id = ${String(child.id)} and n.returned_on is null
+    `,
+    sql<Row>`
+      select kind, stop_name, created_at from bus_boardings where learner_id = ${String(child.id)} order by created_at desc limit 1
+    `,
+    sql<Row>`
+      select title, day, kind from calendar_items where school_id = ${schoolId} and day >= current_date order by day limit 8
+    `,
+    sql<Row>`
+      select a.title, a.subject, a.max_marks, s.marks from assessment_scores s
+      join assessments a on a.id = s.assessment_id
+      where s.learner_id = ${String(child.id)} and s.school_id = ${schoolId}
+    `,
+  ]);
   return {
     linked: true as const,
     name: String(child.name),

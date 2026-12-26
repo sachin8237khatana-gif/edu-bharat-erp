@@ -12,8 +12,11 @@ type Sees = (label: string) => boolean;
 
 export async function subjectList(userId: string, schoolId: string) {
   const { sql, sees } = await staffOf(userId, schoolId);
-  const rows = await sql<Row>`select class_label, name from class_subjects where school_id = ${schoolId} order by class_label, sort_order, created_at`;
-  const classes = (await sql<{ c: string }>`select distinct class_label as c from learners where school_id = ${schoolId}`).map((row) => row.c).filter(sees);
+  const [rows, classesFound] = await Promise.all([
+    sql<Row>`select class_label, name from class_subjects where school_id = ${schoolId} order by class_label, sort_order, created_at`,
+    sql<{ c: string }>`select distinct class_label as c from learners where school_id = ${schoolId}`,
+  ]);
+  const classes = classesFound.map((row) => row.c).filter(sees);
   // Two staff logins may teach the same class, so one list belongs to the class and not to a person.
   return Object.fromEntries(classes.map((label) => { const own = rows.filter((row) => row.class_label === label).map((row) => String(row.name)); return [label, own.length ? own : usualSubjects(label)]; }));
 }

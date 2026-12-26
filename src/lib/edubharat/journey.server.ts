@@ -124,12 +124,14 @@ export async function withdrawAdmission(number: string, phone: string) {
 export async function admissionDesk(userId: string, schoolId: string) {
   const { sql, school } = await officeOf(userId, schoolId);
   const rules = await rulesOf(sql, schoolId);
-  const forms = await sql<Row>`
-    select a.*, a.dob::text as born, a.created_at::date::text as at, l.section, g.admission_no,
-      (select coalesce(json_agg(json_build_object('id', p.id, 'kind', p.kind) order by p.created_at), '[]') from admission_papers p where p.application_id = a.id) as papers
-    from admission_applications a left join learners l on l.id = a.learner_id left join learner_gov g on g.learner_id = a.learner_id where a.school_id = ${schoolId} and a.status <> ${"withdrawn"} order by a.created_at desc limit 200
-  `;
-  const enquiries = await sql<Row>`select *, follow_on::text as follow, created_at::date::text as at from enquiries where school_id = ${schoolId} order by (status in ('form', 'lost')), follow_on nulls last, created_at desc limit 200`;
+  const [forms, enquiries] = await Promise.all([
+    sql<Row>`
+      select a.*, a.dob::text as born, a.created_at::date::text as at, l.section, g.admission_no,
+        (select coalesce(json_agg(json_build_object('id', p.id, 'kind', p.kind) order by p.created_at), '[]') from admission_papers p where p.application_id = a.id) as papers
+      from admission_applications a left join learners l on l.id = a.learner_id left join learner_gov g on g.learner_id = a.learner_id where a.school_id = ${schoolId} and a.status <> ${"withdrawn"} order by a.created_at desc limit 200
+    `,
+    sql<Row>`select *, follow_on::text as follow, created_at::date::text as at from enquiries where school_id = ${schoolId} order by (status in ('form', 'lost')), follow_on nulls last, created_at desc limit 200`,
+  ]);
   const sums = (await sql<Row>`
     select (select count(*)::int from enquiries where school_id = ${schoolId} and created_at > now() - interval '365 days') as asked,
       (select count(*)::int from admission_applications where school_id = ${schoolId} and status <> 'withdrawn' and created_at > now() - interval '365 days') as forms,
@@ -230,11 +232,13 @@ export async function saveEnquiry(userId: string, input: { schoolId: string; id:
 export async function certificateDesk(userId: string, schoolId: string) {
   const { sql, school } = await officeOf(userId, schoolId);
   const logo = String(school.logo_url ?? "");
-  const made = await sql<Row>`select c.id, c.kind, c.number, c.facts, c.issued_on::text as at, l.name, l.class_label from certificates c join learners_all l on l.id = c.learner_id where c.school_id = ${schoolId} order by c.issued_on desc, c.number desc limit 100`;
-  const left = await sql<Row>`
-    select l.id, l.name, l.class_label, l.section, l.guardian_phone, l.left_on::text as at, l.left_reason, g.admission_no from learners_all l left join learner_gov g on g.learner_id = l.id
-    where l.school_id = ${schoolId} and l.left_on is not null order by l.left_on desc, l.name limit 300
-  `;
+  const [made, left] = await Promise.all([
+    sql<Row>`select c.id, c.kind, c.number, c.facts, c.issued_on::text as at, l.name, l.class_label from certificates c join learners_all l on l.id = c.learner_id where c.school_id = ${schoolId} order by c.issued_on desc, c.number desc limit 100`,
+    sql<Row>`
+      select l.id, l.name, l.class_label, l.section, l.guardian_phone, l.left_on::text as at, l.left_reason, g.admission_no from learners_all l left join learner_gov g on g.learner_id = l.id
+      where l.school_id = ${schoolId} and l.left_on is not null order by l.left_on desc, l.name limit 300
+    `,
+  ]);
   return {
     logo: logo.startsWith("https://") || logo.startsWith("data:image/") ? logo : "",
     made: made.map((row) => ({ id: String(row.id), kind: String(row.kind), number: String(row.number ?? ""), at: day(row.at), name: String(row.name), classLabel: String(row.class_label), facts: row.facts ? (JSON.parse(String(row.facts)) as CertificateFacts) : null })),
@@ -248,9 +252,13 @@ async function factsOf(sql: Sql, school: Row, learnerId: string, kind: Certifica
   if (!row) throw new Error("Student not found.");
   const today = await indiaToday(sql);
   const [from, to] = moneyYear(today);
-  const seen = (await sql<Row>`select count(*)::int as marked, count(*) filter (where status <> 'absent')::int as here from attendance_marks where learner_id = ${learnerId} and school_id = ${schoolId} and day > current_date - 365`)[0]!;
-  const money = (await sql.query<Row>("select coalesce(sum(amount_paise) filter (where status <> 'paid'), 0)::bigint as due, coalesce(sum(amount_paise) filter (where status = 'paid' and paid_on between $3::date and $4::date), 0)::bigint as paid from fee_invoices where learner_id = $1 and school_id = $2", [learnerId, schoolId, from, to]))[0]!;
-  const site = (await sql<{ body: string }>`select body from school_sites where school_id = ${schoolId}`)[0];
+  const [seenFound, moneyFound, [site]] = await Promise.all([
+    sql<Row>`select count(*)::int as marked, count(*) filter (where status <> 'absent')::int as here from attendance_marks where learner_id = ${learnerId} and school_id = ${schoolId} and day > current_date - 365`,
+    sql.query<Row>("select coalesce(sum(amount_paise) filter (where status <> 'paid'), 0)::bigint as due, coalesce(sum(amount_paise) filter (where status = 'paid' and paid_on between $3::date and $4::date), 0)::bigint as paid from fee_invoices where learner_id = $1 and school_id = $2", [learnerId, schoolId, from, to]),
+    sql<{ body: string }>`select body from school_sites where school_id = ${schoolId}`,
+  ]);
+  const seen = seenFound[0]!;
+  const money = moneyFound[0]!;
   const address = site ? String((JSON.parse(site.body) as { address?: string }).address ?? "") : "";
   const facts: CertificateFacts = {
     number: "", on: today, school: String(school.name), address: address || [school.city || school.district, school.state_name].filter(Boolean).join(", "), board: String(school.board_id ?? "").toUpperCase(), affiliation: String(school.affiliation ?? ""), udise: String(school.udise_code ?? ""),

@@ -22,24 +22,28 @@ export async function dailyHome(userId: string, schoolId: string) {
   const sql = await getSql();
   const role = await roleAt(sql, userId, schoolId);
   if (role !== "school" && role !== "teacher") throw new Error("Open the school desk.");
-  const school = (await sql<Row>`select name, app_display_name, district, udise_code from schools where id = ${schoolId}`)[0];
-  const learners = await sql<Row>`select name, class_label, dob, guardian_phone from learners where school_id = ${schoolId}`;
+  const [[school], learners] = await Promise.all([
+    sql<Row>`select name, app_display_name, district, udise_code from schools where id = ${schoolId}`,
+    sql<Row>`select name, class_label, dob, guardian_phone from learners where school_id = ${schoolId}`,
+  ]);
   const absent = await sql<Row>`
     select l.name, l.class_label from attendance_marks a
     join learners l on l.id = a.learner_id
     where a.school_id = ${schoolId} and a.day = current_date and a.status = ${"absent"}
     order by l.class_label, l.name limit 15
   `;
-  const absentCount = await sql<{ n: number }>`
-    select count(*)::int as n from attendance_marks where school_id = ${schoolId} and day = current_date and status = ${"absent"}
-  `;
-  const presentCount = await sql<{ n: number }>`
-    select count(*)::int as n from attendance_marks where school_id = ${schoolId} and day = current_date and status = ${"present"}
-  `;
-  const fees = await sql<{ n: number; rupees: number }>`
-    select count(*)::int as n, coalesce(sum(amount_paise), 0)::bigint / 100 as rupees
-    from fee_invoices where school_id = ${schoolId} and status <> ${"paid"}
-  `;
+  const [absentCount, presentCount, fees] = await Promise.all([
+    sql<{ n: number }>`
+      select count(*)::int as n from attendance_marks where school_id = ${schoolId} and day = current_date and status = ${"absent"}
+    `,
+    sql<{ n: number }>`
+      select count(*)::int as n from attendance_marks where school_id = ${schoolId} and day = current_date and status = ${"present"}
+    `,
+    sql<{ n: number; rupees: number }>`
+      select count(*)::int as n, coalesce(sum(amount_paise), 0)::bigint / 100 as rupees
+      from fee_invoices where school_id = ${schoolId} and status <> ${"paid"}
+    `,
+  ]);
   const month = new Date().toISOString().slice(5, 7);
   const birthdays = learners
     .filter((row) => monthDay(String(row.dob ?? "")).startsWith(month))

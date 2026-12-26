@@ -29,7 +29,7 @@ export function LessonDesk({ kind }: { kind: Kind }) {
   const { hi, t } = useT();
   const schoolId = school?.id ?? "";
   const [open, setOpen] = useState<string | null>(null);
-  const { data, error, reload } = useLoad(`${schoolId}-${kind}`, () => lessonShelf({ data: { schoolId } }));
+  const { data, error, reload } = useLoad(`${schoolId}-${kind}`, () => lessonShelf({ data: { schoolId } }), "lessonShelf");
   const close = () => { setOpen(null); void reload(); };
   if (open !== null) return kind === "board" ? <BoardPageDesk key={open} id={open} onBack={close} /> : <SlidesPageDesk key={open} id={open} onBack={close} />;
   const rows = kind === "board" ? data?.boards : data?.decks;
@@ -198,7 +198,7 @@ export function ClassLessons() {
   const { hi, t } = useT();
   const schoolId = school?.id ?? "";
   const [open, setOpen] = useState<{ kind: Kind; id: string } | null>(null);
-  const { data, error, reload } = useLoad(`${schoolId}-${learner?.id}`, () => lessonShelf({ data: { schoolId } }));
+  const { data, error, reload } = useLoad(`${schoolId}-${learner?.id}`, () => lessonShelf({ data: { schoolId } }), "lessonShelf");
   if (open) return <Viewer {...open} onBack={() => { setOpen(null); void reload(); }} />;
   const line = (kind: Kind, id: string, title: string, note: string, live = false) => (
     <button key={id} type="button" onClick={() => setOpen({ kind, id })} className="flex min-h-16 w-full items-center gap-3 border-b border-line px-4 py-2 text-left last:border-0 active:bg-sunk">

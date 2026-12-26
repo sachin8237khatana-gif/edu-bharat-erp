@@ -9,7 +9,7 @@ import { toast } from "./words";
 /** The platform owner's desk for the first page: who asked for a demo, and everything on the page that only the owner can decide. */
 export function FrontDesk() {
   const { t } = useT();
-  const { data, error, reload } = useLoad("front-desk", () => frontDesk());
+  const { data, error, reload } = useLoad("front-desk", () => frontDesk(), "frontDesk");
   if (error) return <Empty>{error}</Empty>;
   if (!data) return <Waiting label={t("Opening the first page's desk", "पहले पेज की डेस्क खुल रही है")} />;
   return <Desk key={JSON.stringify(data.front)} data={data} reload={reload} />;

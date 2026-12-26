@@ -200,14 +200,16 @@ export async function submitSchoolRequest(data: {
 export async function superAdminHome(userId: string) {
   const sql = await getSql();
   await assertSuper(sql, userId);
-  const requests = await sql<Row>`
-    select id, school_name, principal_name, city, mobile, email, message, status, created_at
-    from school_requests order by created_at desc limit 40
-  `;
-  const schools = await sql<Row>`
-    select id, name, city, district, org_code, slug, is_live, driver_enabled
-    from schools order by created_at desc
-  `;
+  const [requests, schools] = await Promise.all([
+    sql<Row>`
+      select id, school_name, principal_name, city, mobile, email, message, status, created_at
+      from school_requests order by created_at desc limit 40
+    `,
+    sql<Row>`
+      select id, name, city, district, org_code, slug, is_live, driver_enabled
+      from schools order by created_at desc
+    `,
+  ]);
   return {
     requests: requests.map((row) => ({
       id: String(row.id),

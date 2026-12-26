@@ -1,3 +1,4 @@
+import { inOneTrip } from "./one-trip";
 import { pendingMigrations } from "../../scripts/migration-plan.mjs";
 
 /** Which database backend is active. */
@@ -90,12 +91,14 @@ function createNeonSql(): Promise<Sql> {
   globalRef.__pgSqlPromise__ ??= (async () => {
     // Neon serverless driver: queries go to the pooled host over HTTPS, and
     // sessions over a websocket. Neither uses TCP 5432.
-    const { neonPool } = await import("../../scripts/neon-pool.mjs");
+    const { neonBatch, neonPool } = await import("../../scripts/neon-pool.mjs");
     const pool = neonPool(databaseUrl as string);
-    return toSql(async <T>(text: string, params: unknown[]) => {
+    const single: Run = async <T>(text: string, params: unknown[]) => {
       const res = await pool.query(text, params);
       return res.rows.map((row) => normalizeRow<T>(row));
-    });
+    };
+    const batch = neonBatch(databaseUrl as string);
+    return toSql(inOneTrip(single, async (list) => (await batch(list)).map((rows) => rows.map((row) => normalizeRow(row)))));
   })().catch((err) => {
     globalRef.__pgSqlPromise__ = undefined;
     throw err;

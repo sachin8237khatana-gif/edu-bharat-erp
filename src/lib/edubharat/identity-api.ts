@@ -44,20 +44,23 @@ export const claimOrg = createServerFn({ method: "POST" })
     const role = ["student", "parent", "teacher", "school", "platform", "driver"].includes(String(body?.role))
       ? String(body.role)
       : "";
-    return { orgCode: parseOrgCode(String(body?.orgCode ?? "")) || digits(String(body?.orgCode ?? ""), 6), role };
+    const lang = (input as { lang?: string })?.lang;
+    return { orgCode: parseOrgCode(String(body?.orgCode ?? "")) || digits(String(body?.orgCode ?? ""), 6), role, lang: lang === "hi" || lang === "en" ? lang : null };
   })
   .handler(async ({ context, data }) => {
     const sql = await getSql();
-    const admin = await isAdmin(sql, context.userId);
     if (!data.orgCode) {
+      const admin = await isAdmin(sql, context.userId);
       if (admin) {
         await sql`update profiles set active_role = ${"platform"} where user_id = ${context.userId}`;
         return { ok: true as const, role: "platform" };
       }
-      const owned = await sql<{ id: string }>`select id from schools where owner_user_id = ${context.userId}`;
-      const membership = await sql<{ school_id: string; role: string }>`
-        select school_id, role from memberships where user_id = ${context.userId}
-      `;
+      const [owned, membership] = await Promise.all([
+        sql<{ id: string }>`select id from schools where owner_user_id = ${context.userId}`,
+        sql<{ school_id: string; role: string }>`
+          select school_id, role from memberships where user_id = ${context.userId}
+        `,
+      ]);
       const ids = new Set<string>([...owned.map((row) => row.id), ...membership.map((row) => row.school_id)]);
       if (ids.size > 1) throw new Error("Enter the 6-digit organization ID. This account is on more than one campus.");
       if (ids.size === 1) {
@@ -73,13 +76,13 @@ export const claimOrg = createServerFn({ method: "POST" })
       await sql`update profiles set active_role = ${"school"} where user_id = ${context.userId}`;
       return { ok: true as const, role: "school" };
     }
-    const school = await sql<Row>`select id, is_live from schools where org_code = ${data.orgCode}`;
+    const [school, owned, membership] = await Promise.all([
+      sql<Row>`select id, is_live from schools where org_code = ${data.orgCode}`,
+      sql`select id from schools where org_code = ${data.orgCode} and owner_user_id = ${context.userId}`,
+      sql<{ role: string }>`select m.role from memberships m join schools s on s.id = m.school_id where s.org_code = ${data.orgCode} and m.user_id = ${context.userId}`,
+    ]);
     if (!school[0] || school[0].is_live !== true) throw new Error("No live school found for this Organization ID.");
     const schoolId = String(school[0].id);
-    const owned = await sql`select id from schools where id = ${schoolId} and owner_user_id = ${context.userId}`;
-    const membership = await sql<{ role: string }>`
-      select role from memberships where school_id = ${schoolId} and user_id = ${context.userId}
-    `;
     const roles = new Set(membership.map((row) => row.role));
     if (owned[0]) roles.add("school");
     if (!roles.size) throw new Error("This account is not on that campus.");
@@ -88,7 +91,7 @@ export const claimOrg = createServerFn({ method: "POST" })
     if (data.role && (roles.has(data.role) || (data.role === "school" && owned[0]))) role = data.role;
     if (!role) throw new Error("This account is not on that campus.");
     await sql`
-      update profiles set active_school_id = ${schoolId}, active_role = ${role}
+      update profiles set active_school_id = ${schoolId}, active_role = ${role}, language = coalesce(${data.lang}, language)
       where user_id = ${context.userId}
     `;
     return { ok: true as const, role };

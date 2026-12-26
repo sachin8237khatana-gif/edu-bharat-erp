@@ -558,14 +558,16 @@ export const aiDesk = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const sql = await getSql();
     if (!(await admin(sql, context.userId))) throw new Error("Only a platform admin can open AI settings");
-    const providers = await sql<Row>`
-      select id, provider_name, key_hint, base_url, is_active, priority from ai_providers order by priority
-    `;
-    const models = await sql<Row>`select provider_id, model_name, alias, priority, is_active from ai_models`;
-    const usage = await sql<Row>`
-      select school_id, model_used, count(*)::int as calls, coalesce(sum(tokens), 0)::int as tokens
-      from ai_usage_logs group by school_id, model_used order by calls desc limit 30
-    `;
+    const [providers, models, usage] = await Promise.all([
+      sql<Row>`
+        select id, provider_name, key_hint, base_url, is_active, priority from ai_providers order by priority
+      `,
+      sql<Row>`select provider_id, model_name, alias, priority, is_active from ai_models`,
+      sql<Row>`
+        select school_id, model_used, count(*)::int as calls, coalesce(sum(tokens), 0)::int as tokens
+        from ai_usage_logs group by school_id, model_used order by calls desc limit 30
+      `,
+    ]);
     return {
       canStoreKeys: canStoreKeys(),
       providers: providers.map((row) => ({

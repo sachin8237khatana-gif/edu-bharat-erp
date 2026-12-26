@@ -1,5 +1,5 @@
 import ws from "ws";
-import { neonConfig, Pool } from "@neondatabase/serverless";
+import { neon, neonConfig, Pool } from "@neondatabase/serverless";
 
 neonConfig.webSocketConstructor = ws;
 // Pool.query uses HTTPS to the Neon pooler. Sessions (auth, migrations) use
@@ -15,6 +15,14 @@ export function neonConnectionString(raw) {
   } catch {
     return raw;
   }
+}
+
+/** Many statements in one HTTPS request, run in order in one transaction. */
+/** @param {string} connectionString */
+export function neonBatch(connectionString) {
+  const run = neon(neonConnectionString(connectionString));
+  /** @param {{ text: string; params: unknown[] }[]} list @returns {Promise<Record<string, unknown>[][]>} */
+  return (list) => run.transaction(list.map((item) => run.query(item.text, item.params)));
 }
 
 /** @param {string} connectionString @param {Record<string, unknown>} [options] */

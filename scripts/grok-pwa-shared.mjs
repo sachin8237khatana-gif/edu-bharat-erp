@@ -246,7 +246,7 @@ export function grokExtensionsHeadTags(projectId = readGrokProjectId()) {
   tags.push(
     `<script src="${GROK_EXTENSIONS_SCRIPT_SRC}"${
       projectId ? ` data-project-id="${id}"` : ""
-    } defer></script>`,
+    } defer async></script>`, // async: a slow or blocked host must not hold back the app's own script
   );
   return tags;
 }

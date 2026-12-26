@@ -1,6 +1,6 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { BookOpen, CalendarDays, Clock, GraduationCap, KeyRound, Languages, MapPin, MessageCircle, Phone, X } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { authClient } from "@/lib/auth/client";
 import { perform } from "@/lib/edubharat/api";
 import { codeCheck, codeSend, newPassword, schoolDoor, studentCheck, studentEmail, studentPassword } from "@/lib/edubharat/entry-api";
@@ -10,7 +10,9 @@ import { resolveTeacher } from "@/lib/edubharat/platform-api";
 import { sitePhoto } from "@/lib/edubharat/studio-api";
 import { Face, Scene, type Who } from "./art";
 import { Btn, Field, Pick } from "./bits";
+import { clearDrafts, useDraft } from "./login-draft";
 import { chosenLang, LangSwitch, type useSay } from "./public";
+import { dropSavedWorkspace } from "./saved-workspace";
 import { useBusyPlain } from "./use-plain";
 import { PlaceTile } from "./place-tile";
 import { toast } from "./words";
@@ -27,14 +29,14 @@ async function closeAgain() {
 function useDoor(door: Door, say: Speech) {
   const { busy, run } = useBusyPlain();
   const enter = async (role: Who) => {
-    await claimOrg({ data: { orgCode: door.orgCode, role } });
-    const language = chosenLang();
-    if (language) await perform({ data: { type: "profile", language } }).catch(() => undefined);
+    await claimOrg({ data: { orgCode: door.orgCode, role, lang: chosenLang() } });
+    clearDrafts();
+    dropSavedWorkspace();
     window.location.assign("/app");
   };
   const go = (job: () => Promise<unknown>) => run(async () => { try { await job(); } catch (error) { await closeAgain(); throw error; } });
   const password = async (email: string, plain: string) => {
-    const { error } = await authClient.signIn.email({ email, password: plain, callbackURL: "/app" });
+    const { error } = await authClient.signIn.email({ email, password: plain });
     if (error) throw new Error(error.status === 401 ? say.t("The ID, mobile or password is wrong.", "आईडी, मोबाइल या पासवर्ड ग़लत है।") : error.message || "Could not sign in.");
   };
   return { busy, run, go, enter, password };
@@ -67,6 +69,8 @@ const big = "min-h-13 w-full text-lg";
 function StaffLogin({ door, say, role }: { door: Door; say: Speech; role: "school" | "teacher" | "driver" }) {
   const { t } = say;
   const { busy, go, enter, password } = useDoor(door, say);
+  const [typed, setTyped] = useDraft(`${door.orgCode}:${role}:who`, "");
+  const id = { name: "who", value: typed, onChange: (event: ChangeEvent<HTMLInputElement>) => setTyped(event.target.value), required: true, autoComplete: "username" };
   return (
     <form className="grid gap-3" onSubmit={(event) => {
       event.preventDefault();
@@ -78,7 +82,7 @@ function StaffLogin({ door, say, role }: { door: Door; say: Speech; role: "schoo
         await enter(role);
       });
     }}>
-      {role === "school" ? <Field label={t("Email", "ईमेल")} name="who" type="email" required autoComplete="username" /> : <Field label={role === "teacher" ? "Teacher ID" : "Driver ID"} name="who" required autoComplete="username" placeholder={role === "teacher" ? "T0142" : "D0142"} />}
+      {role === "school" ? <Field label={t("Email", "ईमेल")} type="email" {...id} /> : <Field label={role === "teacher" ? "Teacher ID" : "Driver ID"} {...id} placeholder={role === "teacher" ? "T0142" : "D0142"} />}
       <Secret say={say} />
       <Btn type="submit" disabled={busy} className={big}>{busy ? t("Please wait…", "थोड़ा रुकें…") : t("Sign in", "खोलें")}</Btn>
       <p className="text-sm text-muted">{role === "school" ? t("Forgot the password? Edu Bharat support can give this office a new one.", "पासवर्ड भूल गए? Edu Bharat से नया पासवर्ड मिल सकता है।") : t("The office gives this ID and a first password. Forgot it? The office can give a new one.", "यह आईडी और पहला पासवर्ड दफ़्तर देता है। भूल गए तो दफ़्तर से नया लें।")}</p>
@@ -92,9 +96,10 @@ function StaffLogin({ door, say, role }: { door: Door; say: Speech; role: "schoo
 function CodeLogin({ door, say, role }: { door: Door; say: Speech; role: "student" | "parent" }) {
   const { t, hi, lang } = say;
   const { busy, go, enter, run } = useDoor(door, say);
-  const [who, setWho] = useState("");
-  const [klass, setKlass] = useState("");
-  const [sent, setSent] = useState<{ id: string; tail: string } | null>(null);
+  // Reading the code means leaving for WhatsApp, so the page must still be waiting for it afterwards.
+  const [who, setWho] = useDraft(`${door.orgCode}:${role}:who`, "");
+  const [klass, setKlass] = useDraft(`${door.orgCode}:${role}:class`, "");
+  const [sent, setSent] = useDraft<{ id: string; tail: string } | null>(`${door.orgCode}:${role}:sent`, null);
   const [inside, setInside] = useState(false);
   const ask = () => go(async () => setSent(await codeSend({ data: { orgCode: door.orgCode, role, who, classLabel: klass, lang } })));
   if (inside) {
@@ -122,7 +127,7 @@ function CodeLogin({ door, say, role }: { door: Door; say: Speech; role: "studen
         <p>{hi ? <>WhatsApp पर कोड भेजा है, मोबाइल के आख़िरी अंक <strong>{sent.tail}</strong>.</> : <>The code went on WhatsApp to the mobile ending <strong>{sent.tail}</strong>.</>}</p>
         <Field label={t("6-digit code", "6 अंकों का कोड")} name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} required autoFocus />
         <Btn type="submit" disabled={busy} className={big}>{busy ? t("Please wait…", "थोड़ा रुकें…") : t("Open", "खोलें")}</Btn>
-        <Btn kind="ghost" disabled={busy} onClick={() => void ask()}>{t("Send it again", "फिर से भेजें")}</Btn>
+        <div className="grid grid-cols-2 gap-2"><Btn kind="ghost" disabled={busy} onClick={() => void ask()}>{t("Send it again", "फिर से भेजें")}</Btn><Btn kind="ghost" disabled={busy} onClick={() => setSent(null)}>{role === "student" ? t("Change the number", "नंबर बदलें") : t("Change the mobile", "मोबाइल बदलें")}</Btn></div>
       </form>
     );
   }
@@ -149,6 +154,7 @@ function ClassAndNumber({ door, say, klass, setKlass, number, setNumber }: { doo
 function SchoolCode({ door, say, role }: { door: Door; say: Speech; role: "student" | "parent" }) {
   const { t } = say;
   const { busy, go, enter, password } = useDoor(door, say);
+  const [mobile, setMobile] = useDraft(`${door.orgCode}:${role}:mobile`, "");
   return (
     <form className="grid gap-3" onSubmit={(event) => {
       event.preventDefault();
@@ -160,7 +166,7 @@ function SchoolCode({ door, say, role }: { door: Door; say: Speech; role: "stude
         await enter(role);
       });
     }}>
-      <Field label={t("Mobile written at the school", "स्कूल में लिखा मोबाइल")} name="phone" inputMode="tel" required autoComplete="tel" />
+      <Field label={t("Mobile written at the school", "स्कूल में लिखा मोबाइल")} name="phone" value={mobile} onChange={(event) => setMobile(event.target.value)} inputMode="tel" required autoComplete="tel" />
       <Field label={t("Code from the school", "स्कूल का कोड")} name="code" required autoComplete="one-time-code" autoCapitalize="characters" />
       <Secret say={say} fresh label={t("Make your password", "नया पासवर्ड बनाएँ")} />
       <Btn type="submit" disabled={busy} className={big}>{busy ? t("Please wait…", "थोड़ा रुकें…") : t("Save password and open", "पासवर्ड सहेजें और खोलें")}</Btn>
@@ -171,10 +177,10 @@ function SchoolCode({ door, say, role }: { door: Door; say: Speech; role: "stude
 
 function StudentLogin({ door, say }: { door: Door; say: Speech }) {
   const { t, hi } = say;
-  const [way, setWay] = useState<"first" | "password" | "code" | "school">("first");
+  const [way, setWay] = useDraft<"first" | "password" | "code" | "school">(`${door.orgCode}:student:way`, "first");
   const { busy, go, enter, password } = useDoor(door, say);
-  const [klass, setKlass] = useState("");
-  const [number, setNumber] = useState("");
+  const [klass, setKlass] = useDraft(`${door.orgCode}:student:class`, "");
+  const [number, setNumber] = useDraft(`${door.orgCode}:student:who`, "");
   const [ready, setReady] = useState<{ ticket: string; name: string; register: string } | null>(null);
   const wait = t("Please wait…", "थोड़ा रुकें…");
   return (
@@ -214,7 +220,7 @@ function StudentLogin({ door, say }: { door: Door; say: Speech }) {
           const [register, plain] = [value(event, "register"), value(event, "password")];
           void go(async () => { const { email } = await studentEmail({ data: { orgCode: door.orgCode, register, password: plain } }); await password(email, plain); await enter("student"); });
         }}>
-          <Field label={t("Register number", "रजिस्टर नंबर")} name="register" required defaultValue={number} autoComplete="username" autoCapitalize="characters" />
+          <Field label={t("Register number", "रजिस्टर नंबर")} name="register" required value={number} onChange={(event) => setNumber(event.target.value)} autoComplete="username" autoCapitalize="characters" />
           <Secret say={say} />
           <Btn type="submit" disabled={busy} className={big}>{busy ? wait : t("Open my desk", "खोलें")}</Btn>
           <p className="text-sm text-muted">{door.otp ? t("Forgot it? Use the WhatsApp code.", "भूल गए? WhatsApp कोड से खोलें।") : t("Forgot it? Ask the office for a new code.", "भूल गए? दफ़्तर से नया कोड लें।")}</p>
@@ -232,7 +238,8 @@ function OtherWay({ onClick, say }: { onClick: () => void; say: Speech }) {
 
 function ParentLogin({ door, say }: { door: Door; say: Speech }) {
   const { t } = say;
-  const [way, setWay] = useState<"password" | "code" | "school">(door.otp ? "code" : "password");
+  const [way, setWay] = useDraft<"password" | "code" | "school">(`${door.orgCode}:parent:way`, door.otp ? "code" : "password");
+  const [mobile, setMobile] = useDraft(`${door.orgCode}:parent:mobile`, "");
   const { busy, go, enter, password } = useDoor(door, say);
   return (
     <div className="grid gap-4">
@@ -243,7 +250,7 @@ function ParentLogin({ door, say }: { door: Door; say: Speech }) {
           const [phone, plain] = [value(event, "phone"), value(event, "password")];
           void go(async () => { const { email } = await familyEmail({ data: { orgCode: door.orgCode, phone, role: "parent", password: plain } }); await password(email, plain); await enter("parent"); });
         }}>
-          <Field label={t("Mobile written at the school", "स्कूल में लिखा मोबाइल")} name="phone" inputMode="tel" required autoComplete="username" />
+          <Field label={t("Mobile written at the school", "स्कूल में लिखा मोबाइल")} name="phone" value={mobile} onChange={(event) => setMobile(event.target.value)} inputMode="tel" required autoComplete="username" />
           <Secret say={say} />
           <Btn type="submit" disabled={busy} className={big}>{busy ? t("Please wait…", "थोड़ा रुकें…") : t("Open", "खोलें")}</Btn>
         </form>
@@ -258,9 +265,11 @@ function ParentLogin({ door, say }: { door: Door; say: Speech }) {
 const listed = (text: string) => text.split("\n").map((line) => line.trim()).filter(Boolean);
 
 /** The school's own page after its Organization ID: its picture and name, a door for each kind of person, then what the school wrote about itself. */
-export function SchoolFront({ door, say, onChange }: { door: Door; say: Speech; onChange: () => void }) {
+export function SchoolFront({ door, say, role, onRole, onChange }: { door: Door; say: Speech; role: Who | null; onRole: (next: Who | null) => void; onChange: () => void }) {
   const { t, hi } = say;
-  const [role, setRole] = useState<Who | null>(null);
+  // The workspace is fetched while the person types, so it is already on the phone when they sign in.
+  const router = useRouter();
+  useEffect(() => { if (role) void router.preloadRoute({ to: "/app" }).catch(() => undefined); }, [role, router]);
   const [view, setView] = useState<{ title: string; image: string } | null>(null);
   const page = door.page;
   const cover = page?.photos[0];
@@ -272,7 +281,7 @@ export function SchoolFront({ door, say, onChange }: { door: Door; say: Speech; 
     { id: "school", title: t("Principal and office", "प्रधानाचार्य और दफ़्तर"), hint: t("Email", "ईमेल"), on: true },
     { id: "driver", title: t("Driver", "चालक"), hint: "Driver ID", on: door.roles.driver },
   ];
-  const chosen = people.find((item) => item.id === role);
+  const chosen = people.find((item) => item.id === role && item.on);
   const facts = ([[GraduationCap, t("Board", "बोर्ड"), door.board], [Languages, t("Medium", "माध्यम"), t(door.medium, door.medium === "Hindi" ? "हिंदी" : door.medium === "English" ? "अंग्रेज़ी" : door.medium)], [CalendarDays, t("Session", "सत्र"), door.year], [Clock, t("Timings", "समय"), page?.timings ?? ""]] as const).filter(([, , text]) => text);
   const block = (title: string, body: ReactNode) => <section className="mt-3 rounded-card bg-surface p-5 shadow-lift"><h2 className="text-xl">{title}</h2>{body}</section>;
   return (
@@ -299,7 +308,7 @@ export function SchoolFront({ door, say, onChange }: { door: Door; say: Speech; 
               <h2 className="text-xl">{t("Who are you?", "आप कौन हैं?")}</h2>
               <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-4">
                 {people.filter((item) => item.on).map((item, index, all) => (
-                  <button key={item.id} type="button" onClick={() => setRole(item.id)} className={`flex flex-col items-center rounded-card border border-line bg-surface px-2 py-3.5 text-center transition active:scale-[0.97] ${index === all.length - 1 && all.length % 2 ? "col-span-2 md:col-span-1" : ""}`}>
+                  <button key={item.id} type="button" onClick={() => onRole(item.id)} className={`flex flex-col items-center rounded-card border border-line bg-surface px-2 py-3.5 text-center transition active:scale-[0.97] ${index === all.length - 1 && all.length % 2 ? "col-span-2 md:col-span-1" : ""}`}>
                     <Face who={item.id} className="h-20 w-20" />
                     <span className="mt-2 block text-lg leading-tight font-semibold">{item.title}</span><span className="block text-sm text-muted">{item.hint}</span>
                   </button>
@@ -311,7 +320,7 @@ export function SchoolFront({ door, say, onChange }: { door: Door; say: Speech; 
               <div className="mb-4 flex items-center gap-3">
                 <Face who={chosen.id} className="h-14 w-14" />
                 <h2 className="flex-1 text-xl leading-tight">{chosen.title}</h2>
-                <button type="button" onClick={() => setRole(null)} className="min-h-11 shrink-0 font-semibold text-blue">{t("Change", "बदलें")}</button>
+                <button type="button" onClick={() => onRole(null)} className="min-h-11 shrink-0 font-semibold text-blue">{t("Change", "बदलें")}</button>
               </div>
               {chosen.id === "student" ? <StudentLogin door={door} say={say} /> : chosen.id === "parent" ? <ParentLogin door={door} say={say} /> : <StaffLogin key={chosen.id} door={door} say={say} role={chosen.id} />}
             </>

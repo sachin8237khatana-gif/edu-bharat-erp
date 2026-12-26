@@ -1,10 +1,10 @@
 import { ExternalLink } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { blankSite, mapLink, type Site } from "@/lib/edubharat/studio";
 import { saveSite, siteDesk } from "@/lib/edubharat/studio-api";
 import { Area, Badge, Btn, Card, Check, Empty, Field, Fold, PageTitle, Waiting } from "./bits";
 import { useCampus } from "./provider";
-import { useBusy, useLoad, useT } from "./use-load";
+import { useBusy, useFill, useLoad, useT } from "./use-load";
 import { toast, tr } from "./words";
 
 /** The office writes the school's own web page here. Nothing is public until it presses the publish button. */
@@ -16,7 +16,7 @@ export function SiteDesk() {
   const [form, setForm] = useState<Site>(blankSite);
   const [consent, setConsent] = useState(false);
   const { busy, run } = useBusy();
-  useEffect(() => { if (data) { setForm({ ...data.site, phone: data.site.phone || data.phone }); setConsent(data.published && data.site.photos.length > 0); } }, [data]);
+  useFill(data && { site: { ...data.site, phone: data.site.phone || data.phone }, consent: data.published && data.site.photos.length > 0 }, (now) => { setForm(now.site); setConsent(now.consent); });
   if (error) return <><PageTitle title={t("School website", "स्कूल की वेबसाइट")} /><Empty>{error}</Empty></>;
   if (!data) return <Waiting label={tr("Opening the website desk")} />;
   const set = (next: Partial<Site>) => setForm({ ...form, ...next });

@@ -16,7 +16,7 @@ export function SyllabusDesk() {
   const { hi, t } = useT();
   const schoolId = school?.id ?? "";
   const { lists } = useSubjects();
-  const { data, error, reload } = useLoad(schoolId, () => syllabus({ data: { schoolId } }));
+  const { data, error, reload } = useLoad(schoolId, () => syllabus({ data: { schoolId } }), "syllabus");
   const { busy, run } = useBusy();
   const [label, setLabel] = useState("*");
   const [subject, setSubject] = useState("");
@@ -66,7 +66,7 @@ export function DoubtsDesk() {
 function MyDoubts() {
   const { learner } = useCampus();
   const { hi, t } = useT();
-  const { data, error, reload } = useLoad(learner?.id ?? "", () => myDoubts({ data: {} }));
+  const { data, error, reload } = useLoad(learner?.id ?? "", () => myDoubts({ data: {} }), "myDoubts");
   const { busy, run } = useBusy();
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
@@ -95,7 +95,7 @@ function TeacherDoubts() {
   const { school } = useCampus();
   const { hi, t } = useT();
   const schoolId = school?.id ?? "";
-  const { data, error, reload } = useLoad(schoolId, () => doubtDesk({ data: { schoolId } }));
+  const { data, error, reload } = useLoad(schoolId, () => doubtDesk({ data: { schoolId } }), "doubtDesk");
   if (error) return <Empty>{error}</Empty>;
   if (!data) return <Waiting label={t("Opening questions", "सवाल खुल रहे हैं")} />;
   const open = data.filter((row) => !row.answer);

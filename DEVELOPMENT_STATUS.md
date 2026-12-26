@@ -8,7 +8,7 @@ Web platform for students, parents, teachers, school offices and the platform te
 - A teacher workspace does not receive salary or the other office tables.
 - A parent workspace only receives the child whose `guardian_user_id` is that login. A student workspace only receives the child whose `linked_user_id` is that login. Homework, quizzes, and planner writes use that same student link. The school desk still sees every child.
 - A parent or student invite must name one child. Accepting it sets that one link and does not replace a child who is already linked to someone else. The code expires in 7 days and works once.
-- Production Postgres uses the Neon serverless driver on port 443 (pooled HTTPS for queries, websocket for sessions and migrations). Do not put `DATABASE_URL` in the repo. Set it in the host's environment, using the Neon pooled connection string.
+- Production Postgres uses the Neon serverless driver on port 443 (pooled HTTPS for queries and sign-in, a websocket only for migrations and transactions). Do not put `DATABASE_URL` in the repo. Set it in the host's environment, using the Neon pooled connection string.
 - Invite codes are 20 characters, expire after 7 days, work once, and are not written into the audit log.
 - Message sender is the server role. Quiz and planner writes require the same student link as homework.
 - On a hosted database the first signup is a normal school account, not a platform admin. The preview still gives the first account the sample campus.
@@ -154,3 +154,17 @@ Open the campus, switch the workspace to School, then use People (scanner and ch
 - One attendance tap changes one mark and does not load the school again.
 - The sums behind the principal's report read the register once. The older form could take minutes on a fresh table.
 - A teacher's phone is no longer sent any fee rows, or homework and exams of classes the office did not give them.
+
+## Stable login and speed
+
+- The session is asked again each time a person returns to the tab. Only the first answer may show a waiting page; before, every check for a signed-out person took the login form away with everything typed in it. A failed check is not treated as signed out.
+- The school and the kind of person are in the address (`/login?org=482931&as=teacher`), so the phone's back button and a reload land in the right place. The typed ID, mobile, class and the waiting WhatsApp code screen are kept in the tab's session storage for 20 minutes and removed after sign-in. A password or a code is never stored. See `login-draft.ts`.
+- `HoldPlace` undoes only a step back that the phone makes within 1.5 seconds of returning to the app. It no longer sends anyone from the first page or the login page to an old desk. The installed app opens on the last screen, or on the desk when this phone is signed in.
+- The saved copy of the workspace belongs to one login (`eb-ws-v2`) and is removed on sign out and at every new sign-in. The app opens with it at once and brings it up to date.
+- Attendance shows on the tap. `MarkLine` tells the server behind it, one mark at a time for each child; a refused mark goes back to the last saved one.
+- Database: statements asked for in the same instant go to Neon in one HTTPS request (`one-trip.ts`). A refused statement does not take the others with it. Reads are tried once more after a broken connection, writes are not. Better Auth uses the same HTTPS way (`neon-dialect.ts`) and opens no websocket.
+- `buildWorkspace` asks in two rounds: what belongs to the login, then what belongs to its schools. Salaries, expenses, leave, stock, documents and messages are not read for it any more; the desks that show them ask for them.
+- Each desk is a separate file (`later.tsx`). The first file for `/app` went from 770 KB to about 105 KB. The rest is fetched quietly after the first screen, not when the phone is saving data. `useLoad(key, load, name)` shows the last list at once and refreshes it; the memory is kept apart by login, desk, school and child, and is not used where the answer fills a form.
+- Pages without personal data are kept at Vercel's edge for 10 minutes (`server/middleware/edge-cache.ts`). Personal data is always asked for from the browser afterwards.
+- The build reads the place of the database from the host name in `DATABASE_URL` and puts the Vercel functions in the same city (`db-region.ts`). An unknown host leaves the project's own setting. Platform desk, AI control, "Speed of the app" measures it on the live site.
+- Measured with 1,000 children and 60 ms for each trip to a stand-in database, not on the live site: sign in to home 4.0 s before, 0.9 to 1.4 s after; opening the app again 3.2 s before, 1.2 s after; one attendance tap 1.2 s before, at once after.

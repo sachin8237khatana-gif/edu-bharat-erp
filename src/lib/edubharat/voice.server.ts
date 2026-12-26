@@ -41,28 +41,29 @@ async function placeCall(number: string, fileId: string): Promise<{ status: Call
 
 async function voiceGate(): Promise<{ status: CallStatus; fileId: string } | { status: "ready"; fileId: string }> {
   const sql = await getSql();
-  const row = (await sql<{ enabled: boolean; paused_until: string | null; file_id: string }>`
-    select enabled, paused_until::text as paused_until, file_id from voice_switch where id = ${"default"}
-  `)[0];
+  const [[row], keys] = await Promise.all([
+    sql<{ enabled: boolean; paused_until: string | null; file_id: string }>`select enabled, paused_until::text as paused_until, file_id from voice_switch where id = ${"default"}`,
+    serviceKeys(sql),
+  ]);
   const enabled = row ? row.enabled === true : false;
   const pausedUntil = row?.paused_until ? String(row.paused_until).slice(0, 10) : "";
   const today = new Date().toISOString().slice(0, 10);
   if (!enabled) return { status: "off", fileId: "" };
   if (pausedUntil && pausedUntil >= today) return { status: "paused", fileId: "" };
   const fileId = (row?.file_id || process.env.FAST2SMS_VOICE_FILE_ID || "").trim();
-  if (!(await serviceKeys(sql)).FAST2SMS_API_KEY || !fileId) return { status: "not_configured", fileId: "" };
+  if (!keys.FAST2SMS_API_KEY || !fileId) return { status: "not_configured", fileId: "" };
   return { status: "ready", fileId };
 }
 
 async function schoolChoice(schoolId: string) {
   const sql = await getSql();
-  const row = (await sql<{ calls_enabled: boolean; messages_enabled: boolean }>`
-    select calls_enabled, messages_enabled from school_notify where school_id = ${schoolId}
-  `)[0];
-  const off = await offFeatures(sql, schoolId);
+  const [[row], off, [school], { isDemo }] = await Promise.all([
+    sql<{ calls_enabled: boolean; messages_enabled: boolean }>`select calls_enabled, messages_enabled from school_notify where school_id = ${schoolId}`,
+    offFeatures(sql, schoolId),
+    sql<Row>`select sample, is_demo, phone from schools where id = ${schoolId}`,
+    import("./whatsapp.server"),
+  ]);
   // A demo school's numbers are made up and may belong to strangers.
-  const { isDemo } = await import("./whatsapp.server");
-  const school = (await sql<Row>`select sample, is_demo, phone from schools where id = ${schoolId}`)[0];
   if (!school || isDemo(school)) return { calls: false, messages: false };
   return { calls: row?.calls_enabled === true && !off.includes("calls"), messages: row?.messages_enabled === true && !off.includes("sms") };
 }
@@ -278,10 +279,12 @@ export async function schoolUsage(userId: string, schoolId: string) {
   if (role !== "school" && role !== "teacher") throw new Error("Open the school desk.");
   const sql = await getSql();
   const choice = await schoolChoice(schoolId);
-  const bill = (await sql<Row>`
-    select calls, messages, whatsapp, amount_paise from school_usage_bills where school_id = ${schoolId} and day = current_date
-  `)[0];
-  const rate = (await sql<Row>`select call_paise, message_paise from voice_switch where id = ${"default"}`)[0];
+  const [[bill], [rate]] = await Promise.all([
+    sql<Row>`
+      select calls, messages, whatsapp, amount_paise from school_usage_bills where school_id = ${schoolId} and day = current_date
+    `,
+    sql<Row>`select call_paise, message_paise from voice_switch where id = ${"default"}`,
+  ]);
   return {
     callsEnabled: choice.calls,
     messagesEnabled: choice.messages,

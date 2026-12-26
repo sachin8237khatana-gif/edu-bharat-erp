@@ -29,7 +29,7 @@ export function LiveDesk() {
   const { hi, t } = useT();
   const schoolId = school?.id ?? "";
   const home = family(ws.profile.activeRole);
-  const { data, error, reload } = useLoad(schoolId, () => liveList({ data: { schoolId } }));
+  const { data, error, reload } = useLoad(schoolId, () => liveList({ data: { schoolId } }), "liveList");
   const { busy, run } = useBusy();
   useEffect(() => { const timer = setInterval(() => { if (!document.hidden) void reload(); }, 60_000); return () => clearInterval(timer); }, [reload]);
   const now = data?.filter((row) => row.status === "live") ?? [];
@@ -115,7 +115,7 @@ function TeachSlides({ row, schoolId, onDone }: { row: Awaited<ReturnType<typeof
   const { setSection } = useCampus();
   const { t } = useT();
   const { busy, run } = useBusy();
-  const { data } = useLoad(`${schoolId}-${row.classLabel}`, () => lessonShelf({ data: { schoolId } }));
+  const { data } = useLoad(`${schoolId}-${row.classLabel}`, () => lessonShelf({ data: { schoolId } }), "lessonShelf");
   const decks = data?.decks.filter((deck) => deck.classLabel === row.classLabel) ?? [];
   const [deckId, setDeckId] = useState(row.deckId);
   const [show, setShow] = useState<{ slides: Slide[]; theme: Theme; start: number } | null>(null);
@@ -186,7 +186,7 @@ export function LeaveDesk() {
   const { hi, t } = useT();
   const schoolId = school?.id ?? "";
   const role = ws.profile.activeRole;
-  const { data, error, reload } = useLoad(schoolId, () => leaveList({ data: { schoolId } }));
+  const { data, error, reload } = useLoad(schoolId, () => leaveList({ data: { schoolId } }), "leaveList");
   const [from, setFrom] = useState(ws.today);
   const [to, setTo] = useState(ws.today);
   const [reason, setReason] = useState("");
@@ -235,7 +235,7 @@ export function ExamsDesk() {
   const labels = useClasses();
   const [klass, setKlass] = useState(labels[0]!);
   const [childId, setChildId] = useState(learner?.id ?? "");
-  const { data, error, reload } = useLoad(schoolId, () => examList({ data: { schoolId } }));
+  const { data, error, reload } = useLoad(schoolId, () => examList({ data: { schoolId } }), "examList");
   const { busy, run } = useBusy();
   const rows = data?.filter((row) => (home || row.classLabel === klass) && row.day >= ws.today) ?? [];
   const pupils = ws.learners.filter((row) => row.schoolId === schoolId && row.classLabel === klass);
@@ -319,7 +319,7 @@ export function PaperDesk() {
   const { hi, t } = useT();
   const schoolId = school?.id ?? "";
   const labels = useClasses();
-  const { data, error, reload } = useLoad(schoolId, () => paperList({ data: { schoolId } }));
+  const { data, error, reload } = useLoad(schoolId, () => paperList({ data: { schoolId } }), "paperList");
   const [form, setForm] = useState({ classLabel: labels.includes("10") ? "10" : labels[0]!, subject: "", topics: "", marks: "40", minutes: "90", lang: ws.profile.language as "en" | "hi", level: "mixed", answers: true });
   const [paper, setPaper] = useState<{ id: string; title: string; body: string } | null>(null);
   const { busy, run } = useBusy();
@@ -378,7 +378,7 @@ export function PhotosDesk() {
   const { hi, t } = useT();
   const qc = useQueryClient();
   const schoolId = school?.id ?? "";
-  const { data, error, reload } = useLoad(schoolId, () => photoList({ data: { schoolId } }));
+  const { data, error, reload } = useLoad(schoolId, () => photoList({ data: { schoolId } }), "photoList");
   const [title, setTitle] = useState("");
   const [view, setView] = useState<{ id: string; title: string; image: string } | null>(null);
   const { busy, run } = useBusy();

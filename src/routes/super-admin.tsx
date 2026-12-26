@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { authClient, signOut } from "@/lib/auth/client";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Mark } from "@/components/edu/bits";
+import { dropSavedWorkspace } from "@/components/edu/saved-workspace";
 import { DemoPanel } from "@/components/edu/demo-panel";
 import { perform } from "@/lib/edubharat/api";
 import { addSchool, approveSchool, openOwnerAccount, rejectSchool, setSchoolLive, superAdminHome } from "@/lib/edubharat/platform-api";
@@ -49,7 +50,7 @@ function SuperAdmin() {
           <button type="button" className="min-h-11 text-sm font-semibold text-blue" onClick={() => void signOut().then(() => window.location.assign("/super-admin"))}>{tr("Sign out")}</button>
         </div>
         <p className="mt-2 text-sm text-muted">{tr("Approve a school, issue its Organization ID, and turn the public card on or off.")}</p>
-        {home ? <button type="button" className="mt-4 flex min-h-16 w-full items-center justify-between gap-3 rounded-card bg-navy px-4 text-left font-semibold text-white" onClick={() => void perform({ data: { type: "profile", activeRole: "platform" } }).then(() => window.location.assign("/app?section=ai")).catch((openError: unknown) => toast.error(openError instanceof Error ? openError.message : "Could not open"))}><span><span className="block text-lg">{tr("Open the control room")}</span><span className="text-sm font-normal text-white/85">{tr("AI, calling and WhatsApp keys, school boards, features and notices")}</span></span><span aria-hidden>›</span></button> : null}
+        {home ? <button type="button" className="mt-4 flex min-h-16 w-full items-center justify-between gap-3 rounded-card bg-navy px-4 text-left font-semibold text-white" onClick={() => void perform({ data: { type: "profile", activeRole: "platform" } }).then(() => { dropSavedWorkspace(); window.location.assign("/app?section=ai"); }).catch((openError: unknown) => toast.error(openError instanceof Error ? openError.message : "Could not open"))}><span><span className="block text-lg">{tr("Open the control room")}</span><span className="text-sm font-normal text-white/85">{tr("AI, calling and WhatsApp keys, school boards, features and notices")}</span></span><span aria-hidden>›</span></button> : null}
         {error ? <p className="mt-4 rounded-xl bg-yellow-tint p-4 text-sm">{tr("{0} Set SUPER_ADMIN_EMAIL on the host to the owner’s email, then sign in again.", error)}</p> : null}
         {opened ? <Slip opened={opened} /> : null}
         {home ? (
@@ -106,7 +107,6 @@ function Gate() {
     const { error } = await authClient.signIn.email({
       email: String(form.get("email") ?? "").trim(),
       password: String(form.get("password") ?? ""),
-      callbackURL: "/super-admin",
     });
     setBusy(false);
     if (error) toast.error(error.message || "Email or password is wrong.");
@@ -121,7 +121,7 @@ function Gate() {
     setBusy(true);
     try {
       await openOwnerAccount({ data: { email, password, name: "Platform owner" } });
-      const { error } = await authClient.signIn.email({ email, password, callbackURL: "/super-admin" });
+      const { error } = await authClient.signIn.email({ email, password });
       if (error) toast.error(error.message || "The owner account was created, but sign-in failed.");
       else window.location.assign("/super-admin");
     } catch (createError) {

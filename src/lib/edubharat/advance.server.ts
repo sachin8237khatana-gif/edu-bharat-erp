@@ -58,12 +58,14 @@ export async function hallTicket(userId: string, schoolId: string, learnerId: st
   if (!learner) throw new Error("Student not found.");
   const family = String(learner.guardian_user_id) === userId || String(learner.linked_user_id) === userId;
   if (role !== "school" && role !== "teacher" && !family) throw new Error("This hall ticket is not yours.");
-  const school = (await sql<Row>`select name from schools where id = ${schoolId}`)[0];
-  const exams = await sql<Row>`
-    select title, subject, max_marks from assessments
-    where school_id = ${schoolId} and class_label = ${String(learner.class_label)}
-    order by subject, title
-  `;
+  const [[school], exams] = await Promise.all([
+    sql<Row>`select name from schools where id = ${schoolId}`,
+    sql<Row>`
+      select title, subject, max_marks from assessments
+      where school_id = ${schoolId} and class_label = ${String(learner.class_label)}
+      order by subject, title
+    `,
+  ]);
   return {
     school: String(school?.name ?? ""),
     name: String(learner.name),
@@ -77,21 +79,23 @@ export async function hallTicket(userId: string, schoolId: string, learnerId: st
 export async function cashBook(userId: string, schoolId: string) {
   if (await memberRole(userId, schoolId) !== "school") throw new Error("Only the school office can see the cash book.");
   const sql = await getSql();
-  const fees = await sql<{ n: number }>`
-    select coalesce(sum(amount_paise), 0)::bigint as n from fee_invoices
-    where school_id = ${schoolId} and status = ${"paid"} and paid_on >= date_trunc('month', current_date)::date
-  `;
-  const spent = await sql<{ n: number }>`
-    select coalesce(sum(amount_paise), 0)::bigint as n from expenses
-    where school_id = ${schoolId} and spent_on >= date_trunc('month', current_date)::date
-  `;
-  const receipts = await sql<Row>`
-    select l.name, f.title, f.amount_paise, f.receipt_no, f.paid_on::text as paid_on
-    from fee_invoices f join learners l on l.id = f.learner_id
-    where f.school_id = ${schoolId} and f.status = ${"paid"}
-    order by f.paid_on desc nulls last
-    limit 30
-  `;
+  const [fees, spent, receipts] = await Promise.all([
+    sql<{ n: number }>`
+      select coalesce(sum(amount_paise), 0)::bigint as n from fee_invoices
+      where school_id = ${schoolId} and status = ${"paid"} and paid_on >= date_trunc('month', current_date)::date
+    `,
+    sql<{ n: number }>`
+      select coalesce(sum(amount_paise), 0)::bigint as n from expenses
+      where school_id = ${schoolId} and spent_on >= date_trunc('month', current_date)::date
+    `,
+    sql<Row>`
+      select l.name, f.title, f.amount_paise, f.receipt_no, f.paid_on::text as paid_on
+      from fee_invoices f join learners l on l.id = f.learner_id
+      where f.school_id = ${schoolId} and f.status = ${"paid"}
+      order by f.paid_on desc nulls last
+      limit 30
+    `,
+  ]);
   return {
     feePaise: Number(fees[0]?.n ?? 0),
     expensePaise: Number(spent[0]?.n ?? 0),
@@ -150,15 +154,17 @@ export async function dutyBoard(userId: string, schoolId: string, classLabel: st
   await office(userId, schoolId);
   const label = classLabel.trim().slice(0, 8);
   const sql = await getSql();
-  const slots = await sql<Row>`
-    select period_no, subject, teacher_name from timetable_slots
-    where school_id = ${schoolId} and class_label = ${label} and (weekday is null or weekday = extract(isodow from current_date)::int)
-    order by period_no
-  `;
-  const swaps = await sql<Row>`
-    select period_no, absent_name, substitute_name, subject from substitutions
-    where school_id = ${schoolId} and class_label = ${label} and day = current_date
-  `;
+  const [slots, swaps] = await Promise.all([
+    sql<Row>`
+      select period_no, subject, teacher_name from timetable_slots
+      where school_id = ${schoolId} and class_label = ${label} and (weekday is null or weekday = extract(isodow from current_date)::int)
+      order by period_no
+    `,
+    sql<Row>`
+      select period_no, absent_name, substitute_name, subject from substitutions
+      where school_id = ${schoolId} and class_label = ${label} and day = current_date
+    `,
+  ]);
   const taken = new Set(slots.map((row) => Number(row.period_no)));
   return {
     slots: slots.map((row) => ({ period: Number(row.period_no), subject: String(row.subject), teacher: String(row.teacher_name) })),

@@ -12,6 +12,8 @@ const school = z.object({ schoolId: id });
 const origin = z.string().url().max(200).transform((value) => new URL(value).origin);
 
 /* Super admin */
+export const speedCheck = createServerFn({ method: "GET" }).middleware([authMiddleware])
+  .handler(async ({ context }) => (await import("./control.server")).speedCheck(context.userId));
 export const controlHome = createServerFn({ method: "GET" }).middleware([authMiddleware])
   .handler(async ({ context }) => (await import("./control.server")).controlHome(context.userId));
 export const saveServiceKey = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator(z.object({ name: id, value: z.string().max(800) }))

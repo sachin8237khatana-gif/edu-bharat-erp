@@ -137,7 +137,7 @@ export function CardsDesk() {
   const schoolId = school?.id ?? "";
   const labels = [...new Set(ws.learners.filter((row) => row.schoolId === schoolId).map((row) => row.classLabel))].sort(classSort);
   const [klass, setKlass] = useState(labels[0] ?? "");
-  const { data, error, reload } = useLoad(`${schoolId}-${klass}`, () => idCards({ data: { schoolId, classLabel: klass } }));
+  const { data, error, reload } = useLoad(`${schoolId}-${klass}`, () => idCards({ data: { schoolId, classLabel: klass } }), "idCards");
   const [codes, setCodes] = useState<Record<string, string>>({});
   useEffect(() => {
     let live = true;

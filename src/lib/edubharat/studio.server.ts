@@ -186,8 +186,11 @@ export async function openOmr(userId: string, input: { schoolId: string; id: str
 }
 
 async function rescore(sql: Sql, testId: string) {
-  const test = (await sql<Row>`select answer_key, right_marks, minus_part from omr_tests where id = ${testId}`)[0]!;
-  const rows = await sql<Row>`select learner_id, answers from omr_sheets where test_id = ${testId} and answers is not null`;
+  const [testFound, rows] = await Promise.all([
+    sql<Row>`select answer_key, right_marks, minus_part from omr_tests where id = ${testId}`,
+    sql<Row>`select learner_id, answers from omr_sheets where test_id = ${testId} and answers is not null`,
+  ]);
+  const test = testFound[0]!;
   if (!rows.length) return;
   const scored = rows.map((row) => ({ learner: String(row.learner_id), score: scoreOf(String(row.answers), String(test.answer_key), count(test.right_marks), Number(test.minus_part)).score }));
   await sql.query("update omr_sheets s set score = x.score from jsonb_to_recordset($2::jsonb) as x(learner text, score numeric) where s.test_id = $1 and s.learner_id = x.learner", [testId, JSON.stringify(scored)]);
@@ -242,8 +245,10 @@ export async function removeOmr(userId: string, input: { schoolId: string; id: s
 
 export async function siteDesk(userId: string, schoolId: string) {
   const { sql, school } = await officeOf(userId, schoolId);
-  const row = (await sql<Row>`select published, body from school_sites where school_id = ${schoolId}`)[0];
-  const photos = await sql<Row>`select id, title, thumb from school_photos where school_id = ${schoolId} and kind = ${"gallery"} order by created_at desc limit 60`;
+  const [[row], photos] = await Promise.all([
+    sql<Row>`select published, body from school_sites where school_id = ${schoolId}`,
+    sql<Row>`select id, title, thumb from school_photos where school_id = ${schoolId} and kind = ${"gallery"} order by created_at desc limit 60`,
+  ]);
   return {
     site: readSite(String(row?.body ?? "")), published: row?.published === true, live: school.is_live === true && Boolean(school.org_code), org: formatOrgCode(String(school.org_code ?? "")), phone: String(school.phone ?? ""),
     photos: photos.map((photo) => ({ id: String(photo.id), title: String(photo.title), thumb: String(photo.thumb) })),

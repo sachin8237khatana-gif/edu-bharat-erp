@@ -22,7 +22,7 @@ export function OmrDesk() {
   const [open, setOpen] = useState("");
   const [form, setForm] = useState({ title: "", subject: "", classLabel: labels.at(-1) ?? "", questions: "30", right: "1", minus: "0" });
   const { busy, run } = useBusy();
-  const { data, error, reload } = useLoad(schoolId, () => omrList({ data: { schoolId } }));
+  const { data, error, reload } = useLoad(schoolId, () => omrList({ data: { schoolId } }), "omrList");
   if (open) return <OmrTest id={open} onBack={() => { setOpen(""); void reload(); }} />;
   return (
     <div>

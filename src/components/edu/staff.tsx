@@ -25,7 +25,7 @@ export function StaffDesk() {
   const [edit, setEdit] = useState<Person | "new" | null>(null);
   const [issued, setIssued] = useState<Issued | null>(null);
   const qc = useQueryClient();
-  const { data, error, reload } = useLoad(`${schoolId}-${month}`, () => staffDesk({ data: { schoolId, month } }));
+  const { data, error, reload } = useLoad(`${schoolId}-${month}`, () => staffDesk({ data: { schoolId, month } }), "staffDesk");
   const refresh = async () => { await reload(); await qc.invalidateQueries({ queryKey: ["ws"] }); };
   const waiting = data?.leaves.filter((row) => row.status === "pending").length ?? 0;
   return (

@@ -257,8 +257,10 @@ export async function postEverywhere(userId: string, input: { schoolId: string; 
 export async function sendAgain(userId: string, input: { schoolId: string; postId: string; socialId: string; origin: string }) {
   const { sql, school } = await officeOf(userId, input.schoolId, { write: true });
   if (school.is_demo === true) throw new Error("This is the demo school, so nothing is posted from here. In your own school this works.");
-  const post = (await sql<Row>`select id, body, image from social_posts where id = ${input.postId} and school_id = ${input.schoolId}`)[0];
-  const account = (await sql<Row>`select id, kind, account_id, name, link, secret from school_social where id = ${input.socialId} and school_id = ${input.schoolId} and secret <> ''`)[0];
+  const [[post], [account]] = await Promise.all([
+    sql<Row>`select id, body, image from social_posts where id = ${input.postId} and school_id = ${input.schoolId}`,
+    sql<Row>`select id, kind, account_id, name, link, secret from school_social where id = ${input.socialId} and school_id = ${input.schoolId} and secret <> ''`,
+  ]);
   if (!post || !account) throw new Error("This account is not connected any more.");
   const why = cannotSend(account.kind as PostKind, String(post.body), Boolean(post.image));
   if (why) throw new Error(why);

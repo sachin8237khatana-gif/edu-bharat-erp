@@ -14,16 +14,24 @@ export function text(value: unknown, max: number): string {
 export const day = (value: unknown) => String(value ?? "").slice(0, 10);
 export const count = (value: unknown) => Number(value ?? 0);
 
-async function openSchool(sql: Sql, schoolId: string, need: Need) {
-  const school = (await sql<Row>`select *, trial_ends_on::text as trial_text from schools where id = ${schoolId}`)[0];
+/** Asked together with the question of who is calling, so a desk opens in one trip to the database. */
+async function askSchool(sql: Sql, schoolId: string, need: Need) {
+  const [rows, [now], off] = await Promise.all([
+    sql<Row>`select *, trial_ends_on::text as trial_text from schools where id = ${schoolId}`,
+    sql<{ d: string }>`select (now() at time zone 'Asia/Kolkata')::date::text as d`,
+    need.feature ? offFeatures(sql, schoolId) : Promise.resolve<string[]>([]),
+  ]);
+  return { school: rows[0], today: now!.d, off };
+}
+
+function openSchool({ school, today, off }: Awaited<ReturnType<typeof askSchool>>, need: Need) {
   if (!school) throw new Error("School not found.");
   if (need.write) {
-    const today = (await sql<{ d: string }>`select (now() at time zone 'Asia/Kolkata')::date::text as d`)[0]!.d;
     if (!writesAllowed(String(school.status), school.trial_text ? day(school.trial_text) : null, today)) {
       throw new Error(school.status === "suspended" ? "This campus is suspended." : "This campus trial has ended. New records are paused until the plan is renewed.");
     }
   }
-  if (need.feature && (await offFeatures(sql, schoolId)).includes(need.feature)) {
+  if (need.feature && off.includes(need.feature)) {
     throw new Error(`${FEATURE_NAMES[need.feature][0]} is switched off for this school by Edu Bharat.`);
   }
   return school;
@@ -32,30 +40,38 @@ async function openSchool(sql: Sql, schoolId: string, need: Need) {
 /** The school office only. Membership is read from the database for this exact school, never from the browser. */
 export async function officeOf(userId: string, schoolId: string, need: Need = {}) {
   const sql = await getSql();
-  const mine = await sql`
-    select 1 as ok from schools where id = ${schoolId} and owner_user_id = ${userId}
-    union all
-    select 1 from memberships where school_id = ${schoolId} and user_id = ${userId} and role = ${"school"}
-  `;
+  const [mine, asked] = await Promise.all([
+    sql`
+      select 1 as ok from schools where id = ${schoolId} and owner_user_id = ${userId}
+      union all
+      select 1 from memberships where school_id = ${schoolId} and user_id = ${userId} and role = ${"school"}
+    `,
+    askSchool(sql, schoolId, need),
+  ]);
   if (!mine[0]) throw new Error("Only this school's office can open this.");
-  return { sql, school: await openSchool(sql, schoolId, need) };
+  return { sql, school: openSchool(asked, need) };
 }
 
 /** The office, or a teacher of this school. sees() is true for the classes this login may open. */
 export async function staffOf(userId: string, schoolId: string, need: Need = {}) {
   const sql = await getSql();
-  const roles = (await sql<{ role: string }>`
-    select ${"school"} as role from schools where id = ${schoolId} and owner_user_id = ${userId}
-    union all
-    select role from memberships where school_id = ${schoolId} and user_id = ${userId}
-  `).map((row) => row.role);
+  const [found, mine, asked] = await Promise.all([
+    sql<{ role: string }>`
+      select ${"school"} as role from schools where id = ${schoolId} and owner_user_id = ${userId}
+      union all
+      select role from memberships where school_id = ${schoolId} and user_id = ${userId}
+    `,
+    sql<{ assigned_classes: string }>`select assigned_classes from staff where school_id = ${schoolId} and user_id = ${userId}`,
+    askSchool(sql, schoolId, need),
+  ]);
+  const roles = found.map((row) => row.role);
   // The demo login holds every role at once. While it is open as a teacher, it is a teacher and not the office.
-  const acting = roles.includes("school") && roles.includes("teacher") && (await sql`select 1 as ok from schools where id = ${schoolId} and is_demo = true`)[0] && (await demoRole(sql, userId)) === "teacher";
+  const acting = roles.includes("school") && roles.includes("teacher") && asked.school?.is_demo === true && (await demoRole(sql, userId)) === "teacher";
   const office = roles.includes("school") && !acting;
   if (!office && !roles.includes("teacher")) throw new Error("Only this school's office or teachers can open this.");
-  const staff = office ? null : (await sql<{ assigned_classes: string }>`select assigned_classes from staff where school_id = ${schoolId} and user_id = ${userId}`)[0];
+  const staff = office ? null : mine[0];
   const sees = (label: string) => office || teacherSeesClass(String(staff?.assigned_classes ?? "*"), label);
-  return { sql, office, sees, school: await openSchool(sql, schoolId, need) };
+  return { sql, office, sees, school: openSchool(asked, need) };
 }
 
 /** The one child that is open on a parent or student login. The link is checked again on every call. */
@@ -69,7 +85,7 @@ export async function childOf(userId: string, need: Need = {}) {
     [String(profile?.active_learner_id ?? ""), String(profile?.active_school_id ?? ""), userId],
   ))[0];
   if (!learner) throw new Error("No child is linked to this login.");
-  const school = await openSchool(sql, String(learner.school_id), need);
+  const school = openSchool(await askSchool(sql, String(learner.school_id), need), need);
   return { sql, role: role as "parent" | "student", learner, learnerId: String(learner.id), schoolId: String(learner.school_id), classLabel: String(learner.class_label), school };
 }
 

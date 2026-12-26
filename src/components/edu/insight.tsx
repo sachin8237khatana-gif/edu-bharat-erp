@@ -77,7 +77,7 @@ function Numbers({ span, onChild }: { span: Span; onChild: (id: string) => void 
   const [at, setAt] = useState("");
   const [klass, setKlass] = useState("");
   const labels = [...new Set(ws.learners.filter((row) => row.schoolId === schoolId).map((row) => row.classLabel))].sort(classSort);
-  const { data, error, reload } = useLoad(`insight-${schoolId}-${span}-${at}-${klass}`, () => insight({ data: { schoolId, span, at, classLabel: klass } }));
+  const { data, error, reload } = useLoad(`insight-${schoolId}-${span}-${at}-${klass}`, () => insight({ data: { schoolId, span, at, classLabel: klass } }), "insight");
   const now = data?.at ?? at;
   const last = data ? (span === "month" ? data.today.slice(0, 7) : data.today) : "";
   const arrow = "grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-line bg-surface disabled:opacity-40";
@@ -267,7 +267,7 @@ function Reports({ onChild }: { onChild: (id: string) => void }) {
   const { school } = useCampus();
   const { hi, t } = useT();
   const schoolId = school?.id ?? "";
-  const { data, error, reload } = useLoad(`reports-${schoolId}`, () => reportList({ data: { schoolId } }));
+  const { data, error, reload } = useLoad(`reports-${schoolId}`, () => reportList({ data: { schoolId } }), "reportList");
   const { busy, run } = useBusy();
   const [open, setOpen] = useState("");
   if (error) return <Empty>{error}</Empty>;
@@ -332,7 +332,7 @@ function ChildFile({ id }: { id: string }) {
   const { school } = useCampus();
   const { hi, t } = useT();
   const schoolId = school?.id ?? "";
-  const { data, error } = useLoad(`file-${id}`, () => childFile({ data: { schoolId, learnerId: id } }));
+  const { data, error } = useLoad(`file-${id}`, () => childFile({ data: { schoolId, learnerId: id } }), "childFile");
   const [month, setMonth] = useState("");
   if (error) return <Empty>{error}</Empty>;
   if (!data) return <Waiting label={t("Opening the profile", "प्रोफ़ाइल खुल रही है")} />;
@@ -428,7 +428,7 @@ export function FamilyCards() {
   const { hi, t } = useT();
   const schoolId = school?.id ?? "";
   const many = ws.profile.activeRole === "parent" && ws.learners.filter((row) => row.schoolId === schoolId).length > 1;
-  const { data } = useLoad(`family-${schoolId}-${many}`, async () => (many ? family({ data: { schoolId } }) : []));
+  const { data } = useLoad(`family-${schoolId}-${many}`, async () => (many ? family({ data: { schoolId } }) : []), "family");
   if (!many || !data || data.length < 2) return null;
   const due = data.reduce((sum, row) => sum + row.due, 0);
   const day = { present: ["green", t("Present today", "आज उपस्थित")], late: ["yellow", t("Late today", "आज देर से")], absent: ["red", t("Absent today", "आज अनुपस्थित")] } as const;

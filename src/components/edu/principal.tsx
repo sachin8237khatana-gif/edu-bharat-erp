@@ -1,31 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ChartPie, ClipboardList, IdCard, Images, Landmark, type LucideIcon, NotebookText, Phone, Share2, Video } from "lucide-react";
+import { ChartPie, ClipboardList, IdCard, Images, Landmark, NotebookText, Phone, Share2, Video } from "lucide-react";
 import { useState } from "react";
 import { absenceNote, absenceReport, batchDesk, principalHome, promotePreview, promoteSchool, removeBatch, saveBatch, setBatchMember, undoPromotion } from "@/lib/edubharat/power-api";
 import { classSort, percent, weekday } from "@/lib/edubharat/power";
 import { whatsAppLink } from "@/lib/edubharat/office";
 import { markBulk } from "@/lib/edubharat/office-api";
-import { Badge, Btn, Card, Check, Empty, Field, Fold, IconTile, Monogram, PageTitle, rupees, SectionTitle, shortDay, Stat, Tabs, Waiting } from "./bits";
+import { Badge, Btn, Card, Check, Empty, Field, Fold, Monogram, PageTitle, rupees, SectionTitle, shortDay, Stat, Tabs, Waiting } from "./bits";
 import { ChildSheet } from "./insight";
-import { hueOf } from "./nav";
 import { useCampus } from "./provider";
+import { Tiles } from "./tiles";
 import { fail, useBusy, useLoad, useT } from "./use-load";
 import { toast, tr } from "./words";
-
-/** Shortcuts drawn like a phone's own app icons: one colour, one picture and one or two words each. */
-export function Tiles({ items }: { items: { id: string; label: string; icon: LucideIcon; note?: string }[] }) {
-  const { setSection } = useCampus();
-  return (
-    <div className="my-3 grid grid-cols-4 gap-x-1 gap-y-3 rounded-card bg-surface px-2 py-4 shadow-lift lg:grid-cols-8">
-      {items.map(({ id, label, icon, note }) => (
-        <button key={id} type="button" onClick={() => setSection(id)} className="flex min-w-0 flex-col items-center gap-1.5 rounded-xl text-center transition active:scale-[0.94]">
-          <IconTile icon={icon} hue={hueOf(id)} className="h-14 w-14 rounded-[1.1rem]" />
-          <span className="text-[0.85rem] leading-[1.2] font-medium break-words">{label}{note ? <span className="block text-muted">{note}</span> : null}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /** The principal's first look: what is waiting for a yes, the money, the shortcuts, then the day's attendance. */
 export function PrincipalHome() {
@@ -33,7 +18,7 @@ export function PrincipalHome() {
   const { hi, t } = useT();
   const off = ws.offFeatures ?? [];
   const [who, setWho] = useState("");
-  const { data, error, reload } = useLoad(`home-${school?.id}`, () => principalHome({ data: { schoolId: school!.id } }));
+  const { data, error, reload } = useLoad(`home-${school?.id}`, () => principalHome({ data: { schoolId: school!.id } }), "principalHome");
   if (error) return <Empty action={<Btn kind="line" onClick={() => void reload()}>{t("Try again", "फिर कोशिश करें")}</Btn>}>{error}</Empty>;
   if (!data) return <Waiting label={tr("Opening today's school")} />;
   const rate = percent(data.present + data.late, data.marked);
@@ -136,7 +121,7 @@ export function AbsenceDesk() {
   const [who, setWho] = useState("");
   const schoolId = school?.id ?? "";
   const labels = [...new Set(ws.learners.filter((row) => row.schoolId === schoolId).map((row) => row.classLabel))].sort(classSort);
-  const { data, error } = useLoad(`${schoolId}-${days}-${klass}`, () => absenceReport({ data: { schoolId, days: Number(days), classLabel: klass } }));
+  const { data, error } = useLoad(`${schoolId}-${days}-${klass}`, () => absenceReport({ data: { schoolId, days: Number(days), classLabel: klass } }), "absenceReport");
   const rows = data?.students.filter((row) => row.absent > 0) ?? [];
   const worst = Math.max(1, ...rows.map((row) => row.absent));
   const phoneOf = (id: string) => ws.learners.find((row) => row.id === id)?.guardianPhone ?? "";
@@ -259,7 +244,7 @@ export function BatchDesk() {
   const { t } = useT();
   const qc = useQueryClient();
   const schoolId = school?.id ?? "";
-  const { data, error, reload } = useLoad(schoolId, () => batchDesk({ data: { schoolId } }));
+  const { data, error, reload } = useLoad(schoolId, () => batchDesk({ data: { schoolId } }), "batchDesk");
   const { busy, run } = useBusy();
   const [find, setFind] = useState("");
   if (error) return <Empty>{error}</Empty>;

@@ -35,16 +35,20 @@ async function miss(sql: Sql, keys: [string, number][]) {
 
 /** Everything a visitor sees after typing the Organization ID: the school, its public page if there is one, and its logins. */
 export async function schoolDoor(orgCode: string) {
-  const { lookupOrg } = await import("./platform-api.server");
-  const card = await lookupOrg(orgCode);
-  const sql = await getSql();
-  const school = await liveSchool(sql, orgCode);
-  const page = await (await import("./studio.server")).openSite(card.orgCode);
-  const row = (await sql<Row>`select board_id, medium, academic_year from schools where id = ${school.id}`)[0]!;
-  const classes = (await sql<{ c: string }>`select distinct class_label as c from learners where school_id = ${school.id}`).map((item) => item.c).sort(classSort);
-  const { otpReady } = await import("./whatsapp.server");
+  const [{ lookupOrg }, { openSite }, { otpReady }, { socialLinks }, sql] = await Promise.all([import("./platform-api.server"), import("./studio.server"), import("./whatsapp.server"), import("./social.server"), getSql()]);
+  const inside = async () => {
+    const school = await liveSchool(sql, orgCode);
+    return Promise.all([
+      sql<Row>`select board_id, medium, academic_year from schools where id = ${school.id}`,
+      sql<{ c: string }>`select distinct class_label as c from learners where school_id = ${school.id}`,
+      socialLinks(sql, school.id),
+    ]);
+  };
+  const [card, [[found], labels, social], page, otp] = await Promise.all([lookupOrg(orgCode), inside(), openSite(orgCode), otpReady(sql, "hi")]);
+  const row = found!;
+  const classes = labels.map((item) => item.c).sort(classSort);
   return {
-    ...card, board: String(row.board_id ?? "").toUpperCase(), medium: String(row.medium ?? ""), year: String(row.academic_year ?? ""), classes, otp: Boolean(await otpReady(sql, "hi")), social: await (await import("./social.server")).socialLinks(sql, school.id),
+    ...card, board: String(row.board_id ?? "").toUpperCase(), medium: String(row.medium ?? ""), year: String(row.academic_year ?? ""), classes, otp: Boolean(otp), social,
     page: page ? { line: page.site.line, about: page.site.about, facilities: page.site.facilities, principal: page.site.principal, message: page.site.message, timings: page.site.timings, address: page.site.address, phone: page.site.phone, admission: page.site.admission, photos: page.photos.slice(0, 8), notices: page.notices.slice(0, 3) } : null,
   };
 }

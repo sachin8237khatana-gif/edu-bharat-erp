@@ -5,7 +5,7 @@ import { WA, WA_FOOTER, WA_KINDS, waText, type WaKind, type WaLang } from "@/lib
 import { askTemplates, checkTemplates, saveWaOwner, saveWaSchool, waAgain, waFamily, waOwner, waSchool, waTest } from "@/lib/edubharat/whatsapp-api";
 import { Badge, Btn, Card, Check, Empty, Field, Fold, PageTitle, SectionTitle, Stat, Waiting, type Tone } from "./bits";
 import { useCampus } from "./provider";
-import { useBusy, useLoad, useT } from "./use-load";
+import { useBusy, useFill, useLoad, useT } from "./use-load";
 import { toast, trLine } from "./words";
 
 /** One message drawn the way a parent sees it. */
@@ -38,7 +38,7 @@ export function WaSchoolDesk() {
   const [agreed, setAgreed] = useState(false);
   const [look, setLook] = useState<WaKind>("absent");
   const [most, setMost] = useState(12);
-  useEffect(() => { if (data) { setOff(data.off); setLang(data.lang); setAgreed(data.agreed); } }, [data]);
+  useFill(data && { off: data.off, lang: data.lang, agreed: data.agreed }, (now) => { setOff(now.off); setLang(now.lang); setAgreed(now.agreed); });
   // Reports come back from WhatsApp within seconds, so the list looks again by itself while something is on its way.
   const moving = Boolean(data && (data.today.waiting || data.list.some((row) => row.status === "sent")));
   useEffect(() => { if (!moving) return; const timer = setInterval(() => void reload(), 20_000); return () => clearInterval(timer); }, [moving, reload]);
@@ -132,7 +132,7 @@ export function WaSchoolDesk() {
 
 export function WaParentSwitch() {
   const { t } = useT();
-  const { data, reload } = useLoad("wa-family", () => waFamily({ data: {} }));
+  const { data, reload } = useLoad("wa-family", () => waFamily({ data: {} }), "waFamily");
   const { busy, run } = useBusy();
   if (!data?.school || !data.tail) return null;
   return (
@@ -176,7 +176,7 @@ export function WaOwnerDesk() {
   const [phone, setPhone] = useState("");
   const [limit, setLimit] = useState("250");
   const [rupees, setRupees] = useState("0");
-  useEffect(() => { if (data) { setLimit(String(data.wa.limit)); setRupees((data.wa.paise / 100).toString()); } }, [data]);
+  useFill(data && { limit: data.wa.limit, paise: data.wa.paise }, (now) => { setLimit(String(now.limit)); setRupees((now.paise / 100).toString()); });
   if (error) return <Empty action={<Btn kind="line" onClick={() => void reload()}>{t("Try again", "फिर कोशिश करें")}</Btn>}>{error}</Empty>;
   if (!data) return <Waiting label={t("Opening WhatsApp", "व्हाट्सऐप खुल रहा है")} />;
   const { wa } = data;

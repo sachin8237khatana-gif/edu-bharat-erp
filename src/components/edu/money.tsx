@@ -20,7 +20,7 @@ export function FeesDesk({ collected, pending }: { collected: number; pending: n
   const [tab, setTab] = useState("due");
   const [receiptId, setReceiptId] = useState("");
   const qc = useQueryClient();
-  const { data, error, reload } = useLoad(schoolId, () => feeDesk({ data: { schoolId } }));
+  const { data, error, reload } = useLoad(schoolId, () => feeDesk({ data: { schoolId } }), "feeDesk");
   if (!school) return null;
   async function receive(invoiceId: string, method: string, referenceNo: string) {
     const result = await save({ type: "fee.pay", schoolId, invoiceId, method, referenceNo });
@@ -160,7 +160,7 @@ function MakeFee({ onDone }: { onDone: () => Promise<void> }) {
   const { hi, t } = useT();
   const qc = useQueryClient();
   const schoolId = school?.id ?? "";
-  const batches = useLoad(schoolId, () => batchDesk({ data: { schoolId } })).data?.batches ?? [];
+  const batches = useLoad(schoolId, () => batchDesk({ data: { schoolId } }), "batchDesk").data?.batches ?? [];
   const labels = [...new Set(ws.learners.filter((row) => row.schoolId === schoolId).map((row) => row.classLabel))].sort(classSort);
   const [who, setWho] = useState("");
   const [title, setTitle] = useState(() => new Date(`${ws.today}T00:00:00`).toLocaleDateString("en-IN", { month: "long", year: "numeric" }) + " fee");
@@ -220,7 +220,7 @@ function OneFee({ onDone }: { onDone: () => Promise<void> }) {
 export function ParentFees() {
   const { ws, school, learner } = useCampus();
   const { hi, t } = useT();
-  const claims = useLoad(learner?.id ?? "", () => myClaims());
+  const claims = useLoad(learner?.id ?? "", () => myClaims(), "myClaims");
   if (!school || !learner) return null;
   const rows = ws.invoices.filter((row) => row.learnerId === learner.id).sort((a, b) => Number(a.status === "paid") - Number(b.status === "paid"));
   return (

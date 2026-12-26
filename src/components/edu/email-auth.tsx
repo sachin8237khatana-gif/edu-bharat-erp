@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { authClient, GROK_PROVIDERS, signIn } from "@/lib/auth/client";
 import { Btn, Field } from "./bits";
+import { dropSavedWorkspace } from "./saved-workspace";
 import { toast, tr } from "./words";
 
 function brokerHost(): boolean {
@@ -21,7 +22,7 @@ function authMessage(error: { message?: string; code?: string } | null | undefin
 
 /** Email account for the published site. Google and X stay available only where the broker works. */
 export function EmailAuth({ next }: { next: string }) {
-  const [mode, setMode] = useState<"in" | "up">("up");
+  const [mode, setMode] = useState<"in" | "up">("in");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -41,7 +42,6 @@ export function EmailAuth({ next }: { next: string }) {
           name: name.trim() || email.split("@")[0] || "Educator",
           email: email.trim(),
           password,
-          callbackURL: next,
         });
         if (error) {
           toast.error(authMessage(error, "Could not create the account"));
@@ -51,13 +51,13 @@ export function EmailAuth({ next }: { next: string }) {
         const { error } = await authClient.signIn.email({
           email: email.trim(),
           password,
-          callbackURL: next,
         });
         if (error) {
           toast.error(authMessage(error, "Could not sign in"));
           return;
         }
       }
+      dropSavedWorkspace();
       window.location.assign(next);
     } finally {
       setBusy(false);

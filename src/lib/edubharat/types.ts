@@ -201,15 +201,6 @@ export type Slot = {
   endsAt: string;
 };
 
-export type Book = {
-  id: string;
-  schoolId: string;
-  title: string;
-  author: string;
-  copies: number;
-  issuedTo: string | null;
-};
-
 export type BusLive = {
   routeId: string;
   schoolId: string;
@@ -227,60 +218,6 @@ export type RouteStop = {
   name: string;
   stops: string;
   vehicle: string;
-};
-
-export type Room = {
-  id: string;
-  schoolId: string;
-  roomNo: string;
-  capacity: number;
-  occupied: number;
-};
-
-export type Item = {
-  id: string;
-  schoolId: string;
-  name: string;
-  qty: number;
-  unit: string;
-  reorderAt: number;
-};
-
-export type Expense = {
-  id: string;
-  schoolId: string;
-  category: string;
-  amountPaise: number;
-  note: string;
-  spentOn: string;
-};
-
-export type Leave = {
-  id: string;
-  schoolId: string;
-  staffId: string;
-  fromDay: string;
-  toDay: string;
-  reason: string;
-  status: string;
-};
-
-export type Salary = {
-  id: string;
-  schoolId: string;
-  staffId: string;
-  monthLabel: string;
-  amountPaise: number;
-  status: string;
-};
-
-export type Certificate = {
-  id: string;
-  schoolId: string;
-  learnerId: string;
-  kind: string;
-  body: string;
-  issuedOn: string;
 };
 
 export type SchoolEvent = {
@@ -303,13 +240,6 @@ export type InstituteEvent = {
   createdAt: string;
 };
 
-export type Doc = {
-  id: string;
-  schoolId: string;
-  title: string;
-  note: string;
-};
-
 export type Material = {
   id: string;
   schoolId: string;
@@ -317,15 +247,6 @@ export type Material = {
   subject: string;
   title: string;
   body: string;
-};
-
-export type Message = {
-  id: string;
-  schoolId: string;
-  fromRole: string;
-  learnerId: string | null;
-  body: string;
-  createdAt: string;
 };
 
 export type Note = {
@@ -410,20 +331,11 @@ export type Workspace = {
   plans: Plan[];
   boards: Board[];
   slots: Slot[];
-  books: Book[];
   routes: RouteStop[];
   buses: BusLive[];
-  rooms: Room[];
-  items: Item[];
-  expenses: Expense[];
-  leaves: Leave[];
-  salaries: Salary[];
-  certificates: Certificate[];
   events: SchoolEvent[];
   activity: InstituteEvent[];
-  documents: Doc[];
   materials: Material[];
-  messages: Message[];
   notifications: Note[];
   audits: Audit[];
   aiTurns: AiTurn[];

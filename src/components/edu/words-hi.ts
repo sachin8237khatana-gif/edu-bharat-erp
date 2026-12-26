@@ -1191,7 +1191,7 @@ const words: Words = {
   "Papers uploaded now: {0}": "अभी अपलोड हुए काग़ज़: {0}",
   "Opening your school…": "आपका स्कूल खुल रहा है…",
   "Preparing your school…": "आपका स्कूल तैयार हो रहा है…",
-  "The school could not be opened. Check the network, then open the app again.": "स्कूल नहीं खुला। नेटवर्क देखें, फिर ऐप दोबारा खोलें।",
+  "The school could not be opened. Check the network and try again.": "स्कूल नहीं खुला। नेटवर्क देखें और फिर कोशिश करें।",
   "This could not be opened.": "यह नहीं खुल सका।",
   "present": "उपस्थित",
   "absent": "अनुपस्थित",
@@ -1529,6 +1529,17 @@ const words: Words = {
   "Lab assistant": "लैब सहायक",
   "Guard": "चौकीदार",
   "Helper": "सहायक",
+  "Speed of the app": "ऐप की रफ़्तार",
+  "{0} ms": "{0} ms",
+  "for one answer from the database": "डेटाबेस के एक जवाब में",
+  "Server: {0}. Database: {1}.": "सर्वर: {0}। डेटाबेस: {1}।",
+  "unknown": "पता नहीं",
+  "The server and the database are far apart, so every screen is slower. On Vercel open Settings, Functions, Function Regions, choose {0}, then deploy again.": "सर्वर और डेटाबेस दूर-दूर हैं, इसलिए हर स्क्रीन धीमी है। Vercel में Settings, Functions, Function Regions खोलें, {0} चुनें और दोबारा deploy करें।",
+  "The database answers slowly right now. Check again in a minute: it may have just woken up.": "डेटाबेस अभी धीरे जवाब दे रहा है। एक मिनट बाद फिर जाँचें, हो सकता है वह अभी-अभी जागा हो।",
+  "Good. The server and the database are close together.": "बढ़िया। सर्वर और डेटाबेस पास-पास हैं।",
+  "See how fast the server reaches the database, and what to change if it is slow.": "देखें कि सर्वर डेटाबेस तक कितनी जल्दी पहुँचता है, और धीमा हो तो क्या बदलना है।",
+  "Check the speed": "रफ़्तार जाँचें",
+  "The network did not answer. Check it and try again.": "नेटवर्क से जवाब नहीं आया। नेटवर्क देखें और फिर कोशिश करें।",
 };
 
 export default words;

@@ -60,7 +60,7 @@ export function PlayDesk() {
   const voice = useVoice();
   const [open, setOpen] = useState<Mode>(null);
   const [rhyme, setRhyme] = useState("");
-  const { data: stars, reload } = useLoad(learner?.id ?? "", () => kidStars());
+  const { data: stars, reload } = useLoad(learner?.id ?? "", () => kidStars(), "kidStars");
   const [extra, setExtra] = useState<Record<string, number>>({});
   if (ws.profile.activeRole === "teacher" || ws.profile.activeRole === "school") return <ClassStars />;
   const got = (item: string) => Math.max(extra[item] ?? 0, stars?.find((row) => row.item === item)?.stars ?? 0);
@@ -305,7 +305,7 @@ function ClassStars() {
   const schoolId = school?.id ?? "";
   const labels = [...new Set(ws.learners.filter((row) => row.schoolId === schoolId && isSmall(row.classLabel)).map((row) => row.classLabel))];
   const [klass, setKlass] = useState(labels[0] ?? "");
-  const { data, error } = useLoad(`${schoolId}-${klass}`, () => classStars({ data: { schoolId, classLabel: klass } }));
+  const { data, error } = useLoad(`${schoolId}-${klass}`, () => classStars({ data: { schoolId, classLabel: klass } }), "classStars");
   if (!labels.length) return <><PageTitle title={t("Little learners", "नन्हे बच्चे")} /><Empty>{t("This part is for Nursery, LKG, UKG and class 1. No child is in those classes yet.", "यह हिस्सा नर्सरी, एलकेजी, यूकेजी और कक्षा 1 के लिए है। अभी इन कक्षाओं में कोई बच्चा नहीं है।")}</Empty></>;
   return (
     <div>

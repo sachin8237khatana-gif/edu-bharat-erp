@@ -11,6 +11,11 @@ import { grokPwaPlugin } from "./scripts/grok-pwa-plugin.mjs";
 // @ts-expect-error JS plugin alongside the TS vite config
 import { appEnvPlugin } from "./scripts/app-env-plugin.mjs";
 import { isMigrationFile } from "./scripts/migration-plan.mjs";
+import { databasePlace } from "./src/lib/db-region";
+
+/** The server runs beside the database. Each screen asks the database many times, so the distance between them counts most. */
+const beside = databasePlace(process.env.DATABASE_URL)?.vercel;
+const aDay = { headers: { "cache-control": "public, max-age=86400, stale-while-revalidate=604800" } };
 
 /** The files `src/lib/db.ts` globs — same directory, same non-recursive scope. */
 function hasGlobbedMigrations(root: string): boolean {
@@ -175,6 +180,8 @@ export default defineConfig(({ command, isPreview }) => ({
             // manifest + head-tag middleware). Nitro v3 defaults serverDir to
             // false, so removing this silently unwires /?install=1 on deploys.
             serverDir: "./server",
+            ...(beside ? { vercel: { functions: { regions: [beside] } } } : {}),
+            routeRules: { "/front/**": aDay, "/photos/**": aDay, "/pdfjs/**": aDay, "/icon-180.png": aDay, "/favicon.svg": aDay },
           }),
         ]
       : []),

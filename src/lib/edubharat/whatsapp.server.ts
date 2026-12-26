@@ -56,17 +56,21 @@ async function line(sql: Sql, schoolId: string, kind: WaKind, plan: Plan): Promi
   const now = new Date();
   if (!mine || isDemo(mine) || String(mine.off_kinds).split(",").includes(kind === "corrected" ? "absent" : kind)) return 0;
   if (!writesAllowed(String(mine.status), mine.trial ? day(mine.trial) : null, indiaDay(now))) return 0;
-  if ((await setting(sql, "wa_enabled")) !== "on" || (await offFeatures(sql, schoolId)).includes("whatsapp")) return 0;
-  const approved = (await sql<{ lang: WaLang }>`select lang from wa_templates where kind = ${kind} and status = ${"APPROVED"}`).map((row) => row.lang);
+  const [on, off, templates] = await Promise.all([setting(sql, "wa_enabled"), offFeatures(sql, schoolId), sql<{ lang: WaLang }>`select lang from wa_templates where kind = ${kind} and status = ${"APPROVED"}`]);
+  if (on !== "on" || off.includes("whatsapp")) return 0;
+  const approved = templates.map((row) => row.lang);
   if (!approved.length) return 0;
 
-  const people = await sql.query<Row>(
-    `select l.id, l.name, l.class_label, l.section, l.guardian_phone, p.language as reads, p.${WA[kind].flag} as wants
-     from learners l left join profiles p on p.user_id = l.guardian_user_id
-     where l.school_id = $1 and l.sample is not true and l.id in (select jsonb_array_elements_text($2::jsonb))`,
-    [schoolId, JSON.stringify(plan.learnerIds)],
-  );
-  const stopped = new Set((await sql<{ phone: string }>`select phone from wa_optouts`).map((row) => row.phone));
+  const [people, stoppedFound] = await Promise.all([
+    sql.query<Row>(
+      `select l.id, l.name, l.class_label, l.section, l.guardian_phone, p.language as reads, p.${WA[kind].flag} as wants
+       from learners l left join profiles p on p.user_id = l.guardian_user_id
+       where l.school_id = $1 and l.sample is not true and l.id in (select jsonb_array_elements_text($2::jsonb))`,
+      [schoolId, JSON.stringify(plan.learnerIds)],
+    ),
+    sql<{ phone: string }>`select phone from wa_optouts`,
+  ]);
+  const stopped = new Set(stoppedFound.map((row) => row.phone));
   const start = waOpen(new Date(now.getTime() + (plan.waitSeconds ?? 0) * 1000));
   const ends = new Date(start.getTime() + WA[kind].hours * 3_600_000);
   const rows = people.flatMap((row) => {
@@ -258,8 +262,12 @@ export async function drain(sql: Sql): Promise<number> {
   const keys = await serviceKeys(sql);
   if (!keys.WHATSAPP_TOKEN || !keys.WHATSAPP_PHONE_ID) return 0;
   const limit = Number(await setting(sql, "wa_limit")) || 250;
-  const paise = count((await sql<Row>`select whatsapp_paise from voice_switch where id = ${"default"}`)[0]?.whatsapp_paise);
-  const today = new Set((await sql<{ phone: string }>`select distinct phone from wa_messages where accepted_at > now() - interval '24 hours'`).map((row) => row.phone));
+  const [paiseFound, todayFound] = await Promise.all([
+    sql<Row>`select whatsapp_paise from voice_switch where id = ${"default"}`,
+    sql<{ phone: string }>`select distinct phone from wa_messages where accepted_at > now() - interval '24 hours'`,
+  ]);
+  const paise = count(paiseFound[0]?.whatsapp_paise);
+  const today = new Set(todayFound.map((row) => row.phone));
   const stopAt = Date.now() + 50_000;
   let sent = 0;
   let problem = "";
@@ -344,10 +352,9 @@ const otpTemplate = (lang: WaLang) => ({
 
 /** The language the code can go in now, or null while WhatsApp is not ready for codes. */
 export async function otpReady(sql: Sql, wish: WaLang): Promise<WaLang | null> {
-  if ((await setting(sql, "wa_enabled")) !== "on") return null;
-  const keys = await serviceKeys(sql);
-  if (!keys.WHATSAPP_TOKEN || !keys.WHATSAPP_PHONE_ID) return null;
-  const langs = (await sql<{ lang: WaLang }>`select lang from wa_templates where kind = ${"otp"} and status = ${"APPROVED"}`).map((row) => row.lang);
+  const [on, keys, approved] = await Promise.all([setting(sql, "wa_enabled"), serviceKeys(sql), sql<{ lang: WaLang }>`select lang from wa_templates where kind = ${"otp"} and status = ${"APPROVED"}`]);
+  if (on !== "on" || !keys.WHATSAPP_TOKEN || !keys.WHATSAPP_PHONE_ID) return null;
+  const langs = approved.map((row) => row.lang);
   return langs.includes(wish) ? wish : langs[0] ?? null;
 }
 
@@ -474,16 +481,20 @@ export async function waOwner(userId: string) {
     await sql`insert into platform_settings (name, value) values (${"wa_verify"}, ${crypto.randomUUID().replaceAll("-", "")}) on conflict (name) do nothing`;
     verify = await setting(sql, "wa_verify");
   }
-  const known = new Map((await sql<Row>`select * from wa_templates`).map((row) => [`${row.kind}:${row.lang}`, row]));
-  const today = (await sql<Row>`
-    select count(*) filter (where accepted_at > now() - interval '24 hours')::int as sent, count(distinct phone) filter (where accepted_at > now() - interval '24 hours')::int as phones,
-      count(*) filter (where status = ${"queued"})::int as waiting, count(*) filter (where status = ${"failed"} and updated_at > now() - interval '24 hours')::int as failed from wa_messages
-  `)[0]!;
-  const schools = await sql<Row>`
-    select s.id, coalesce(nullif(s.app_display_name, ''), s.name) as name, w.enabled,
-      (select count(*) from wa_messages m where m.school_id = s.id and m.accepted_at > now() - interval '30 days' and m.status <> 'failed')::int as sent
-    from wa_schools w join schools s on s.id = w.school_id order by w.enabled desc, name limit 200
-  `;
+  const [knownFound, todayFound, schools] = await Promise.all([
+    sql<Row>`select * from wa_templates`,
+    sql<Row>`
+      select count(*) filter (where accepted_at > now() - interval '24 hours')::int as sent, count(distinct phone) filter (where accepted_at > now() - interval '24 hours')::int as phones,
+        count(*) filter (where status = ${"queued"})::int as waiting, count(*) filter (where status = ${"failed"} and updated_at > now() - interval '24 hours')::int as failed from wa_messages
+    `,
+    sql<Row>`
+      select s.id, coalesce(nullif(s.app_display_name, ''), s.name) as name, w.enabled,
+        (select count(*) from wa_messages m where m.school_id = s.id and m.accepted_at > now() - interval '30 days' and m.status <> 'failed')::int as sent
+      from wa_schools w join schools s on s.id = w.school_id order by w.enabled desc, name limit 200
+    `,
+  ]);
+  const known = new Map(knownFound.map((row) => [`${row.kind}:${row.lang}`, row]));
+  const today = todayFound[0]!;
   return {
     enabled: (await setting(sql, "wa_enabled")) === "on", limit: Number(await setting(sql, "wa_limit")) || 250,
     paise: count((await sql<Row>`select whatsapp_paise from voice_switch where id = ${"default"}`)[0]?.whatsapp_paise),
@@ -595,20 +606,27 @@ export async function waTest(userId: string, input: { phone: string; lang: WaLan
 
 export async function waSchool(userId: string, schoolId: string) {
   const { sql, school } = await officeOf(userId, schoolId);
-  const mine = (await sql<Row>`select enabled, lang, off_kinds, consent_at from wa_schools where school_id = ${schoolId}`)[0];
-  const approved = new Set((await sql<Row>`select distinct kind from wa_templates where status = ${"APPROVED"}`).map((row) => String(row.kind)));
+  const [[mine], approvedFound] = await Promise.all([
+    sql<Row>`select enabled, lang, off_kinds, consent_at from wa_schools where school_id = ${schoolId}`,
+    sql<Row>`select distinct kind from wa_templates where status = ${"APPROVED"}`,
+  ]);
+  const approved = new Set(approvedFound.map((row) => String(row.kind)));
   const today = indiaDay(new Date());
-  const tally = (await sql.query<Row>(
-    `select count(*) filter (where status in ('sent','delivered','read'))::int as sent, count(*) filter (where status in ('delivered','read'))::int as reached, count(*) filter (where status = 'read')::int as read,
-       count(*) filter (where status = 'failed')::int as failed, (select count(*) from wa_messages where school_id = $1 and status in ('queued','sending'))::int as waiting
-     from wa_messages where school_id = $1 and (created_at at time zone 'Asia/Kolkata')::date = $2::date`, [schoolId, today],
-  ))[0]!;
-  const phones = await sql<Row>`select name, class_label, guardian_phone from learners where school_id = ${schoolId} order by class_label, name`;
-  const stopped = new Set((await sql<{ phone: string }>`select phone from wa_optouts`).map((row) => row.phone));
-  const list = await sql<Row>`
-    select m.id, m.kind, m.lang, m.params, m.status, m.detail, m.phone, m.created_at::text as at, l.name from wa_messages m left join learners l on l.id = m.learner_id
-    where m.school_id = ${schoolId} order by m.created_at desc, m.id limit 80
-  `;
+  const [tallyFound, phones, stoppedFound, list] = await Promise.all([
+    sql.query<Row>(
+      `select count(*) filter (where status in ('sent','delivered','read'))::int as sent, count(*) filter (where status in ('delivered','read'))::int as reached, count(*) filter (where status = 'read')::int as read,
+         count(*) filter (where status = 'failed')::int as failed, (select count(*) from wa_messages where school_id = $1 and status in ('queued','sending'))::int as waiting
+       from wa_messages where school_id = $1 and (created_at at time zone 'Asia/Kolkata')::date = $2::date`, [schoolId, today],
+    ),
+    sql<Row>`select name, class_label, guardian_phone from learners where school_id = ${schoolId} order by class_label, name`,
+    sql<{ phone: string }>`select phone from wa_optouts`,
+    sql<Row>`
+      select m.id, m.kind, m.lang, m.params, m.status, m.detail, m.phone, m.created_at::text as at, l.name from wa_messages m left join learners l on l.id = m.learner_id
+      where m.school_id = ${schoolId} order by m.created_at desc, m.id limit 80
+    `,
+  ]);
+  const tally = tallyFound[0]!;
+  const stopped = new Set(stoppedFound.map((row) => row.phone));
   const missing = phones.filter((row) => !tenDigits(row.guardian_phone));
   return {
     demo: isDemo(school), platform: (await setting(sql, "wa_enabled")) === "on" && !(await offFeatures(sql, schoolId)).includes("whatsapp"), held: Boolean(await held(sql)),

@@ -231,7 +231,7 @@ export async function signOut(redirectTo = "/"): Promise<void> {
     clearToken: () => setBearerToken(null),
     redirect: () => {
       try {
-        localStorage.removeItem("eb-hold");
+        for (const key of ["eb-hold", "eb-ws-v1", "eb-ws-v2"]) localStorage.removeItem(key);
       } catch {
         // ignore
       }

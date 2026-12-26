@@ -167,7 +167,7 @@ export function MyWork() {
   const [to, setTo] = useState(ws.today);
   const [reason, setReason] = useState("");
   const { busy, run } = useBusy();
-  const { data, error, reload } = useLoad(schoolId, () => myWork({ data: { schoolId } }));
+  const { data, error, reload } = useLoad(schoolId, () => myWork({ data: { schoolId } }), "myWork");
   if (error) return <Empty>{error}</Empty>;
   if (!data) return <Waiting label={tr("Opening your work")} />;
   if (!data.name) return <><PageTitle title={t("My work", "मेरा काम")} /><Empty>{t("This login is not on the staff list. Ask the office to add you.", "यह लॉगिन स्टाफ़ सूची में नहीं है। दफ़्तर से जुड़वाएँ।")}</Empty></>;

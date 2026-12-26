@@ -5,9 +5,13 @@ import { EmailAuth } from "./email-auth";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { askTeacher, getWorkspace, perform } from "@/lib/edubharat/api";
 import { swapQuotes } from "@/lib/edubharat/pack";
+import { offline } from "@/lib/edubharat/offline";
+import { MarkLine } from "@/lib/edubharat/mark-line";
 import { flushPaperQueue } from "@/lib/edubharat/paper-queue";
-import type { Action, Learner, PerformResult, School, Workspace } from "@/lib/edubharat/types";
-import { Mark } from "./bits";
+import type { Action, Attendance, Learner, PerformResult, School, Workspace } from "@/lib/edubharat/types";
+import { Btn, Mark } from "./bits";
+import { writeHold } from "./hold-place";
+import { dropSavedWorkspace, readSavedWorkspace, saveWorkspace } from "./saved-workspace";
 import { toast, tr } from "./words";
 import { keepLang, LangSwitch, useSay } from "./public";
 
@@ -25,18 +29,7 @@ type Campus = {
 };
 
 const CampusContext = createContext<Campus | null>(null);
-const CACHE = "eb-ws-v1";
 const QUEUE = "eb-queue-v1";
-
-function readCache(): Workspace | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(CACHE);
-    return raw ? (JSON.parse(raw) as Workspace) : null;
-  } catch {
-    return null;
-  }
-}
 
 function readQueue(): Action[] {
   if (typeof window === "undefined") return [];
@@ -55,10 +48,14 @@ export function useCampus() {
 }
 
 export function CampusGate({ children }: { children: ReactNode }) {
-  const { user, isPending } = useCurrentUserState();
+  const { user, isPending, unsure } = useCurrentUserState();
   const say = useSay();
-  if (isPending) return <Splash line={tr("Opening your school…")} />;
-  if (!user) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  const out = !isPending && !user && !unsure;
+  useEffect(() => { if (out) dropSavedWorkspace(); }, [out]);
+  if (!ready) return <Splash line={tr("Opening your school…")} />;
+  if (out) {
     return (
       <main className="grid min-h-dvh place-items-center bg-bg px-4 py-10 text-ink">
         <div className="w-full max-w-sm rounded-card bg-surface p-5 shadow-lift">
@@ -69,48 +66,56 @@ export function CampusGate({ children }: { children: ReactNode }) {
       </main>
     );
   }
-  return <CampusProvider>{children}</CampusProvider>;
+  // The school is asked for in the same moment as the session. The server answers it only for a real session.
+  return <CampusProvider userId={user?.id ?? null}>{children}</CampusProvider>;
 }
 
-function CampusProvider({ children }: { children: ReactNode }) {
+function CampusProvider({ userId, children }: { userId: string | null; children: ReactNode }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate({ from: "/app" });
   const search = useSearch({ from: "/app" });
   const [queued, setQueued] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [fallback, setFallback] = useState<Workspace | null>(null);
-  const [cached] = useState<Workspace | null>(() => readCache());
+  const [saved] = useState(readSavedWorkspace);
+  const [marks] = useState(() => new MarkLine<PerformResult>(
+    (row) => perform({ data: { type: "attendance", schoolId: row.schoolId, learnerId: row.learnerId, day: row.day, status: row.status } }),
+    (at, row) => queryClient.setQueryData<Workspace>(["ws"], (old) => old && { ...old, attendance: [...old.attendance.filter((item) => item.learnerId !== at.learnerId || item.day !== at.day), ...(row ? [row] : [])] }),
+    offline,
+  ));
   const query = useQuery({
     queryKey: ["ws"],
-    queryFn: async () => JSON.parse(swapQuotes(await getWorkspace())) as Workspace,
-    initialData: cached ?? undefined,
-    initialDataUpdatedAt: cached ? 0 : undefined,
+    queryFn: async () => {
+      const asked = Date.now();
+      const next = JSON.parse(swapQuotes(await getWorkspace())) as Workspace;
+      return { ...next, attendance: marks.over(next.attendance, asked) };
+    },
+    initialData: saved?.ws,
+    initialDataUpdatedAt: saved ? 0 : undefined,
     staleTime: 20_000,
+    retry: 2,
+    retryDelay: (tries) => 700 * (tries + 1),
     refetchOnWindowFocus: false,
   });
+  // A copy on the phone belongs to one login. Another login never sees it.
+  const live = query.dataUpdatedAt > 0;
+  const data = live || !userId || saved?.user === userId ? query.data : undefined;
 
   useEffect(() => {
     setQueued(readQueue().length);
   }, []);
 
   useEffect(() => {
-    if (!query.data) return;
-    try {
-      const raw = JSON.stringify(query.data);
-      if (raw.length < 1_500_000) localStorage.setItem(CACHE, raw);
-    } catch {
-      // A full campus can exceed the phone's storage. The live copy still shows.
-    }
-    document.documentElement.classList.toggle("dark", query.data.profile.theme === "dark");
-  }, [query.data]);
-
-  useEffect(() => {
-    if (query.isError) setFallback(readCache());
-  }, [query.isError]);
+    if (!data) return;
+    document.documentElement.classList.toggle("dark", data.profile.theme === "dark");
+    if (!live || !userId) return;
+    // Writing a big school to the phone takes a moment, so it waits until the screen is drawn and the taps have settled.
+    const timer = setTimeout(() => saveWorkspace(userId, data), 1200);
+    return () => clearTimeout(timer);
+  }, [data, live, userId]);
 
   // The page changes language on the tap. The saved profile follows, so a slow network does not hold it back.
   const [lang, showLang] = useState<"en" | "hi" | null>(null);
-  const found = query.data ?? fallback;
+  const found = data;
   const ws = useMemo(() => (found && lang && found.profile.language !== lang ? { ...found, profile: { ...found.profile, language: lang } } : found), [found, lang]);
   function setLang(next: "en" | "hi") {
     showLang(next);
@@ -134,6 +139,7 @@ function CampusProvider({ children }: { children: ReactNode }) {
         return;
       }
     }
+    marks.settled();
     await queryClient.invalidateQueries({ queryKey: ["ws"] });
   }
 
@@ -156,24 +162,26 @@ function CampusProvider({ children }: { children: ReactNode }) {
   }, []);
 
   async function save(action: Action): Promise<PerformResult | null> {
+    const row: Attendance | null = action.type === "attendance" ? { id: `${action.learnerId}:${action.day}`, schoolId: action.schoolId, learnerId: action.learnerId, day: action.day, status: action.status } : null;
+    const known = row && (queryClient.getQueryData<Workspace>(["ws"])?.attendance.find((item) => item.learnerId === row.learnerId && item.day === row.day) ?? null);
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       const next = [...readQueue(), action];
       localStorage.setItem(QUEUE, JSON.stringify(next));
       setQueued(next.length);
+      if (row) marks.hold(row, known);
       toast("Saved on this device. It will send when you are back online.");
       return null;
     }
-    setBusy(true);
+    if (!row) setBusy(true);
     try {
+      // One tap changes one mark, at once. The whole school is not loaded again for it.
+      if (row) return await marks.tap(row, known);
       const result = await perform({ data: action });
-      if (action.type === "attendance") {
-        // One tap changes one mark. The whole school is not loaded again for it.
-        queryClient.setQueryData<Workspace>(["ws"], (old) => old && { ...old, attendance: [...old.attendance.filter((row) => row.learnerId !== action.learnerId || row.day !== action.day), { id: `${action.learnerId}:${action.day}`, schoolId: action.schoolId, learnerId: action.learnerId, day: action.day, status: action.status }] });
-      } else if (action.type !== "bus.ping") await queryClient.invalidateQueries({ queryKey: ["ws"] });
+      if (action.type !== "bus.ping") await queryClient.invalidateQueries({ queryKey: ["ws"] });
       return result;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not save";
-      if (/failed to fetch|network/i.test(message)) {
+      if (offline(error)) {
         const next = [...readQueue(), action];
         localStorage.setItem(QUEUE, JSON.stringify(next));
         setQueued(next.length);
@@ -183,7 +191,7 @@ function CampusProvider({ children }: { children: ReactNode }) {
       toast.error(message);
       return null;
     } finally {
-      setBusy(false);
+      if (!row) setBusy(false);
     }
   }
 
@@ -219,22 +227,15 @@ function CampusProvider({ children }: { children: ReactNode }) {
       node: extra?.node,
       module: extra?.module,
     };
-    try {
-      const params = new URLSearchParams();
-      params.set("section", section);
-      if (extra?.node) params.set("node", extra.node);
-      if (extra?.module) params.set("module", extra.module);
-      localStorage.setItem("eb-hold", JSON.stringify({ path: `/app?${params}`, at: Date.now() }));
-    } catch {
-      // Storage can be blocked. The URL still updates.
-    }
+    const params = new URLSearchParams({ section, ...(extra?.node ? { node: extra.node } : {}), ...(extra?.module ? { module: extra.module } : {}) });
+    writeHold(`/app?${params}`);
     // A new section is a new step, so the phone's back button returns to the last one instead of leaving the app.
     void navigate({ search: next, replace: section === search.section && !extra });
   }
 
   const school = ws?.schools.find((item) => item.id === ws.profile.activeSchoolId) ?? ws?.schools[0] ?? null;
   const learner = ws?.learners.find((item) => item.id === ws.profile.activeLearnerId) ?? ws?.learners[0] ?? null;
-  const sync: "synced" | "saved" | "queued" = queued > 0 ? "queued" : query.isError && fallback ? "saved" : "synced";
+  const sync: "synced" | "saved" | "queued" = queued > 0 ? "queued" : query.isError ? "saved" : "synced";
 
   const value = useMemo(
     () => (ws ? { ws, school, learner, busy, sync, queued, save, ask, setLang, setSection } : null),
@@ -242,19 +243,22 @@ function CampusProvider({ children }: { children: ReactNode }) {
   );
 
   if (!ws) {
-    return <Splash line={query.isError ? tr("The school could not be opened. Check the network, then open the app again.") : tr("Preparing your school…")} />;
+    return query.isError
+      ? <Splash line={tr("The school could not be opened. Check the network and try again.")}><Btn kind="ghost" className="mt-5 bg-white !text-[#17224d]" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? tr("Please wait…") : tr("Try again")}</Btn></Splash>
+      : <Splash line={tr("Preparing your school…")} />;
   }
 
   return <CampusContext.Provider value={value}>{children}</CampusContext.Provider>;
 }
 
-function Splash({ line }: { line: string }) {
+function Splash({ line, children }: { line: string; children?: ReactNode }) {
   return (
     <main className="grid min-h-dvh place-items-center bg-cover px-6 text-white">
       <div className="text-center">
         <Mark className="mx-auto h-20 w-20 rounded-[1.4rem] ring-1 ring-white/30" />
         <h1 className="mt-5 text-3xl">{tr("Edu Bharat")}</h1>
         <p role="status" className="mt-1 text-white/85">{line}</p>
+        {children}
       </div>
     </main>
   );

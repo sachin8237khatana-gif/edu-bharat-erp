@@ -110,30 +110,32 @@ async function loadFacts(sql: Sql, userId: string, schoolId: string, role: strin
       base.child = null;
       return base;
     }
-    const present = await sql<{ n: number }>`
-      select count(*)::int as n from attendance_marks
-      where school_id = ${schoolId} and learner_id = ${String(child.id)} and status = ${"present"}
-        and day >= current_date - interval '7 days'
-    `;
-    const marked = await sql<{ n: number }>`
-      select count(*)::int as n from attendance_marks
-      where school_id = ${schoolId} and learner_id = ${String(child.id)} and day >= current_date - interval '7 days'
-    `;
-    const fees = await sql<{ n: number }>`
-      select coalesce(sum(amount_paise), 0)::bigint as n from fee_invoices
-      where school_id = ${schoolId} and learner_id = ${String(child.id)} and status <> ${"paid"}
-    `;
-    const homework = await sql<Row>`
-      select title, due_on from homework
-      where school_id = ${schoolId} and class_label = ${String(child.class_label)}
-      order by due_on desc limit 5
-    `;
-    const marks = await sql<Row>`
-      select a.title, a.max_marks, s.marks from assessment_scores s
-      join assessments a on a.id = s.assessment_id
-      where s.school_id = ${schoolId} and s.learner_id = ${String(child.id)}
-      order by a.title limit 8
-    `;
+    const [present, marked, fees, homework, marks] = await Promise.all([
+      sql<{ n: number }>`
+        select count(*)::int as n from attendance_marks
+        where school_id = ${schoolId} and learner_id = ${String(child.id)} and status = ${"present"}
+          and day >= current_date - interval '7 days'
+      `,
+      sql<{ n: number }>`
+        select count(*)::int as n from attendance_marks
+        where school_id = ${schoolId} and learner_id = ${String(child.id)} and day >= current_date - interval '7 days'
+      `,
+      sql<{ n: number }>`
+        select coalesce(sum(amount_paise), 0)::bigint as n from fee_invoices
+        where school_id = ${schoolId} and learner_id = ${String(child.id)} and status <> ${"paid"}
+      `,
+      sql<Row>`
+        select title, due_on from homework
+        where school_id = ${schoolId} and class_label = ${String(child.class_label)}
+        order by due_on desc limit 5
+      `,
+      sql<Row>`
+        select a.title, a.max_marks, s.marks from assessment_scores s
+        join assessments a on a.id = s.assessment_id
+        where s.school_id = ${schoolId} and s.learner_id = ${String(child.id)}
+        order by a.title limit 8
+      `,
+    ]);
     base.child = {
       name: String(child.name),
       classLabel: String(child.class_label),
@@ -146,22 +148,24 @@ async function loadFacts(sql: Sql, userId: string, schoolId: string, role: strin
     return base;
   }
 
-  const students = await sql<{ n: number }>`select count(*)::int as n from learners where school_id = ${schoolId}`;
-  const present = await sql<{ n: number }>`
-    select count(*)::int as n from attendance_marks where school_id = ${schoolId} and day = current_date and status = ${"present"}
-  `;
-  const absent = await sql<{ n: number }>`
-    select count(*)::int as n from attendance_marks where school_id = ${schoolId} and day = current_date and status = ${"absent"}
-  `;
-  const fees = await sql<{ n: number }>`
-    select coalesce(sum(amount_paise), 0)::bigint as n from fee_invoices where school_id = ${schoolId} and status <> ${"paid"}
-  `;
-  const admissions = await sql<Row>`
-    select status, count(*)::int as n from admission_applications where school_id = ${schoolId} group by status
-  `;
-  const classes = await sql<Row>`
-    select class_label, count(*)::int as n from learners where school_id = ${schoolId} group by class_label order by class_label
-  `;
+  const [students, present, absent, fees, admissions, classes] = await Promise.all([
+    sql<{ n: number }>`select count(*)::int as n from learners where school_id = ${schoolId}`,
+    sql<{ n: number }>`
+      select count(*)::int as n from attendance_marks where school_id = ${schoolId} and day = current_date and status = ${"present"}
+    `,
+    sql<{ n: number }>`
+      select count(*)::int as n from attendance_marks where school_id = ${schoolId} and day = current_date and status = ${"absent"}
+    `,
+    sql<{ n: number }>`
+      select coalesce(sum(amount_paise), 0)::bigint as n from fee_invoices where school_id = ${schoolId} and status <> ${"paid"}
+    `,
+    sql<Row>`
+      select status, count(*)::int as n from admission_applications where school_id = ${schoolId} group by status
+    `,
+    sql<Row>`
+      select class_label, count(*)::int as n from learners where school_id = ${schoolId} group by class_label order by class_label
+    `,
+  ]);
   const weak = role === "teacher" || role === "school" || role === "owner"
     ? await sql<Row>`
         select l.name, l.class_label, round(avg(s.marks * 100.0 / nullif(a.max_marks, 0)))::int as pct
@@ -283,11 +287,13 @@ export async function governmentPack(userId: string, schoolId: string) {
   const missingPhone = learners.filter((row) => !String(row.guardian_phone || "").trim()).length;
   const byClass = new Map<string, number>();
   for (const row of learners) byClass.set(String(row.class_label), (byClass.get(String(row.class_label)) ?? 0) + 1);
-  const staff = await sql<{ n: number }>`select count(*)::int as n from staff where school_id = ${schoolId}`;
-  const history = await sql<Row>`
-    select kind, status, row_count, created_at from government_exports
-    where school_id = ${schoolId} order by created_at desc limit 8
-  `;
+  const [staff, history] = await Promise.all([
+    sql<{ n: number }>`select count(*)::int as n from staff where school_id = ${schoolId}`,
+    sql<Row>`
+      select kind, status, row_count, created_at from government_exports
+      where school_id = ${schoolId} order by created_at desc limit 8
+    `,
+  ]);
   const header = "name,class,section,roll,guardian,phone";
   const lines = learners.map((row) => [row.name, row.class_label, row.section, row.roll_no, row.guardian_name, row.guardian_phone]
     .map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`).join(","));

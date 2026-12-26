@@ -280,7 +280,7 @@ export function PrintCenter() {
   const { school, ws, learner, save } = useCampus();
   const [picked, setPicked] = useState(learner?.id ?? "");
   const child = ws.learners.find((item) => item.id === picked) ?? learner;
-  const file = useLoad(`print-${child?.id}`, async () => (school && child ? childFile({ data: { schoolId: school.id, learnerId: child.id } }) : null)).data;
+  const file = useLoad(`print-${child?.id}`, async () => (school && child ? childFile({ data: { schoolId: school.id, learnerId: child.id } }) : null), "childFile").data;
   const [code, setCode] = useState("");
   const [qr, setQr] = useState("");
   useEffect(() => {

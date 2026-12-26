@@ -80,7 +80,7 @@ export async function absenceNote(userId: string, input: { schoolId: string; day
 export async function principalHome(userId: string, schoolId: string) {
   const { sql, school } = await officeOf(userId, schoolId);
   const one = async (query: string) => (await sql.query<Row>(query, [schoolId]))[0] ?? {};
-  const [now, today, fees, waiting, trend, classes, birthdays, live] = await Promise.all([
+  const [now, today, fees, waiting, trend, classes, birthdays, live, absence] = await Promise.all([
     one(`select ${TODAY}::text as d, extract(hour from now() at time zone 'Asia/Kolkata')::int as h, $1::text as s`),
     one(`select (select count(*)::int from learners where school_id = $1) as students, count(*)::int as marked, count(*) filter (where status = 'present')::int as present,
       count(*) filter (where status = 'absent')::int as absent, count(*) filter (where status = 'late')::int as late from attendance_marks where school_id = $1 and day = ${TODAY}`),
@@ -93,8 +93,8 @@ export async function principalHome(userId: string, schoolId: string) {
       from learners l left join attendance_marks m on m.learner_id = l.id and m.day = ${TODAY} where l.school_id = $1 group by l.class_label`, [schoolId]),
     sql.query<Row>(`select name, class_label from learners where school_id = $1 and dob ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' and right(dob, 5) = to_char(${TODAY}, 'MM-DD') order by name limit 12`, [schoolId]),
     sql.query<Row>(`select count(*)::int as n from live_classes where school_id = $1 and status <> 'ended' and (starts_at at time zone 'Asia/Kolkata')::date = ${TODAY}`, [schoolId]),
+    absenceReport(userId, { schoolId, days: 30, classLabel: "" }),
   ]);
-  const absence = await absenceReport(userId, { schoolId, days: 30, classLabel: "" });
   return {
     day: day(now.d), hour: count(now.h), name: String(school.app_display_name || school.name),
     students: count(today.students), marked: count(today.marked), present: count(today.present), absent: count(today.absent), late: count(today.late),
@@ -161,8 +161,12 @@ export async function receiptShare(userId: string, input: { schoolId: string; in
   });
   const keys = await serviceKeys(sql);
   const off = await offFeatures(sql, input.schoolId);
-  const line = (await sql`select 1 as ok from wa_templates t join wa_schools w on w.school_id = ${input.schoolId} and w.enabled = true where t.kind = ${"receipt"} and t.status = ${"APPROVED"} and not (${"receipt"} = any(string_to_array(w.off_kinds, ','))) limit 1`).length > 0;
-  const went = String((await sql<{ status: string }>`select status from wa_messages where school_id = ${input.schoolId} and dedupe = ${`receipt:${input.invoiceId}`}`)[0]?.status ?? "");
+  const [lineFound, wentFound] = await Promise.all([
+    sql`select 1 as ok from wa_templates t join wa_schools w on w.school_id = ${input.schoolId} and w.enabled = true where t.kind = ${"receipt"} and t.status = ${"APPROVED"} and not (${"receipt"} = any(string_to_array(w.off_kinds, ','))) limit 1`,
+    sql<{ status: string }>`select status from wa_messages where school_id = ${input.schoolId} and dedupe = ${`receipt:${input.invoiceId}`}`,
+  ]);
+  const line = lineFound.length > 0;
+  const went = String(wentFound[0]?.status ?? "");
   return {
     path, text: body, phoneTail: digits.slice(-4), went: (went === "queued" || went === "sending" ? "waiting" : went && went !== "failed" ? "sent" : "") as "waiting" | "sent" | "",
     whatsapp: digits.length === 10 ? `https://wa.me/91${digits}?text=${encodeURIComponent(body)}` : "",
@@ -246,20 +250,22 @@ export async function myClaims(userId: string) {
 
 export async function feeDesk(userId: string, schoolId: string) {
   const { sql } = await officeOf(userId, schoolId);
-  const claims = await sql<Row>`
-    select c.id, c.invoice_id, c.reference_no, f.title, f.amount_paise, l.name, l.class_label from payment_claims c
-    join fee_invoices f on f.id = c.invoice_id join learners l on l.id = c.learner_id
-    where c.school_id = ${schoolId} and c.status = ${"pending"} order by c.created_at limit 60
-  `;
-  const dues = await sql<Row>`
-    select l.id, l.name, l.class_label, l.section, l.guardian_phone, count(*)::int as n, sum(f.amount_paise)::bigint as total, min(f.due_on)::text as due
-    from fee_invoices f join learners l on l.id = f.learner_id
-    where f.school_id = ${schoolId} and f.status <> ${"paid"} group by l.id, l.name, l.class_label, l.section, l.guardian_phone order by min(f.due_on) nulls last, total desc limit 200
-  `;
-  const paid = await sql<Row>`
-    select f.id, f.title, f.amount_paise, f.receipt_no, f.paid_on::text as paid_on, l.name, l.class_label from fee_invoices f join learners l on l.id = f.learner_id
-    where f.school_id = ${schoolId} and f.status = ${"paid"} order by f.paid_on desc nulls last, f.receipt_no limit 40
-  `;
+  const [claims, dues, paid] = await Promise.all([
+    sql<Row>`
+      select c.id, c.invoice_id, c.reference_no, f.title, f.amount_paise, l.name, l.class_label from payment_claims c
+      join fee_invoices f on f.id = c.invoice_id join learners l on l.id = c.learner_id
+      where c.school_id = ${schoolId} and c.status = ${"pending"} order by c.created_at limit 60
+    `,
+    sql<Row>`
+      select l.id, l.name, l.class_label, l.section, l.guardian_phone, count(*)::int as n, sum(f.amount_paise)::bigint as total, min(f.due_on)::text as due
+      from fee_invoices f join learners l on l.id = f.learner_id
+      where f.school_id = ${schoolId} and f.status <> ${"paid"} group by l.id, l.name, l.class_label, l.section, l.guardian_phone order by min(f.due_on) nulls last, total desc limit 200
+    `,
+    sql<Row>`
+      select f.id, f.title, f.amount_paise, f.receipt_no, f.paid_on::text as paid_on, l.name, l.class_label from fee_invoices f join learners l on l.id = f.learner_id
+      where f.school_id = ${schoolId} and f.status = ${"paid"} order by f.paid_on desc nulls last, f.receipt_no limit 40
+    `,
+  ]);
   return {
     claims: claims.map((row) => ({ id: String(row.id), invoiceId: String(row.invoice_id), reference: String(row.reference_no), title: String(row.title), amountPaise: count(row.amount_paise), name: String(row.name), classLabel: String(row.class_label) })),
     dues: dues.map((row) => ({ learnerId: String(row.id), name: String(row.name), classLabel: `${row.class_label} ${row.section ?? ""}`.trim(), phone: String(row.guardian_phone ?? ""), invoices: count(row.n), totalPaise: count(row.total), dueOn: day(row.due) })),
@@ -294,10 +300,12 @@ function govRow(row: Row): GovRow {
 export async function govDesk(userId: string, schoolId: string) {
   const { sql, school } = await officeOf(userId, schoolId);
   const rows = (await sql.query<Row>(`${GOV_SQL} order by l.class_label, l.roll_no, l.name`, [schoolId])).map(govRow).sort((a, b) => classSort(a.classLabel, b.classLabel));
-  const history = await sql<Row>`select id, kind, row_count, ack_no, created_at::text as at from government_exports where school_id = ${schoolId} order by created_at desc limit 10`;
-  const meals = (await sql.query<Row>(
-    `select count(*) filter (where l.class_label = any(array['1','2','3','4','5']))::int as primary_n, count(*) filter (where l.class_label = any(array['6','7','8']))::int as upper_n
-     from attendance_marks m join learners l on l.id = m.learner_id where m.school_id = $1 and m.day = ${TODAY} and m.status <> 'absent'`, [schoolId]))[0];
+  const [history, [meals]] = await Promise.all([
+    sql<Row>`select id, kind, row_count, ack_no, created_at::text as at from government_exports where school_id = ${schoolId} order by created_at desc limit 10`,
+    sql.query<Row>(
+      `select count(*) filter (where l.class_label = any(array['1','2','3','4','5']))::int as primary_n, count(*) filter (where l.class_label = any(array['6','7','8']))::int as upper_n
+       from attendance_marks m join learners l on l.id = m.learner_id where m.school_id = $1 and m.day = ${TODAY} and m.status <> 'absent'`, [schoolId]),
+  ]);
   return {
     udise: String(school.udise_code ?? ""), board: String(school.board_id ?? ""), rows,
     meals: { primary: count(meals?.primary_n), upper: count(meals?.upper_n) },
@@ -393,8 +401,10 @@ export async function idCards(userId: string, input: { schoolId: string; classLa
 
 export async function promotePreview(userId: string, schoolId: string) {
   const { sql, school } = await officeOf(userId, schoolId);
-  const rows = await sql<Row>`select class_label, count(*)::int as n from learners where school_id = ${schoolId} group by class_label`;
-  const last = (await sql<Row>`select id, title, created_at::text as at from promotion_log where school_id = ${schoolId} and undone = false and created_at > now() - interval '7 days' order by created_at desc limit 1`)[0];
+  const [rows, [last]] = await Promise.all([
+    sql<Row>`select class_label, count(*)::int as n from learners where school_id = ${schoolId} group by class_label`,
+    sql<Row>`select id, title, created_at::text as at from promotion_log where school_id = ${schoolId} and undone = false and created_at > now() - interval '7 days' order by created_at desc limit 1`,
+  ]);
   return {
     year: String(school.academic_year), next: nextYear(String(school.academic_year)),
     classes: rows.map((row) => ({ from: String(row.class_label), to: nextClass(String(row.class_label)) ?? "", n: count(row.n) })).sort((a, b) => classSort(a.from, b.from)),
@@ -439,11 +449,13 @@ export async function undoPromotion(userId: string, input: { schoolId: string; i
 
 export async function batchDesk(userId: string, schoolId: string) {
   const { sql, office } = await staffOf(userId, schoolId, { feature: "batches" });
-  const rows = await sql<Row>`select * from batches where school_id = ${schoolId} order by name`;
-  const members = await sql<Row>`
-    select b.batch_id, l.id, l.name, l.class_label, l.section from batch_members b join batches t on t.id = b.batch_id join learners l on l.id = b.learner_id
-    where t.school_id = ${schoolId} order by l.name
-  `;
+  const [rows, members] = await Promise.all([
+    sql<Row>`select * from batches where school_id = ${schoolId} order by name`,
+    sql<Row>`
+      select b.batch_id, l.id, l.name, l.class_label, l.section from batch_members b join batches t on t.id = b.batch_id join learners l on l.id = b.learner_id
+      where t.school_id = ${schoolId} order by l.name
+    `,
+  ]);
   return {
     office,
     batches: rows.map((row) => ({

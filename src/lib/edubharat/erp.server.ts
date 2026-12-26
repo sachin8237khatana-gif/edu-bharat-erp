@@ -94,8 +94,10 @@ export async function familyWrite(userId: string, value: string) {
 
 export async function timetable(userId: string, schoolId: string) {
   const { sql } = await officeOf(userId, schoolId);
-  const slots = await sql<Row>`select id, class_label, weekday, period_no, subject, teacher_name, staff_id, starts_at, ends_at from timetable_slots where school_id = ${schoolId} order by period_no`;
-  const staff = await sql<Row>`select id, name, subjects from staff where school_id = ${schoolId} and left_on is null and role_title <> ${"Driver"} order by name`;
+  const [slots, staff] = await Promise.all([
+    sql<Row>`select id, class_label, weekday, period_no, subject, teacher_name, staff_id, starts_at, ends_at from timetable_slots where school_id = ${schoolId} order by period_no`,
+    sql<Row>`select id, name, subjects from staff where school_id = ${schoolId} and left_on is null and role_title <> ${"Driver"} order by name`,
+  ]);
   return {
     slots: slots.map((row) => ({ classLabel: String(row.class_label), weekday: row.weekday == null ? 0 : count(row.weekday), period: count(row.period_no), subject: String(row.subject), teacher: String(row.teacher_name), staffId: String(row.staff_id ?? ""), from: String(row.starts_at), to: String(row.ends_at) })),
     staff: staff.map((row) => ({ id: String(row.id), name: String(row.name), subjects: String(row.subjects) })),
@@ -211,22 +213,24 @@ export async function staffDesk(userId: string, input: { schoolId: string; month
   const { sql } = await officeOf(userId, input.schoolId);
   if (!isMonth(input.month)) throw new Error("Choose a month.");
   const first = `${input.month}-01`;
-  const rows = await sql.query<Row>(
-    `select s.id, s.name, s.role_title, s.subjects, s.assigned_classes, s.login_id, s.phone, s.joined_on::text as joined, s.left_on::text as gone, s.monthly_paise,
-       (select status from staff_attendance a where a.staff_id = s.id and a.school_id = s.school_id and a.day = current_date limit 1) as today,
-       (select count(*)::int from staff_attendance a where a.staff_id = s.id and a.school_id = s.school_id and a.status = 'present' and a.day >= $2::date and a.day < $2::date + interval '1 month') as came,
-       (select count(*)::int from staff_attendance a where a.staff_id = s.id and a.school_id = s.school_id and a.status = 'absent' and a.day >= $2::date and a.day < $2::date + interval '1 month') as away,
-       (select count(*)::int from staff_attendance a where a.staff_id = s.id and a.school_id = s.school_id and a.status = 'absent' and a.day >= $2::date and a.day < $2::date + interval '1 month'
-          and not exists (select 1 from leave_requests r where r.staff_id = s.id and r.school_id = s.school_id and r.status = 'approved' and a.day between r.from_day and r.to_day)) as unpaid,
-       p.id as slip_id, p.gross_paise, p.amount_paise, p.status as slip_status, p.cut_note, p.paid_on::text as paid_on, p.method
-     from staff s left join salary_slips p on p.staff_id = s.id and p.school_id = s.school_id and p.month = $3
-     where s.school_id = $1 and (s.left_on is null or s.left_on >= $2::date) order by s.name`,
-    [input.schoolId, first, input.month],
-  );
-  const leaves = await sql<Row>`
-    select r.id, r.from_day::text as a, r.to_day::text as b, r.reason, r.status, s.name from leave_requests r join staff s on s.id = r.staff_id
-    where r.school_id = ${input.schoolId} order by (r.status = ${"pending"}) desc, r.from_day desc limit 60
-  `;
+  const [rows, leaves] = await Promise.all([
+    sql.query<Row>(
+      `select s.id, s.name, s.role_title, s.subjects, s.assigned_classes, s.login_id, s.phone, s.joined_on::text as joined, s.left_on::text as gone, s.monthly_paise,
+         (select status from staff_attendance a where a.staff_id = s.id and a.school_id = s.school_id and a.day = current_date limit 1) as today,
+         (select count(*)::int from staff_attendance a where a.staff_id = s.id and a.school_id = s.school_id and a.status = 'present' and a.day >= $2::date and a.day < $2::date + interval '1 month') as came,
+         (select count(*)::int from staff_attendance a where a.staff_id = s.id and a.school_id = s.school_id and a.status = 'absent' and a.day >= $2::date and a.day < $2::date + interval '1 month') as away,
+         (select count(*)::int from staff_attendance a where a.staff_id = s.id and a.school_id = s.school_id and a.status = 'absent' and a.day >= $2::date and a.day < $2::date + interval '1 month'
+            and not exists (select 1 from leave_requests r where r.staff_id = s.id and r.school_id = s.school_id and r.status = 'approved' and a.day between r.from_day and r.to_day)) as unpaid,
+         p.id as slip_id, p.gross_paise, p.amount_paise, p.status as slip_status, p.cut_note, p.paid_on::text as paid_on, p.method
+       from staff s left join salary_slips p on p.staff_id = s.id and p.school_id = s.school_id and p.month = $3
+       where s.school_id = $1 and (s.left_on is null or s.left_on >= $2::date) order by s.name`,
+      [input.schoolId, first, input.month],
+    ),
+    sql<Row>`
+      select r.id, r.from_day::text as a, r.to_day::text as b, r.reason, r.status, s.name from leave_requests r join staff s on s.id = r.staff_id
+      where r.school_id = ${input.schoolId} order by (r.status = ${"pending"}) desc, r.from_day desc limit 60
+    `,
+  ]);
   return {
     staff: rows.map((row) => ({
       id: String(row.id), name: String(row.name), role: String(row.role_title), subjects: row.role_title === "Driver" ? "" : String(row.subjects), classes: String(row.assigned_classes), loginId: String(row.login_id ?? ""), phone: String(row.phone ?? ""),
@@ -333,13 +337,15 @@ export async function myWork(userId: string, schoolId: string) {
   const { sql } = await staffOf(userId, schoolId);
   const me = (await sql<Row>`select id, name from staff where school_id = ${schoolId} and user_id = ${userId} and left_on is null`)[0];
   if (!me) return { name: "", slots: [], cover: [], leaves: [], slips: [] };
-  const slots = await sql<Row>`
-    select class_label, weekday, period_no, subject, starts_at, ends_at from timetable_slots
-    where school_id = ${schoolId} and (staff_id = ${String(me.id)} or (staff_id is null and teacher_name = ${String(me.name)})) order by period_no
-  `;
-  const cover = await sql<Row>`select class_label, period_no, subject from substitutions where school_id = ${schoolId} and day = current_date and lower(substitute_name) = lower(${String(me.name)}) order by period_no`;
-  const leaves = await sql<Row>`select id, from_day::text as a, to_day::text as b, reason, status from leave_requests where school_id = ${schoolId} and staff_id = ${String(me.id)} order by from_day desc limit 20`;
-  const slips = await sql<Row>`select id, month_label, gross_paise, amount_paise, cut_note, paid_on::text as paid_on, method from salary_slips where school_id = ${schoolId} and staff_id = ${String(me.id)} and status = ${"paid"} order by paid_on desc nulls last limit 12`;
+  const [slots, cover, leaves, slips] = await Promise.all([
+    sql<Row>`
+      select class_label, weekday, period_no, subject, starts_at, ends_at from timetable_slots
+      where school_id = ${schoolId} and (staff_id = ${String(me.id)} or (staff_id is null and teacher_name = ${String(me.name)})) order by period_no
+    `,
+    sql<Row>`select class_label, period_no, subject from substitutions where school_id = ${schoolId} and day = current_date and lower(substitute_name) = lower(${String(me.name)}) order by period_no`,
+    sql<Row>`select id, from_day::text as a, to_day::text as b, reason, status from leave_requests where school_id = ${schoolId} and staff_id = ${String(me.id)} order by from_day desc limit 20`,
+    sql<Row>`select id, month_label, gross_paise, amount_paise, cut_note, paid_on::text as paid_on, method from salary_slips where school_id = ${schoolId} and staff_id = ${String(me.id)} and status = ${"paid"} order by paid_on desc nulls last limit 12`,
+  ]);
   return {
     name: String(me.name),
     slots: slots.map((row) => ({ classLabel: String(row.class_label), weekday: row.weekday == null ? 0 : count(row.weekday), period: count(row.period_no), subject: String(row.subject), from: String(row.starts_at), to: String(row.ends_at) })),

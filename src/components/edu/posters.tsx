@@ -2,6 +2,7 @@ import { Download, ImagePlus, Share2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { drawPoster, FESTIVALS, POSTERS, SIZES, type Festival, type PosterInput, type PosterKind, type PosterSize, type PosterText } from "@/lib/edubharat/poster";
 import { Area, Btn, Card, Check, Field, PageTitle, Pick, Tabs } from "./bits";
+import { leaveDraft } from "./social-draft";
 import { useCampus } from "./provider";
 import { useBusy, useT } from "./use-load";
 import { toast, tr } from "./words";
@@ -26,7 +27,7 @@ async function picture(source: string | File): Promise<ImageBitmap | null> {
 
 /** Posters in the school's own name, drawn on this phone. A photo used here is never uploaded. */
 export function PosterDesk() {
-  const { ws, school } = useCampus();
+  const { ws, school, setSection } = useCampus();
   const { hi, t } = useT();
   const year = school?.academicYear ?? "";
   const phone = school?.phone ?? "";
@@ -67,6 +68,12 @@ export function PosterDesk() {
     if (!navigator.canShare?.({ files: [made] })) { toast(t("This browser cannot share a picture. Download it and send it.", "यह ब्राउज़र तस्वीर शेयर नहीं करता। डाउनलोड करके भेजें।")); return; }
     await navigator.share({ files: [made] }).catch((error: Error) => { if (error.name !== "AbortError") throw error; });
   });
+  const post = () => run(async () => {
+    const made = document.createElement("canvas");
+    drawPoster(made, latest.current);
+    leaveDraft([text.heading, text.name, text.big].filter(Boolean).join(", "), made.toDataURL("image/jpeg", 0.82));
+    setSection("social");
+  });
   const set = (next: Partial<PosterText>) => setText({ ...text, ...next });
   return (
     <div>
@@ -95,6 +102,7 @@ export function PosterDesk() {
           <div className="mt-3 grid grid-cols-2 gap-2">
             <Btn disabled={busy || blocked} onClick={() => void share()}><Share2 aria-hidden className="h-5 w-5" />{t("Share", "भेजें")}</Btn>
             <Btn kind="line" disabled={busy || blocked} onClick={() => void download()}><Download aria-hidden className="h-5 w-5" />{t("Download", "डाउनलोड")}</Btn>
+            <Btn kind="line" className="col-span-2" disabled={busy || blocked} onClick={() => void post()}>{t("Post on social media", "सोशल मीडिया पर पोस्ट करें")}</Btn>
           </div>
           {blocked ? <p className="mt-2 text-sm text-muted">{t("Write the student's name and tick the family's permission first.", "पहले विद्यार्थी का नाम लिखें और परिवार की अनुमति पर निशान लगाएँ।")}</p> : null}
         </Card>

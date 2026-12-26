@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { DoubtsDesk, SyllabusDesk } from "./classwork";
+import { ChildSheet, FamilyCards, InsightDesk } from "./insight";
 import { ScanDesk } from "./scan-desk";
+import { SocialDesk, SocialOwnerDesk } from "./social";
+import { leaveDraft } from "./social-draft";
 import { SubjectPick, SubjectsDesk } from "./subjects";
 import { AdmissionsDesk } from "./admissions";
 import { CertificatesDesk } from "./certificates";
@@ -131,7 +134,7 @@ export function ParentDesk({ section }: { section: string }) {
     <div>
       <h1 className="sr-only">{hi ? "घर" : "Home"}</h1>
       <Welcome scene="home" photo={photo} hi={hi} name={child.name} sub={school.appDisplayName || school.name} facts={[[hi ? "कक्षा" : "Class", `${child.classLabel} ${child.section}`], [hi ? "रोल नं." : "Roll no.", child.rollNo || "–"], [hi ? "बोर्ड" : "Board", child.boardId.toUpperCase()], [hi ? "सत्र" : "Session", school.academicYear]]} />
-      <div className="mb-3 empty:hidden"><LearnerSwitch /></div>
+      <FamilyCards />
       <div className={`flex items-center justify-between gap-3 rounded-card p-4 ${due.length ? "bg-yellow-tint" : "bg-mint"}`}>
         <div>
           <p className="text-sm">{due.length ? (hi ? "बाक़ी फीस" : "Fee to pay") : hi ? "फीस" : "Fees"}</p>
@@ -451,6 +454,8 @@ export function SchoolDesk({ section }: { section: string }) {
   const pending = invoices.filter((row) => row.status !== "paid").reduce((sum, row) => sum + row.amountPaise, 0);
   if (section === "people") return <People />;
   if (section === "admit") return <AdmissionsDesk />;
+  if (section === "insights") return <InsightDesk />;
+  if (section === "social") return <SocialDesk />;
   if (section === "certificates") return <CertificatesDesk />;
   if (section === "ask") return <CampusAsk />;
   if (section === "gov") return <GovDesk />;
@@ -544,6 +549,7 @@ function People() {
   const [form, setForm] = useState({ name: "", classLabel: "5", section: "A", rollNo: "", guardianName: "", guardianPhone: "", stream: "", consent: false });
   const [query, setQuery] = useState("");
   const [inviteLearner, setInviteLearner] = useState("");
+  const [who, setWho] = useState("");
   const [tab, setTab] = useState<"students" | "admit" | "invite">("students");
   const hi = ws.profile.language === "hi";
   const t = (en: string, hindi: string) => (hi ? hindi : en);
@@ -556,6 +562,7 @@ function People() {
   return (
     <div>
       <div className="no-print"><PageTitle title={t("People", "लोग")} /></div>
+      <ChildSheet id={who} onClose={() => setWho("")} />
       <Tabs items={[["students", t("Students", "विद्यार्थी")], ["admit", t("Add student", "नया जोड़ें")], ["invite", t("Login codes", "लॉगिन कोड")]] as const} value={tab} onChange={setTab} />
       {tab === "students" ? <Field label={t("Find a student", "विद्यार्थी खोजें")} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("Name, class, or roll", "नाम, कक्षा या रोल नंबर")} /> : null}
       {tab === "students" ? (
@@ -576,6 +583,7 @@ function People() {
                   <p>{t("Guardian", "अभिभावक")}: {learner.guardianName || t("not set", "नहीं लिखा")}{learner.guardianPhone ? `, ${learner.guardianPhone}` : ""}</p>
                   <p className="text-muted">{t("Consent recorded on", "सहमति की तारीख़")} {learner.consentOn}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
+                    <Btn onClick={() => setWho(learner.id)}>{t("Full profile", "पूरी प्रोफ़ाइल")}</Btn>
                     {learner.guardianPhone ? <a href={`tel:${learner.guardianPhone}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-4 font-semibold"><Phone aria-hidden className="h-4 w-4" />{t("Call", "फ़ोन करें")}</a> : null}
                     <Btn kind="line" onClick={() => { setInviteLearner(learner.id); setTab("invite"); }}>{t("Login code", "लॉगिन कोड")}</Btn>
                     <Btn kind="line" className="text-berry" onClick={() => {
@@ -619,7 +627,7 @@ function Ops() {
 }
 
 function Records() {
-  const { ws, school, save } = useCampus();
+  const { ws, school, save, setSection } = useCampus();
   const [notice, setNotice] = useState("");
   if (!school) return null;
   const learners = ws.learners.filter((learner) => learner.schoolId === school.id);
@@ -630,6 +638,7 @@ function Records() {
         <h2 className="text-lg">{tr("Notice")}</h2>
         <Area label={tr("Text")} value={notice} onChange={(event) => setNotice(event.target.value)} />
         <Btn onClick={() => void save({ type: "notice.create", schoolId: school.id, title: "Campus notice", body: notice, audience: "all", urgent: false })}>{tr("Publish")}</Btn>
+        <Btn kind="ghost" disabled={!notice.trim()} onClick={() => { leaveDraft(notice.trim()); setSection("social"); }}>{tr("Post on social media")}</Btn>
         {ws.notices.filter((item) => item.schoolId === school.id).map((item) => <p key={item.id} className="mt-2 text-sm">{item.title}: {item.body}</p>)}
         {notice.trim() ? (
           <PhoneAlerts lines={learners.map((learner) => ({
@@ -689,6 +698,7 @@ export function PlatformDesk({ section }: { section: string }) {
   }
   if (section === "schools") return <SchoolControls />;
   if (section === "whatsapp") return <WaOwnerDesk />;
+  if (section === "social") return <SocialOwnerDesk />;
   if (section === "ai") return <AiControl />;
   if (section === "keys") return <><ServiceKeys /><div className="mt-4"><CallSwitch /></div></>;
   if (section === "prompts") return <AiSettings />;

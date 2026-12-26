@@ -44,7 +44,7 @@ export async function schoolDoor(orgCode: string) {
   const classes = (await sql<{ c: string }>`select distinct class_label as c from learners where school_id = ${school.id}`).map((item) => item.c).sort(classSort);
   const { otpReady } = await import("./whatsapp.server");
   return {
-    ...card, board: String(row.board_id ?? "").toUpperCase(), medium: String(row.medium ?? ""), year: String(row.academic_year ?? ""), classes, otp: Boolean(await otpReady(sql, "hi")),
+    ...card, board: String(row.board_id ?? "").toUpperCase(), medium: String(row.medium ?? ""), year: String(row.academic_year ?? ""), classes, otp: Boolean(await otpReady(sql, "hi")), social: await (await import("./social.server")).socialLinks(sql, school.id),
     page: page ? { line: page.site.line, about: page.site.about, facilities: page.site.facilities, principal: page.site.principal, message: page.site.message, timings: page.site.timings, address: page.site.address, phone: page.site.phone, admission: page.site.admission, photos: page.photos.slice(0, 8), notices: page.notices.slice(0, 3) } : null,
   };
 }

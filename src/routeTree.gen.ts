@@ -21,9 +21,12 @@ import { Route as ReceiptTokenRouteImport } from './routes/receipt.$token'
 import { Route as SchoolOrgRouteImport } from './routes/school.$org'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronDayBillRouteImport } from './routes/api/cron/day-bill'
+import { Route as ApiCronReportsRouteImport } from './routes/api/cron/reports'
+import { Route as ApiSocialMetaRouteImport } from './routes/api/social/meta'
 import { Route as SSlugDeskRouteImport } from './routes/s/$slug/$desk'
 import { Route as SSlugDownloadRouteImport } from './routes/s/$slug/download'
 import { Route as ApiCronWhatsappSlotRouteImport } from './routes/api/cron/whatsapp.$slot'
+import { Route as ApiSocialImageIdRouteImport } from './routes/api/social/image/$id'
 import { Route as SSlugDeskManifestDotwebmanifestRouteImport } from './routes/s/$slug/$desk/manifest[.]webmanifest'
 
 const IndexRoute = IndexRouteImport.update({
@@ -86,6 +89,16 @@ const ApiCronDayBillRoute = ApiCronDayBillRouteImport.update({
   path: '/api/cron/day-bill',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronReportsRoute = ApiCronReportsRouteImport.update({
+  id: '/api/cron/reports',
+  path: '/api/cron/reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSocialMetaRoute = ApiSocialMetaRouteImport.update({
+  id: '/api/social/meta',
+  path: '/api/social/meta',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SSlugDeskRoute = SSlugDeskRouteImport.update({
   id: '/s/$slug/$desk',
   path: '/s/$slug/$desk',
@@ -99,6 +112,11 @@ const SSlugDownloadRoute = SSlugDownloadRouteImport.update({
 const ApiCronWhatsappSlotRoute = ApiCronWhatsappSlotRouteImport.update({
   id: '/api/cron/whatsapp/$slot',
   path: '/api/cron/whatsapp/$slot',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSocialImageIdRoute = ApiSocialImageIdRouteImport.update({
+  id: '/api/social/image/$id',
+  path: '/api/social/image/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SSlugDeskManifestDotwebmanifestRoute =
@@ -121,9 +139,12 @@ export interface FileRoutesByFullPath {
   '/school/$org': typeof SchoolOrgRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/day-bill': typeof ApiCronDayBillRoute
+  '/api/cron/reports': typeof ApiCronReportsRoute
+  '/api/social/meta': typeof ApiSocialMetaRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
   '/s/$slug/download': typeof SSlugDownloadRoute
   '/api/cron/whatsapp/$slot': typeof ApiCronWhatsappSlotRoute
+  '/api/social/image/$id': typeof ApiSocialImageIdRoute
   '/s/$slug/$desk/manifest.webmanifest': typeof SSlugDeskManifestDotwebmanifestRoute
 }
 export interface FileRoutesByTo {
@@ -139,9 +160,12 @@ export interface FileRoutesByTo {
   '/school/$org': typeof SchoolOrgRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/day-bill': typeof ApiCronDayBillRoute
+  '/api/cron/reports': typeof ApiCronReportsRoute
+  '/api/social/meta': typeof ApiSocialMetaRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
   '/s/$slug/download': typeof SSlugDownloadRoute
   '/api/cron/whatsapp/$slot': typeof ApiCronWhatsappSlotRoute
+  '/api/social/image/$id': typeof ApiSocialImageIdRoute
   '/s/$slug/$desk/manifest.webmanifest': typeof SSlugDeskManifestDotwebmanifestRoute
 }
 export interface FileRoutesById {
@@ -158,9 +182,12 @@ export interface FileRoutesById {
   '/school/$org': typeof SchoolOrgRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/day-bill': typeof ApiCronDayBillRoute
+  '/api/cron/reports': typeof ApiCronReportsRoute
+  '/api/social/meta': typeof ApiSocialMetaRoute
   '/s/$slug/$desk': typeof SSlugDeskRouteWithChildren
   '/s/$slug/download': typeof SSlugDownloadRoute
   '/api/cron/whatsapp/$slot': typeof ApiCronWhatsappSlotRoute
+  '/api/social/image/$id': typeof ApiSocialImageIdRoute
   '/s/$slug/$desk/manifest.webmanifest': typeof SSlugDeskManifestDotwebmanifestRoute
 }
 export interface FileRouteTypes {
@@ -178,9 +205,12 @@ export interface FileRouteTypes {
     | '/school/$org'
     | '/api/auth/$'
     | '/api/cron/day-bill'
+    | '/api/cron/reports'
+    | '/api/social/meta'
     | '/s/$slug/$desk'
     | '/s/$slug/download'
     | '/api/cron/whatsapp/$slot'
+    | '/api/social/image/$id'
     | '/s/$slug/$desk/manifest.webmanifest'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -196,9 +226,12 @@ export interface FileRouteTypes {
     | '/school/$org'
     | '/api/auth/$'
     | '/api/cron/day-bill'
+    | '/api/cron/reports'
+    | '/api/social/meta'
     | '/s/$slug/$desk'
     | '/s/$slug/download'
     | '/api/cron/whatsapp/$slot'
+    | '/api/social/image/$id'
     | '/s/$slug/$desk/manifest.webmanifest'
   id:
     | '__root__'
@@ -214,9 +247,12 @@ export interface FileRouteTypes {
     | '/school/$org'
     | '/api/auth/$'
     | '/api/cron/day-bill'
+    | '/api/cron/reports'
+    | '/api/social/meta'
     | '/s/$slug/$desk'
     | '/s/$slug/download'
     | '/api/cron/whatsapp/$slot'
+    | '/api/social/image/$id'
     | '/s/$slug/$desk/manifest.webmanifest'
   fileRoutesById: FileRoutesById
 }
@@ -233,9 +269,12 @@ export interface RootRouteChildren {
   SchoolOrgRoute: typeof SchoolOrgRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronDayBillRoute: typeof ApiCronDayBillRoute
+  ApiCronReportsRoute: typeof ApiCronReportsRoute
+  ApiSocialMetaRoute: typeof ApiSocialMetaRoute
   SSlugDeskRoute: typeof SSlugDeskRouteWithChildren
   SSlugDownloadRoute: typeof SSlugDownloadRoute
   ApiCronWhatsappSlotRoute: typeof ApiCronWhatsappSlotRoute
+  ApiSocialImageIdRoute: typeof ApiSocialImageIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -324,6 +363,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronDayBillRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/reports': {
+      id: '/api/cron/reports'
+      path: '/api/cron/reports'
+      fullPath: '/api/cron/reports'
+      preLoaderRoute: typeof ApiCronReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/social/meta': {
+      id: '/api/social/meta'
+      path: '/api/social/meta'
+      fullPath: '/api/social/meta'
+      preLoaderRoute: typeof ApiSocialMetaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/s/$slug/$desk': {
       id: '/s/$slug/$desk'
       path: '/s/$slug/$desk'
@@ -343,6 +396,13 @@ declare module '@tanstack/react-router' {
       path: '/api/cron/whatsapp/$slot'
       fullPath: '/api/cron/whatsapp/$slot'
       preLoaderRoute: typeof ApiCronWhatsappSlotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/social/image/$id': {
+      id: '/api/social/image/$id'
+      path: '/api/social/image/$id'
+      fullPath: '/api/social/image/$id'
+      preLoaderRoute: typeof ApiSocialImageIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/s/$slug/$desk/manifest.webmanifest': {
@@ -380,9 +440,12 @@ const rootRouteChildren: RootRouteChildren = {
   SchoolOrgRoute: SchoolOrgRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronDayBillRoute: ApiCronDayBillRoute,
+  ApiCronReportsRoute: ApiCronReportsRoute,
+  ApiSocialMetaRoute: ApiSocialMetaRoute,
   SSlugDeskRoute: SSlugDeskRouteWithChildren,
   SSlugDownloadRoute: SSlugDownloadRoute,
   ApiCronWhatsappSlotRoute: ApiCronWhatsappSlotRoute,
+  ApiSocialImageIdRoute: ApiSocialImageIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

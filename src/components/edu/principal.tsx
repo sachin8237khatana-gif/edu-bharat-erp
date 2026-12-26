@@ -1,11 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ClipboardList, IdCard, Images, Landmark, type LucideIcon, NotebookText, Phone, Users, Video, WalletCards } from "lucide-react";
+import { ChartPie, ClipboardList, IdCard, Images, Landmark, type LucideIcon, NotebookText, Phone, Share2, Video } from "lucide-react";
 import { useState } from "react";
 import { absenceNote, absenceReport, batchDesk, principalHome, promotePreview, promoteSchool, removeBatch, saveBatch, setBatchMember, undoPromotion } from "@/lib/edubharat/power-api";
 import { classSort, percent, weekday } from "@/lib/edubharat/power";
 import { whatsAppLink } from "@/lib/edubharat/office";
 import { markBulk } from "@/lib/edubharat/office-api";
 import { Badge, Btn, Card, Check, Empty, Field, Fold, IconTile, Monogram, PageTitle, rupees, SectionTitle, shortDay, Stat, Tabs, Waiting } from "./bits";
+import { ChildSheet } from "./insight";
 import { hueOf } from "./nav";
 import { useCampus } from "./provider";
 import { fail, useBusy, useLoad, useT } from "./use-load";
@@ -31,6 +32,7 @@ export function PrincipalHome() {
   const { school, setSection, ws } = useCampus();
   const { hi, t } = useT();
   const off = ws.offFeatures ?? [];
+  const [who, setWho] = useState("");
   const { data, error, reload } = useLoad(`home-${school?.id}`, () => principalHome({ data: { schoolId: school!.id } }));
   if (error) return <Empty action={<Btn kind="line" onClick={() => void reload()}>{t("Try again", "फिर कोशिश करें")}</Btn>}>{error}</Empty>;
   if (!data) return <Waiting label={tr("Opening today's school")} />;
@@ -60,14 +62,14 @@ export function PrincipalHome() {
       </div>
 
       <Tiles items={[
+        { id: "insights", label: t("School in numbers", "पूरा हाल"), icon: ChartPie, off: false },
+        { id: "social", label: t("Social media", "सोशल मीडिया"), icon: Share2, off: false },
         { id: "live", label: t("Live classes", "लाइव कक्षा"), note: data.live ? (hi ? `आज ${data.live}` : `${data.live} today`) : undefined, icon: Video, off: off.includes("live") },
         { id: "qpaper", label: t("Question paper", "प्रश्न पत्र"), icon: NotebookText, off: off.includes("papers") },
         { id: "exams", label: t("Report cards", "रिपोर्ट कार्ड"), icon: ClipboardList, off: false },
         { id: "cards", label: t("ID cards", "पहचान पत्र"), icon: IdCard, off: false },
         { id: "gov", label: t("Government data", "सरकारी डेटा"), icon: Landmark, off: false },
         { id: "photos", label: t("School photos", "स्कूल की तस्वीरें"), icon: Images, off: off.includes("photos") },
-        { id: "batches", label: t("Batches", "बैच"), icon: Users, off: off.includes("batches") },
-        { id: "session", label: t("New session", "नया सत्र"), icon: WalletCards, off: false },
       ].filter((item) => !item.off)} />
 
       <Card>
@@ -109,15 +111,16 @@ export function PrincipalHome() {
       {data.top.length ? (
         <Card>
           {data.top.map((row) => (
-            <div key={row.id} className="flex items-center gap-3 border-b border-line py-2.5 first:pt-0 last:border-0 last:pb-0">
+            <button key={row.id} type="button" onClick={() => setWho(row.id)} className="flex w-full items-center gap-3 border-b border-line py-2.5 text-left first:pt-0 last:border-0 last:pb-0">
               <Monogram name={row.name} />
               <span className="min-w-0 flex-1"><span className="block leading-tight font-semibold">{row.name}</span><span className="text-sm text-muted">{hi ? "कक्षा" : "Class"} {row.classLabel} {row.section}</span></span>
               <Badge tone="red">{hi ? `${row.marked} में ${row.absent} दिन` : `${row.absent} of ${row.marked} days`}</Badge>
-            </div>
+            </button>
           ))}
         </Card>
       ) : <Empty>{t("Nobody has been absent in this time.", "इस दौरान कोई अनुपस्थित नहीं रहा।")}</Empty>}
 
+      <ChildSheet id={who} onClose={() => setWho("")} />
       {data.birthdays.length ? <p className="mt-3 rounded-card bg-blue-tint p-4">{t("Birthday today:", "आज जन्मदिन:")} <strong>{data.birthdays.map((row) => `${row.name} (${row.classLabel})`).join(", ")}</strong></p> : null}
     </div>
   );
@@ -130,6 +133,7 @@ export function AbsenceDesk() {
   const [klass, setKlass] = useState("");
   const [note, setNote] = useState<Awaited<ReturnType<typeof absenceNote>> | null>(null);
   const { busy, run } = useBusy();
+  const [who, setWho] = useState("");
   const schoolId = school?.id ?? "";
   const labels = [...new Set(ws.learners.filter((row) => row.schoolId === schoolId).map((row) => row.classLabel))].sort(classSort);
   const { data, error } = useLoad(`${schoolId}-${days}-${klass}`, () => absenceReport({ data: { schoolId, days: Number(days), classLabel: klass } }));
@@ -139,6 +143,7 @@ export function AbsenceDesk() {
   return (
     <div>
       <PageTitle title={t("Who is absent most", "सबसे ज़्यादा कौन अनुपस्थित")} />
+      <ChildSheet id={who} onClose={() => setWho("")} />
       <Tabs items={[["7", t("7 days", "7 दिन")], ["30", t("30 days", "30 दिन")], ["90", t("3 months", "3 महीने")], ["365", t("1 year", "1 साल")]]} value={days} onChange={(value) => { setDays(value); setNote(null); }} />
       <Tabs items={[["", t("All classes", "सब कक्षाएँ")] as const, ...labels.map((label) => [label, hi ? `कक्षा ${label}` : `Class ${label}`] as const)]} value={klass} onChange={(value) => { setKlass(value); setNote(null); }} />
       {error ? <Empty>{error}</Empty> : !data ? <Waiting label={tr("Counting attendance")} /> : !data.marked ? <Empty>{t("No attendance is saved for this time.", "इस समय की कोई हाज़िरी दर्ज नहीं है।")}</Empty> : (
@@ -168,10 +173,10 @@ export function AbsenceDesk() {
                 <div key={row.id} className="border-b border-line py-3 first:pt-0 last:border-0 last:pb-0">
                   <div className="flex items-center gap-3">
                     <span className="w-6 shrink-0 text-center font-bold text-muted tabular-nums">{index + 1}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block leading-tight font-semibold">{row.name}</span>
+                    <button type="button" onClick={() => setWho(row.id)} className="min-w-0 flex-1 text-left">
+                      <span className="block leading-tight font-semibold text-blue">{row.name}</span>
                       <span className="text-sm text-muted">{hi ? "कक्षा" : "Class"} {row.classLabel} {row.section}{row.streak >= 2 ? (hi ? `, लगातार ${row.streak} दिन` : `, ${row.streak} days in a row`) : ""}</span>
-                    </span>
+                    </button>
                     <span className="text-right leading-tight"><strong className="block text-lg tabular-nums">{row.absent}</strong><span className="text-sm text-muted tabular-nums">{percent(row.absent, row.marked)}%</span></span>
                     {phoneOf(row.id) ? <a aria-label={tr("Call {0}'s family", row.name)} href={`tel:${phoneOf(row.id)}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-mint text-green"><Phone className="h-5 w-5" /></a> : null}
                   </div>

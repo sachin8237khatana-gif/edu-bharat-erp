@@ -13,6 +13,9 @@ export const SERVICE_KEYS = [
   "WHATSAPP_APP_SECRET",
   "WHATSAPP_RECEIPT_TEMPLATE",
   "WHATSAPP_TEMPLATE_LANG",
+  "SOCIAL_APP_ID",
+  "SOCIAL_APP_SECRET",
+  "SOCIAL_LOGIN_CONFIG",
 ] as const;
 export type ServiceKey = (typeof SERVICE_KEYS)[number];
 

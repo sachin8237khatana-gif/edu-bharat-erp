@@ -10,6 +10,7 @@ import { waTick } from "@/lib/edubharat/whatsapp-api";
 import type { Role } from "@/lib/edubharat/types";
 import { Empty, Fold, IconTile, Mark, OpenSection } from "./bits";
 import { PasswordForm } from "./password";
+import { reportTick } from "@/lib/edubharat/insight-api";
 import { useCampus } from "./provider";
 import { Sheet } from "./sheet";
 import { groupsFor, hueOf, roleName, type Group, type Item } from "./nav";
@@ -40,6 +41,15 @@ export function Shell({ section }: { section: string }) {
     const timer = setInterval(wake, 130_000);
     return () => { clearTimeout(first); clearInterval(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [staff, schoolId]);
+
+  // The evening and monthly reports are written by any open staff screen when the clock job has not done it.
+  useEffect(() => {
+    if (!staff || !schoolId) return;
+    const wake = () => { if (document.visibilityState === "visible" && navigator.onLine) void reportTick({ data: { schoolId } }).catch(() => undefined); };
+    const first = setTimeout(wake, 9000);
+    const timer = setInterval(wake, 900_000);
+    return () => { clearTimeout(first); clearInterval(timer); };
   }, [staff, schoolId]);
 
   useEffect(() => { window.scrollTo(0, 0); }, [current, ws.profile.activeRole]);

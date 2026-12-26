@@ -154,3 +154,7 @@ create table if not exists social_sends (
   detail text not null default '',
   primary key (post_id, social_id)
 );
+
+-- When a mark was written. Older marks keep no date and count only in the full view.
+alter table assessment_scores add column if not exists created_at timestamptz;
+alter table assessment_scores alter column created_at set default now();

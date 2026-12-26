@@ -12,6 +12,7 @@ import { Face, Scene, type Who } from "./art";
 import { Btn, Field, Pick } from "./bits";
 import { chosenLang, LangSwitch, type useSay } from "./public";
 import { useBusyPlain } from "./use-plain";
+import { PlaceTile } from "./place-tile";
 import { toast } from "./words";
 
 export type Door = Awaited<ReturnType<typeof schoolDoor>>;
@@ -330,6 +331,7 @@ export function SchoolFront({ door, say, onChange }: { door: Door; say: Speech; 
         {page && listed(page.facilities).length ? block(t("At this school", "यहाँ क्या-क्या है"), <ul className="mt-3 flex flex-wrap gap-2">{listed(page.facilities).map((item) => <li key={item} className="rounded-full bg-sunk px-3.5 py-2 font-medium">{item}</li>)}</ul>) : null}
         {page?.message ? block(t("From the principal", "प्रधानाचार्य की बात"), <><p className="mt-2 leading-relaxed whitespace-pre-line">{page.message}</p>{page.principal ? <p className="mt-2 font-semibold">{page.principal}</p> : null}</>) : null}
         {page?.notices.length ? block(t("Notices", "सूचनाएँ"), <ul className="mt-1">{page.notices.map((notice) => <li key={notice.on + notice.title + notice.body} className="border-b border-line py-3 last:border-0 last:pb-0"><p className="text-sm text-muted">{new Date(`${notice.on}T00:00:00Z`).toLocaleDateString(hi ? "hi-IN" : "en-IN", { day: "numeric", month: "long", timeZone: "UTC" })}</p><p className="font-semibold">{notice.title}</p><p>{notice.body}</p></li>)}</ul>) : null}
+        {door.social.length ? block(t("Follow the school", "स्कूल से जुड़ें"), <ul className="mt-3 grid gap-2 sm:grid-cols-2">{door.social.map((item) => <li key={item.link}><a href={item.link} target="_blank" rel="noreferrer" className="flex min-h-12 items-center gap-3 rounded-xl bg-sunk p-2 font-semibold"><PlaceTile kind={item.kind} /><span className="min-w-0 truncate">{item.name}</span></a></li>)}</ul>) : null}
         {page && (page.address || tel) ? block(t("Visit or call", "पता और फ़ोन"), <>{page.address ? <p className="mt-2 flex items-start gap-2.5"><MapPin aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-muted" />{page.address}</p> : null}{tel ? <a href={`tel:${tel}`} className="mt-1 flex min-h-11 items-center gap-2.5 font-semibold text-blue"><Phone aria-hidden className="h-5 w-5 shrink-0" />{page.phone}</a> : null}</>) : null}
       </div>
       {view ? <div role="dialog" aria-modal="true" aria-label={view.title || t("School photo", "स्कूल की तस्वीर")} className="fixed inset-0 z-50 grid place-items-center bg-black/90 p-3" onClick={() => setView(null)}><img src={view.image} alt={view.title} className="max-h-[88dvh] max-w-full rounded-lg object-contain" /><button type="button" autoFocus aria-label={t("Close photo", "तस्वीर बंद करें")} className="absolute top-3 right-3 grid h-12 w-12 place-items-center rounded-full bg-black/60 text-white"><X aria-hidden className="h-6 w-6" /></button></div> : null}

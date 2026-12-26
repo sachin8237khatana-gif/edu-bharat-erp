@@ -1,7 +1,7 @@
 import {
   Baby, BookMarked, BookOpen, Bot, BriefcaseBusiness, Building2, Bus, CalendarCheck, CalendarX2, Camera, ChartNoAxesColumn, ClipboardCheck, ClipboardPen, Clock,
   FileSpreadsheet, FolderOpen, Globe, GraduationCap, House, IdCard, Images, IndianRupee, KeyRound, Landmark, LifeBuoy, LibraryBig, ListChecks, MapPinned,
-  Megaphone, MessageCircle, MessageCircleQuestion, MessagesSquare, NotebookPen, NotebookText, Palette, PenLine, PhoneCall, Presentation, Printer, ScanLine, School, ScrollText, Shield, SlidersHorizontal, Trophy, UserPlus, UserRound, UserX, Users, Video, WalletCards, Warehouse, type LucideIcon,
+  ChartPie, Megaphone, MessageCircle, MessageCircleQuestion, MessagesSquare, NotebookPen, NotebookText, Palette, PenLine, PhoneCall, Presentation, Printer, ScanLine, School, ScrollText, Share2, Shield, SlidersHorizontal, Trophy, UserPlus, UserRound, UserX, Users, Video, WalletCards, Warehouse, type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/edubharat/types";
 
@@ -98,6 +98,7 @@ const desks: Record<Role | "school", RawGroup[]> = {
     ]],
     ["Platform", "पूरा मंच", [
       ["whatsapp", "WhatsApp setup", "व्हाट्सऐप सेटअप", MessageCircle],
+      ["social", "Facebook and Instagram", "Facebook और Instagram", Share2],
       ["content", "Books", "किताबें", LibraryBig],
       ["support", "Support", "सहायता", LifeBuoy],
       ["prompts", "AI prompts and usage", "एआई प्रॉम्प्ट और उपयोग", SlidersHorizontal],
@@ -114,6 +115,8 @@ const desks: Record<Role | "school", RawGroup[]> = {
       ["fees", "Fees", "फीस", IndianRupee],
     ]],
     ["Principal", "प्रधानाचार्य", [
+      ["insights", "School in numbers", "स्कूल का पूरा हाल", ChartPie],
+      ["social", "Social media", "सोशल मीडिया", Share2],
       ["messages", "Parents' messages", "अभिभावकों के संदेश", MessagesSquare],
       ["whatsapp", "WhatsApp updates", "व्हाट्सऐप अपडेट", MessageCircle],
       ["staff", "Staff and salary", "स्टाफ़ और वेतन", BriefcaseBusiness],
@@ -164,8 +167,8 @@ const desks: Record<Role | "school", RawGroup[]> = {
 
 /** Every section keeps one colour in the menu, on the home screen and beside its own title, so it can be found without reading. */
 const hues: [string, string][] = [
-  ["#2f62e6", "home today overview people live support ai"], ["#14805a", "fees whatsapp class academics board leave plans records"], ["#7a45d4", "learn books omr papers exams prompts schools scan"],
-  ["#d4570c", "homework batches slides daily district content data"], ["#c92f74", "messages photos posters notices admit doubts"], ["#0a7f90", "timetable mywork gov website lessons bus keys syllabus"],
+  ["#2f62e6", "home today overview people live support ai insights"], ["#14805a", "fees whatsapp class academics board leave plans records"], ["#7a45d4", "learn books omr papers exams prompts schools scan"],
+  ["#d4570c", "homework batches slides daily district content data"], ["#c92f74", "messages photos posters notices admit doubts social"], ["#0a7f90", "timetable mywork gov website lessons bus keys syllabus"],
   ["#a86a00", "marks progress results cards print play certificates"], ["#c93344", "absence qpaper staff safety"], ["#4a55c8", "reports subjects session ops ask profile more"],
 ];
 export function hueOf(id: string) {

@@ -183,6 +183,8 @@ export function WaOwnerDesk() {
   const from = (name: string) => data.keys.find((row) => row.name === name)?.from ?? "none";
   const keysDone = keyNames.every(([name]) => from(name) !== "none");
   const passed = wa.templates.filter((row) => row.status === "APPROVED").length;
+  const codesOk = wa.codes.filter((row) => row.status === "APPROVED").length;
+  const all = wa.templates.length + wa.codes.length;
   const costly = wa.templates.filter((row) => row.category && row.category !== "UTILITY");
   const saveOwner = (enabled: boolean) => run(async () => {
     await saveWaOwner({ data: { enabled, limit: Number(limit), rupees: Number(rupees), origin: location.origin } });
@@ -233,8 +235,8 @@ export function WaOwnerDesk() {
         <p className="mt-2 text-sm text-muted">{t("Set the app to Live at Meta. It asks for a privacy page, use this one:", "Meta पर ऐप को Live करें। वह privacy page माँगता है, यह दें:")} {typeof location === "undefined" ? "" : location.origin}/privacy</p>
       </Step>
 
-      <Step n={3} done={passed === wa.templates.length} title={t("Get the wording approved", "संदेश मंज़ूर कराएँ")}>
-        <p>{hi ? `ऐप के ${wa.templates.length} संदेश, हिंदी और अंग्रेज़ी में। ${passed} मंज़ूर हैं।` : `The app has ${wa.templates.length} wordings, in Hindi and English. ${passed} are approved.`} {t("Meta may take up to a day.", "Meta को एक दिन तक लग सकता है।")}</p>
+      <Step n={3} done={passed + codesOk === all} title={t("Get the wording approved", "संदेश मंज़ूर कराएँ")}>
+        <p>{hi ? `ऐप के ${all} संदेश, हिंदी और अंग्रेज़ी में। ${passed + codesOk} मंज़ूर हैं।` : `The app has ${all} wordings, in Hindi and English. ${passed + codesOk} are approved.`} {t("Meta may take up to a day.", "Meta को एक दिन तक लग सकता है।")}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Btn disabled={busy || from("WHATSAPP_TOKEN") === "none" || from("WHATSAPP_BUSINESS_ID") === "none"} onClick={() => void run(async () => { const made = await askTemplates(); if (made.refused) toast.error(made.refused); toast.success(hi ? `${made.asked} संदेश Meta को भेजे।` : `${made.asked} wordings sent to Meta.`); await reload(); })}>{t("Send all to Meta", "सब Meta को भेजें")}</Btn>
           <Btn kind="line" disabled={busy || from("WHATSAPP_TOKEN") === "none"} onClick={() => void run(async () => { await checkTemplates(); await reload(); })}>{t("Check approval", "मंज़ूरी देखें")}</Btn>
@@ -247,6 +249,8 @@ export function WaOwnerDesk() {
               <div className="grid gap-2 pb-3">{(["hi", "en"] as const).map((lang) => <Bubble key={lang} lang={lang} text={waText(kind, lang, WA[kind][lang].sample)} />)}{wa.templates.filter((row) => row.kind === kind && row.reason).map((row) => <p key={row.lang} className="text-sm text-berry">{row.lang === "hi" ? "हिं" : "EN"}: {row.reason}</p>)}</div>
             </details>
           ))}
+          <div className="flex min-h-13 flex-wrap items-center gap-2 py-1.5"><span className="flex-1 font-medium">{t("Login code (OTP)", "लॉगिन कोड (OTP)")}</span>{wa.codes.map((row) => { const [tone, name] = word(row.status); return <Badge key={row.lang} tone={tone}>{row.lang === "hi" ? "हिं" : "EN"} {name}</Badge>; })}</div>
+          {wa.codes.filter((row) => row.reason).map((row) => <p key={row.lang} className="pb-2 text-sm text-berry">{row.reason}</p>)}
         </div>
       </Step>
 

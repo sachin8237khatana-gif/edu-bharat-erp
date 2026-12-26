@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { decideAdmission, officeAdmissions, saveAdmissionSettings } from "@/lib/edubharat/platform-api";
+import { AdmissionsDesk } from "./admissions";
+import { CertificatesDesk } from "./certificates";
 import { platformBills, readVoiceSwitch, saveVoiceSwitch } from "@/lib/edubharat/voice-api";
 import { CalendarX2, ChevronDown, Clock, Images, MessagesSquare, NotebookText, PenLine, Phone, ScanLine, Trophy, Video } from "lucide-react";
 import { Area, Badge, Btn, Card, Empty, Field, Fold, Monogram, PageTitle, rupees, SceneHead, shortDay, SectionTitle, Stat, Tabs, toneOf, Welcome } from "./bits";
@@ -441,7 +442,8 @@ export function SchoolDesk({ section }: { section: string }) {
   const collected = invoices.filter((row) => row.status === "paid").reduce((sum, row) => sum + row.amountPaise, 0);
   const pending = invoices.filter((row) => row.status !== "paid").reduce((sum, row) => sum + row.amountPaise, 0);
   if (section === "people") return <People />;
-  if (section === "admit") return <Admissions />;
+  if (section === "admit") return <AdmissionsDesk />;
+  if (section === "certificates") return <CertificatesDesk />;
   if (section === "ask") return <CampusAsk />;
   if (section === "gov") return <GovDesk />;
   if (section === "session") return <SessionDesk />;
@@ -607,105 +609,19 @@ function People() {
   );
 }
 
-const decisions = { approved: "Approve", pending: "Still checking", documents: "Ask for papers", waiting: "Waiting list", rejected: "Do not approve" } as const;
-
-function Admissions() {
-  const { school } = useCampus();
-  const [rows, setRows] = useState<Awaited<ReturnType<typeof officeAdmissions>> | null>(null);
-  const [openOn, setOpenOn] = useState("");
-  const [closeOn, setCloseOn] = useState("");
-  const [classes, setClasses] = useState("");
-  const [seats, setSeats] = useState("40");
-  const [fee, setFee] = useState("0");
-  const [instructions, setInstructions] = useState("");
-  const [documents, setDocuments] = useState("");
-  async function load(schoolId: string) {
-    const data = await officeAdmissions({ data: { schoolId } });
-    setRows(data);
-    setOpenOn(data.settings.openOn);
-    setCloseOn(data.settings.closeOn);
-    setClasses(data.settings.classes);
-    setSeats(String(data.settings.seats));
-    setFee(String(data.settings.feeRupees));
-    setInstructions(data.settings.instructions);
-    setDocuments(data.settings.documents);
-  }
-  useEffect(() => {
-    if (!school) return;
-    void load(school.id).catch((error) => toast.error(error instanceof Error ? error.message : "Admissions could not be opened."));
-  }, [school]);
-  if (!school || !rows) return <p className="text-sm text-muted">{tr("Opening admissions…")}</p>;
-  return (
-    <div>
-      <PageTitle title={tr("Admissions")} />
-      <p className="mb-3 text-sm text-muted">{tr("Parents apply from the public admission page. Approving adds the child to this school only.")}</p>
-      <Fold title={tr("Admission settings")} hint={openOn && closeOn ? tr("Open {0} to {1}", openOn, closeOn) : tr("Set the dates, classes and seats")}>
-        <div className="grid gap-2 md:grid-cols-2">
-          <Field label={tr("Opens")} type="date" value={openOn} onChange={(event) => setOpenOn(event.target.value)} />
-          <Field label={tr("Closes")} type="date" value={closeOn} onChange={(event) => setCloseOn(event.target.value)} />
-          <Field label={tr("Classes, comma separated")} value={classes} onChange={(event) => setClasses(event.target.value)} />
-          <Field label={tr("Seats per class")} value={seats} onChange={(event) => setSeats(event.target.value)} />
-          <Field label={tr("Admission fee, rupees")} value={fee} onChange={(event) => setFee(event.target.value)} />
-          <Field label={tr("Documents to ask for")} value={documents} onChange={(event) => setDocuments(event.target.value)} />
-        </div>
-        <Area label={tr("Instructions for parents")} value={instructions} onChange={(event) => setInstructions(event.target.value)} />
-        <Btn className="mt-2" onClick={() => void saveAdmissionSettings({
-          data: { schoolId: school.id, openOn, closeOn, classes, seats: Number(seats) || 0, feeRupees: Number(fee) || 0, instructions, documents },
-        }).then(() => toast.success("Admission settings saved.")).catch((error) => toast.error(error instanceof Error ? error.message : "Could not save."))}>{tr("Save settings")}</Btn>
-      </Fold>
-      {rows.applications.map((item) => (
-        <Card key={item.id} className="mt-3">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-lg">{item.studentName}</h2>
-              <p className="text-sm text-muted">{tr("Class {0}, form {1}", item.applyingClass, item.number)}</p>
-            </div>
-            <Badge tone={toneOf(item.status)}>{item.status}</Badge>
-          </div>
-          <p className="mt-2 text-sm">{item.fatherName} / {item.motherName} · {item.phone}</p>
-          <p className="text-sm">{item.address}</p>
-          <p className="text-sm">{tr("Previous: {0} {1}", item.previousSchool || "—", item.previousClass)}</p>
-          <p className="text-sm">{tr("Documents: {0}", item.documentNote || tr("Not listed"))}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {(["approved", "pending", "documents", "waiting", "rejected"] as const).map((status) => (
-              <Btn key={status} kind="line" onClick={() => void decideAdmission({ data: { schoolId: school.id, applicationId: item.id, status } }).then(() => load(school.id)).catch((error) => toast.error(error instanceof Error ? error.message : "Could not update."))}>{tr(decisions[status])}</Btn>
-            ))}
-          </div>
-        </Card>
-      ))}
-      {!rows.applications.length ? <div className="mt-3"><Empty>{tr("No application yet. Parents apply at /admit after you save the settings.")}</Empty></div> : null}
-    </div>
-  );
-}
-
 function Ops() {
   return <StoresDesk transport={<><Card><BusCard /></Card><Card className="mt-3"><RouteForm /></Card></>} />;
 }
 
 function Records() {
   const { ws, school, save } = useCampus();
-  const [learnerId, setLearnerId] = useState("");
   const [notice, setNotice] = useState("");
-  const [sheet, setSheet] = useState("");
   if (!school) return null;
   const learners = ws.learners.filter((learner) => learner.schoolId === school.id);
   return (
     <div>
-      <PageTitle title={tr("Certificates and notices")} />
+      <PageTitle title={tr("Notices")} />
       <Card>
-        <h2 className="text-lg">{tr("Certificate")}</h2>
-        <select className="mt-2 min-h-11 w-full rounded-xl border border-line px-3" value={learnerId} onChange={(event) => setLearnerId(event.target.value)}>
-          <option value="">{tr("Student")}</option>
-          {learners.map((learner) => <option key={learner.id} value={learner.id}>{learner.name}</option>)}
-        </select>
-        <div className="mt-2 flex gap-2">
-          <Btn kind="line" onClick={() => void issue("bonafide")}>{tr("Bonafide")}</Btn>
-          <Btn kind="line" onClick={() => void issue("tc")}>{tr("Transfer certificate")}</Btn>
-        </div>
-        {sheet ? <pre id="print-sheet" className="mt-3 whitespace-pre-wrap text-sm">{sheet}</pre> : null}
-        <Btn className="mt-2" kind="ghost" onClick={() => window.print()}>{tr("Print")}</Btn>
-      </Card>
-      <Card className="mt-3">
         <h2 className="text-lg">{tr("Notice")}</h2>
         <Area label={tr("Text")} value={notice} onChange={(event) => setNotice(event.target.value)} />
         <Btn onClick={() => void save({ type: "notice.create", schoolId: school.id, title: "Campus notice", body: notice, audience: "all", urgent: false })}>{tr("Publish")}</Btn>
@@ -726,12 +642,6 @@ function Records() {
       </Card>
     </div>
   );
-
-  async function issue(kind: "bonafide" | "tc") {
-    if (!learnerId || !school) return;
-    const result = await save({ type: "certificate.issue", schoolId: school.id, learnerId, kind });
-    if (result?.certificate) setSheet(result.certificate);
-  }
 }
 
 function downloadCsv(learners: { name: string; classLabel: string; section: string; rollNo: string; guardianName: string }[]) {

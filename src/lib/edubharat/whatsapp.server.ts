@@ -333,6 +333,42 @@ export async function waCron(authorization: string) {
   return { status: 200, sent: await drain(sql) };
 }
 
+/* ---------- The login code ---------- */
+
+/** Meta writes the words of a login code itself. Only the code and the button are ours. */
+export const OTP_NAME = "eb_login_code_v1";
+const otpTemplate = (lang: WaLang) => ({
+  name: OTP_NAME, language: lang, category: "AUTHENTICATION", message_send_ttl_seconds: 600,
+  components: [{ type: "BODY", add_security_recommendation: true }, { type: "FOOTER", code_expiration_minutes: 10 }, { type: "BUTTONS", buttons: [{ type: "OTP", otp_type: "COPY_CODE", text: lang === "hi" ? "कोड कॉपी करें" : "Copy code" }] }],
+});
+
+/** The language the code can go in now, or null while WhatsApp is not ready for codes. */
+export async function otpReady(sql: Sql, wish: WaLang): Promise<WaLang | null> {
+  if ((await setting(sql, "wa_enabled")) !== "on") return null;
+  const keys = await serviceKeys(sql);
+  if (!keys.WHATSAPP_TOKEN || !keys.WHATSAPP_PHONE_ID) return null;
+  const langs = (await sql<{ lang: WaLang }>`select lang from wa_templates where kind = ${"otp"} and status = ${"APPROVED"}`).map((row) => row.lang);
+  return langs.includes(wish) ? wish : langs[0] ?? null;
+}
+
+/** Sent at once, at any hour, because the person is waiting for it. The code itself is never saved in the message list. */
+export async function sendOtp(sql: Sql, schoolId: string, learnerId: string, phone: string, code: string, lang: WaLang) {
+  const keys = await serviceKeys(sql);
+  const one = [{ type: "text", text: code }];
+  const answer = await send(keys, phone, { type: "template", template: { name: OTP_NAME, language: { code: lang }, components: [{ type: "body", parameters: one }, { type: "button", sub_type: "url", index: "0", parameters: one }] } });
+  if (!answer.ok) {
+    if (answer.next === "stop") await put(sql, "wa_problem", answer.reason);
+    throw new Error("WhatsApp did not take the code. Try again, or ask the office for a login code.");
+  }
+  const paise = count((await sql<Row>`select whatsapp_paise from voice_switch where id = ${"default"}`)[0]?.whatsapp_paise);
+  const id = crypto.randomUUID();
+  await sql`
+    insert into wa_messages (id, school_id, learner_id, kind, lang, phone, params, ref, dedupe, priority, status, wamid, paise, accepted_at, expires_at)
+    values (${id}, ${schoolId}, ${learnerId}, ${"otp"}, ${lang}, ${phone}, ${"[]"}, ${""}, ${`otp:${id}`}, ${0}, ${"sent"}, ${answer.wamid}, ${paise}, now(), now() + interval '10 minutes')
+  `;
+  await bill(sql, schoolId, indiaDay(new Date()), paise, 1);
+}
+
 /* ---------- What Meta tells us ---------- */
 
 export async function waHello(url: URL) {
@@ -452,6 +488,7 @@ export async function waOwner(userId: string) {
     enabled: (await setting(sql, "wa_enabled")) === "on", limit: Number(await setting(sql, "wa_limit")) || 250,
     paise: count((await sql<Row>`select whatsapp_paise from voice_switch where id = ${"default"}`)[0]?.whatsapp_paise),
     verify, hookAt: await setting(sql, "wa_hook_at"), problem: await held(sql), cron: Boolean(env("CRON_SECRET")), origin: await siteAddress(sql),
+    codes: LANGS.map((lang) => { const row = known.get(`otp:${lang}`); return { lang, status: row && row.name === OTP_NAME ? String(row.status) : "NONE", reason: String(row?.reason ?? "") }; }),
     templates: WA_KINDS.flatMap((kind) => LANGS.map((lang) => {
       const row = known.get(`${kind}:${lang}`);
       return { kind, lang, status: row && row.name === WA[kind].name ? String(row.status) : "NONE", category: String(row?.category ?? ""), reason: String(row?.reason ?? "") };
@@ -467,7 +504,7 @@ export async function saveWaOwner(userId: string, input: { enabled: boolean; lim
   if (input.enabled) {
     const keys = await serviceKeys(sql);
     if (!keys.WHATSAPP_TOKEN || !keys.WHATSAPP_PHONE_ID) throw new Error("Save the WhatsApp token and phone number ID first.");
-    const ready = await sql`select 1 as ok from wa_templates where status = ${"APPROVED"} limit 1`;
+    const ready = await sql`select 1 as ok from wa_templates where status = ${"APPROVED"} and kind <> ${"otp"} limit 1`;
     if (!ready[0]) throw new Error("Meta has not approved any message yet. Check the messages, then switch on.");
   }
   await put(sql, "wa_enabled", input.enabled ? "on" : "off");
@@ -490,8 +527,8 @@ export async function readTemplates(sql: Sql) {
     found.push(...(got.data ?? []));
     next = got.paging?.next?.startsWith("https://graph.facebook.com/") ? got.paging.next : undefined;
   }
-  for (const kind of WA_KINDS) for (const lang of LANGS) {
-    const row = found.find((item) => item.name === WA[kind].name && item.language === lang);
+  for (const kind of [...WA_KINDS, "otp" as const]) for (const lang of LANGS) {
+    const row = found.find((item) => item.name === (kind === "otp" ? OTP_NAME : WA[kind].name) && item.language === lang);
     if (!row) { await sql`delete from wa_templates where kind = ${kind} and lang = ${lang}`; continue; }
     const reason = row.rejected_reason && row.rejected_reason !== "NONE" ? text(row.rejected_reason, 160) : "";
     await sql`
@@ -515,12 +552,12 @@ export async function askTemplates(userId: string) {
   const have = new Set((await sql<Row>`select kind, lang from wa_templates`).map((row) => `${row.kind}:${row.lang}`));
   let asked = 0;
   let refused = "";
-  for (const kind of WA_KINDS) for (const lang of LANGS) {
+  for (const kind of [...WA_KINDS, "otp" as const]) for (const lang of LANGS) {
     if (have.has(`${kind}:${lang}`)) continue;
     try {
-      const made = await graph<{ status?: string; category?: string }>(sql, `${id}/message_templates`, { method: "POST", body: waTemplate(kind, lang) });
+      const made = await graph<{ status?: string; category?: string }>(sql, `${id}/message_templates`, { method: "POST", body: kind === "otp" ? otpTemplate(lang) : waTemplate(kind, lang) });
       await sql`
-        insert into wa_templates (kind, lang, name, status, category) values (${kind}, ${lang}, ${WA[kind].name}, ${text(made.status, 20).toUpperCase() || "PENDING"}, ${text(made.category, 20).toUpperCase()})
+        insert into wa_templates (kind, lang, name, status, category) values (${kind}, ${lang}, ${kind === "otp" ? OTP_NAME : WA[kind].name}, ${text(made.status, 20).toUpperCase() || "PENDING"}, ${text(made.category, 20).toUpperCase()})
         on conflict (kind, lang) do update set name = excluded.name, status = excluded.status, category = excluded.category, reason = '', checked_at = now()
       `;
       asked += 1;
@@ -542,7 +579,7 @@ export async function waTest(userId: string, input: { phone: string; lang: WaLan
   if (!phone) throw new Error("Enter a 10-digit mobile number.");
   const keys = await serviceKeys(sql);
   if (!keys.WHATSAPP_TOKEN || !keys.WHATSAPP_PHONE_ID) throw new Error("Save the WhatsApp token and phone number ID first.");
-  const rows = await sql<Row>`select kind, lang from wa_templates where status = ${"APPROVED"} order by (lang = ${input.lang}) desc, (kind = ${"absent"}) desc limit 1`;
+  const rows = await sql<Row>`select kind, lang from wa_templates where status = ${"APPROVED"} and kind <> ${"otp"} order by (lang = ${input.lang}) desc, (kind = ${"absent"}) desc limit 1`;
   const row = rows[0];
   const answer = row && isKind(row.kind)
     ? await send(keys, phone, { type: "template", template: { name: WA[row.kind].name, language: { code: String(row.lang) }, components: [{ type: "body", parameters: WA[row.kind][row.lang as WaLang].sample.map((value) => ({ type: "text", text: waValue(value, 200) })) }] } })

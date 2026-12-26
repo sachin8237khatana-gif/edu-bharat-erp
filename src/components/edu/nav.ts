@@ -1,7 +1,7 @@
 import {
   Baby, BookOpen, Bot, BriefcaseBusiness, Building2, Bus, CalendarCheck, CalendarX2, ChartNoAxesColumn, ClipboardCheck, ClipboardPen, Clock,
   FileSpreadsheet, FolderOpen, Globe, GraduationCap, House, IdCard, Images, IndianRupee, KeyRound, Landmark, LifeBuoy, LibraryBig, MapPinned,
-  Megaphone, MessageCircle, MessagesSquare, NotebookPen, NotebookText, Palette, PenLine, PhoneCall, Presentation, Printer, ScanLine, School, Shield, SlidersHorizontal, Trophy, UserPlus, UserRound, UserX, Users, Video, WalletCards, Warehouse, type LucideIcon,
+  Megaphone, MessageCircle, MessagesSquare, NotebookPen, NotebookText, Palette, PenLine, PhoneCall, Presentation, Printer, ScanLine, School, ScrollText, Shield, SlidersHorizontal, Trophy, UserPlus, UserRound, UserX, Users, Video, WalletCards, Warehouse, type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/edubharat/types";
 
@@ -136,7 +136,8 @@ const desks: Record<Role | "school", RawGroup[]> = {
       ["admit", "Admissions", "प्रवेश", UserPlus],
       ["papers", "Papers", "काग़ज़ात", FolderOpen],
       ["results", "Results and duty", "परिणाम और ड्यूटी", Trophy],
-      ["records", "Certificates and notices", "प्रमाणपत्र और सूचनाएँ", Megaphone],
+      ["certificates", "TC and certificates", "टीसी और प्रमाणपत्र", ScrollText],
+      ["records", "Notices", "सूचनाएँ", Megaphone],
     ]],
     ["Office", "दफ़्तर", [
       ["website", "School website", "स्कूल की वेबसाइट", Globe],
@@ -155,7 +156,7 @@ const desks: Record<Role | "school", RawGroup[]> = {
 const hues: [string, string][] = [
   ["#2f62e6", "home today overview people live support ai"], ["#14805a", "fees whatsapp class academics board leave plans records"], ["#7a45d4", "learn books omr papers exams prompts schools"],
   ["#d4570c", "homework batches slides daily district content data"], ["#c92f74", "messages photos posters notices admit"], ["#0a7f90", "timetable mywork gov website lessons bus keys"],
-  ["#a86a00", "marks progress results cards print play"], ["#c93344", "absence qpaper staff safety"], ["#4a55c8", "reports session ops ask profile more"],
+  ["#a86a00", "marks progress results cards print play certificates"], ["#c93344", "absence qpaper staff safety"], ["#4a55c8", "reports session ops ask profile more"],
 ];
 export function hueOf(id: string) {
   return hues.find(([, ids]) => ids.split(" ").includes(id))?.[0] ?? "#2f62e6";

@@ -550,9 +550,6 @@ export function parseAction(input: unknown): Action {
         roomNo: str(body.roomNo, 20, "room"),
         capacity: num(body.capacity, "capacity", 1, 20),
       };
-    case "certificate.issue":
-      if (body.kind !== "bonafide" && body.kind !== "tc") throw new Error("Certificate type is invalid");
-      return { type, schoolId: schoolId(), learnerId: str(body.learnerId, 80, "student"), kind: body.kind };
     case "event.add":
       return {
         type,

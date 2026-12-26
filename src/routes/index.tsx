@@ -145,7 +145,7 @@ function Home() {
           <p className="flex items-center gap-2.5 text-xl font-bold"><Mark className="h-9 w-9" />Edu Bharat</p>
           <nav aria-label={t("More pages", "और पेज")} className="mt-2 flex flex-col items-start sm:flex-row sm:gap-x-7">
             <Link to="/register" className="inline-flex min-h-11 items-center font-semibold">{t("Bring your school", "अपना स्कूल जोड़ें")}</Link>
-            <Link to="/admit" className="inline-flex min-h-11 items-center font-semibold">{t("Take admission", "प्रवेश लें")}</Link>
+            <Link to="/admit" search={{ org: "" }} className="inline-flex min-h-11 items-center font-semibold">{t("Take admission", "प्रवेश लें")}</Link>
             <Link to="/login" search={{ org: "" }} className="inline-flex min-h-11 items-center font-semibold">{t("Sign in", "लॉगिन")}</Link>
             <Link to="/privacy" className="inline-flex min-h-11 items-center font-semibold">{t("Privacy", "निजता")}</Link>
           </nav>
@@ -159,7 +159,7 @@ function Doors({ t }: { t: Say }) {
   return (
     <>
       <Link to="/register" className="inline-flex min-h-14 items-center justify-center rounded-xl bg-[#f7b733] px-6 text-xl font-bold whitespace-nowrap text-[#17224d] transition active:scale-[0.98]">{t("Bring your school", "अपना स्कूल जोड़ें")}</Link>
-      <Link to="/admit" className="inline-flex min-h-14 items-center justify-center rounded-xl bg-white px-6 text-xl font-bold whitespace-nowrap text-[#17224d] shadow-lift transition active:scale-[0.98]">{t("Take admission", "प्रवेश लें")}</Link>
+      <Link to="/admit" search={{ org: "" }} className="inline-flex min-h-14 items-center justify-center rounded-xl bg-white px-6 text-xl font-bold whitespace-nowrap text-[#17224d] shadow-lift transition active:scale-[0.98]">{t("Take admission", "प्रवेश लें")}</Link>
     </>
   );
 }

@@ -41,7 +41,7 @@ function SchoolPage() {
           </div>
           {site.line ? <p className="mt-5 max-w-2xl text-xl leading-snug">{site.line}</p> : null}
           <div className="mt-6 flex flex-wrap gap-2">
-            {site.admission ? <Link to="/admit" className="inline-flex min-h-12 items-center rounded-xl bg-white px-5 font-semibold text-[#17224d]">{tr("Apply for admission")}</Link> : null}
+            {site.admission ? <Link to="/admit" search={{ org: page.org.replace(/\D/g, "") }} className="inline-flex min-h-12 items-center rounded-xl bg-white px-5 font-semibold text-[#17224d]">{tr("Apply for admission")}</Link> : null}
             {tel ? <a href={`tel:${tel}`} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/60 px-5 font-semibold"><Phone aria-hidden className="h-5 w-5" />{tr("Call the school")}</a> : null}
             <Link to="/login" search={{ org: page.org }} className="inline-flex min-h-12 items-center px-3 font-semibold">{tr("Parent or student sign in")}</Link>
           </div>

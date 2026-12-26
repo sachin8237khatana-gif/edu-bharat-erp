@@ -27,6 +27,7 @@ import {
   type ScoreQuestion,
 } from "./domain";
 import { seedSampleCampus } from "./seed";
+import { FAMILY_MAX } from "./entry";
 import { completeChat, SCHOOL_AI_CAP } from "./gateway";
 import { noteEvent } from "./events";
 import { assignOrg } from "./identity-api";
@@ -1091,6 +1092,14 @@ async function runAction(
         returning id
       `;
       if (!claimed[0]) throw new Error("This child is already linked to a parent.");
+      // Brothers and sisters on the same mobile come with the first code. A number on very many children is not one family.
+      await sql`
+        update learners l set guardian_user_id = ${userId}
+        where l.school_id = ${schoolId} and (l.guardian_user_id is null or l.guardian_user_id = '')
+          and length(right(regexp_replace(l.guardian_phone, '[^0-9]', '', 'g'), 10)) = 10
+          and right(regexp_replace(l.guardian_phone, '[^0-9]', '', 'g'), 10) = (select right(regexp_replace(guardian_phone, '[^0-9]', '', 'g'), 10) from learners where id = ${linkedId})
+          and (select count(*) from learners n where n.school_id = ${schoolId} and right(regexp_replace(n.guardian_phone, '[^0-9]', '', 'g'), 10) = right(regexp_replace(l.guardian_phone, '[^0-9]', '', 'g'), 10)) <= ${FAMILY_MAX}
+      `;
     }
     if (linkedId && role === "student") {
       const claimed = await sql`
@@ -1697,40 +1706,6 @@ async function runAction(
         values (${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.roomNo}, ${action.capacity}, ${0})
       `;
       return { ok: true };
-    }
-    case "certificate.issue": {
-      assertCan(role, desk);
-      const learner = await learnerRow(sql, action.learnerId, schoolId);
-      assertLearnerSchool(learner, schoolId);
-      const issued = new Date().toISOString().slice(0, 10);
-      const kindLabel = action.kind === "tc" ? "Transfer certificate" : "Bonafide certificate";
-      const body = [
-        kindLabel,
-        `${String(school.name)}, ${String(school.branch_name)}, ${String(school.district)}, ${String(school.state_name)}`,
-        `Academic year ${String(school.academic_year)}`,
-        `This is to certify that ${String(learner.name)}, roll ${String(learner.roll_no)}, class ${String(learner.class_label)}-${String(learner.section)}, is on the school register.`,
-        action.kind === "tc"
-          ? "The campus is issuing this transfer certificate on request. It becomes a signed school document only after the principal signs and stamps the printed copy."
-          : "This bonafide note is for a purpose the guardian names. It is not a government attestation.",
-        `Issued on ${issued}.`,
-      ].join("\n\n");
-      await sql`
-        insert into certificates (id, school_id, owner_user_id, learner_id, kind, body, issued_on)
-        values (
-          ${crypto.randomUUID()}, ${schoolId}, ${String(school.owner_user_id)}, ${action.learnerId},
-          ${action.kind}, ${body}, ${issued}
-        )
-      `;
-      await audit(sql, userId, schoolId, "certificate.issue", action.kind);
-      await noteEvent(sql, {
-        schoolId,
-        actorUserId: userId,
-        entityType: "certificate",
-        learnerId: action.learnerId,
-        audience: "family",
-        summary: action.kind === "tc" ? "Transfer certificate issued" : "Bonafide certificate issued",
-      });
-      return { ok: true, certificate: body };
     }
     case "event.add": {
       assertCan(role, desk);

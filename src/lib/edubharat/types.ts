@@ -495,7 +495,6 @@ export type Action =
   | { type: "leave.decide"; schoolId: string; leaveId: string; status: "approved" | "rejected" }
   | { type: "route.add"; schoolId: string; name: string; stops: string; vehicle: string }
   | { type: "hostel.add"; schoolId: string; roomNo: string; capacity: number }
-  | { type: "certificate.issue"; schoolId: string; learnerId: string; kind: "bonafide" | "tc" }
   | { type: "event.add"; schoolId: string; title: string; day: string; place: string }
   | { type: "salary.pay"; schoolId: string; slipId: string }
   | { type: "salary.add"; schoolId: string; staffId: string; monthLabel: string; amountRupees: number }

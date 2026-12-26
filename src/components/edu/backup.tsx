@@ -30,7 +30,7 @@ async function fullBackup(schoolId: string, onStep: (done: number, all: number) 
   const kids = new Map((all.learners ?? []).map((row) => [words(row.id), { name: words(row.name), classLabel: words(row.class_label), section: words(row.section), rollNo: words(row.roll_no) }]));
   const file: BackupFile & { madeOn: string; tables: Record<string, Row[]> } = {
     version: 1, schoolName, madeOn: new Date().toISOString(),
-    learners: (all.learners ?? []).map((row) => ({ name: words(row.name), classLabel: words(row.class_label), section: words(row.section), rollNo: words(row.roll_no), fatherName: words(row.guardian_name), motherName: words(row.mother_name), dob: words(row.dob), gender: words(row.gender), address: words(row.address), phone: words(row.guardian_phone), previousSchool: words(row.previous_school) })),
+    learners: (all.learners ?? []).map((row) => ({ name: words(row.name), classLabel: words(row.class_label), section: words(row.section), rollNo: words(row.roll_no), fatherName: words(row.guardian_name), motherName: words(row.mother_name), dob: words(row.dob), gender: words(row.gender), address: words(row.address), phone: words(row.guardian_phone), previousSchool: words(row.previous_school), admissionNo: "" })),
     attendance: (all.attendance_marks ?? []).flatMap((row) => { const kid = kids.get(words(row.learner_id)); return kid ? [{ ...kid, day: words(row.day).slice(0, 10), status: words(row.status) }] : []; }),
     invoices: (all.fee_invoices ?? []).flatMap((row) => { const kid = kids.get(words(row.learner_id)); return kid ? [{ ...kid, title: words(row.title), amountRupees: Number(row.amount_paise) / 100, status: words(row.status) }] : []; }),
     tables: all,

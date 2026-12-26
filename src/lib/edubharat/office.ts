@@ -27,6 +27,7 @@ export const STUDENT_FIELDS = [
   "address",
   "phone",
   "previousSchool",
+  "admissionNo",
 ] as const;
 
 export type StudentField = (typeof STUDENT_FIELDS)[number];
@@ -45,6 +46,7 @@ export const emptyDraft = (): StudentDraft => ({
   address: "",
   phone: "",
   previousSchool: "",
+  admissionNo: "",
 });
 
 const HEADER_ALIASES: Record<string, StudentField> = {
@@ -73,6 +75,12 @@ const HEADER_ALIASES: Record<string, StudentField> = {
   mobile: "phone",
   guardianphone: "phone",
   previousschool: "previousSchool",
+  admissionno: "admissionNo",
+  admno: "admissionNo",
+  registerno: "admissionNo",
+  registernumber: "admissionNo",
+  srno: "admissionNo",
+  scholarno: "admissionNo",
   lastschool: "previousSchool",
 };
 
@@ -486,6 +494,9 @@ export function draftsFromScan(payload: unknown): StudentDraft[] {
     take("address", ["address", "village"]);
     take("phone", ["phone", "mobile"]);
     take("previousSchool", ["previousSchool", "lastSchool"]);
+    take("admissionNo", ["admissionNo", "registerNo", "srNo"]);
+    take("rollNo", ["rollNo", "roll"]);
+    take("section", ["section"]);
     return draft;
   }).filter((draft) => draft.name);
 }

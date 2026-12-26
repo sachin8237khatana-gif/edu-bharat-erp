@@ -6,21 +6,21 @@ import { createCredentialUser, tempPassword } from "./credentials.server";
 import { formatOrgCode, parseOrgCode } from "./org-code";
 
 /** Accounts this app made itself. Only these can be given a new password by a school. */
-const OURS = "@edubharat.app";
-type Family = "parent" | "student";
+export const OURS = "@edubharat.app";
+export type Family = "parent" | "student";
 
 /** Made by this app for this exact school. A login from another school is never changed from here. */
-const ofSchool = (email: string, org: string) => email.endsWith(OURS) && email.slice(0, -OURS.length).split(".").includes(org);
+export const ofSchool = (email: string, org: string) => email.endsWith(OURS) && email.slice(0, -OURS.length).split(".").includes(org);
 
-const tail = (value: unknown) => String(value ?? "").replace(/\D/g, "").slice(-10);
+export const tail = (value: unknown) => String(value ?? "").replace(/\D/g, "").slice(-10);
 
-async function liveSchool(sql: Sql, orgCode: string) {
+export async function liveSchool(sql: Sql, orgCode: string) {
   const school = (await sql<Row>`select id, org_code, is_live from schools where org_code = ${parseOrgCode(orgCode)}`)[0];
   if (!school || school.is_live !== true) throw new Error("No live school found for this Organization ID.");
   return { id: String(school.id), org: formatOrgCode(String(school.org_code)).replace("-", "").toLowerCase() };
 }
 
-async function setPassword(sql: Sql, userId: string, plain: string) {
+export async function setPassword(sql: Sql, userId: string, plain: string) {
   const { hashPassword } = await import("better-auth/crypto");
   const hash = await hashPassword(plain);
   const now = new Date().toISOString();
@@ -77,7 +77,7 @@ async function familyAccounts(sql: Sql, school: { id: string; org: string }, pho
   );
 }
 
-async function matching(sql: Sql, accounts: { id: string; email: string }[], plain: string) {
+export async function matching(sql: Sql, accounts: { id: string; email: string }[], plain: string) {
   const { verifyPassword } = await import("better-auth/crypto");
   for (const account of accounts) {
     const saved = (await sql<{ password: string | null }>`select password from "account" where "userId" = ${account.id} and "providerId" = ${"credential"}`)[0]?.password;

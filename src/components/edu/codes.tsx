@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { studentSlips } from "@/lib/edubharat/entry-api";
 import { classCodes } from "@/lib/edubharat/erp-api";
 import { whatsAppLink } from "@/lib/edubharat/office";
 import { formatOrgCode } from "@/lib/edubharat/org-code";
@@ -10,6 +11,7 @@ import { useBusy, useT } from "./use-load";
 import { toast } from "./words";
 
 type Codes = Awaited<ReturnType<typeof classCodes>>;
+type Slips = Awaited<ReturnType<typeof studentSlips>>;
 const site = () => `${window.location.origin}/login`;
 
 /** Login codes: a printed slip for every child of a class, or one code again for a family that forgot its password. */
@@ -21,6 +23,7 @@ export function LoginCodes({ learnerId, setLearnerId }: { learnerId: string; set
   const [klass, setKlass] = useState(labels[0] ?? "");
   const [role, setRole] = useState<"parent" | "student">("parent");
   const [codes, setCodes] = useState<Codes | null>(null);
+  const [kids, setKids] = useState<Slips | null>(null);
   const [one, setOne] = useState<{ code: string; role: string; id: string } | null>(null);
   const { busy, run } = useBusy();
   const child = ws.learners.find((row) => row.id === learnerId);
@@ -28,14 +31,32 @@ export function LoginCodes({ learnerId, setLearnerId }: { learnerId: string; set
   return (
     <>
       <Card className="no-print">
-        <h2 className="text-lg">{t("Codes for a whole class", "पूरी कक्षा के कोड")}</h2>
-        <p className="mt-1 text-sm text-muted">{t("One slip for each child who has no login yet. Print them, cut them, and send them home.", "जिस बच्चे का लॉगिन नहीं बना, उसकी एक पर्ची। प्रिंट करें, काटें और घर भेजें।")}</p>
+        <h2 className="text-lg">{t("Login slips for a whole class", "पूरी कक्षा की लॉगिन पर्चियाँ")}</h2>
+        <p className="mt-1 text-sm text-muted">{role === "student" ? t("A student needs only the register number, class and birth date. Children without a number get one now.", "विद्यार्थी को सिर्फ़ रजिस्टर नंबर, कक्षा और जन्म तिथि चाहिए। जिनका नंबर नहीं है, उन्हें अभी मिल जाएगा।") : t("One slip for each child who has no login yet. Print them, cut them, and send them home.", "जिस बच्चे का लॉगिन नहीं बना, उसकी एक पर्ची। प्रिंट करें, काटें और घर भेजें।")}</p>
         <div className="mt-2 grid grid-cols-2 gap-2">
-          <Pick label={t("Class", "कक्षा")} items={labels.map((label) => [label, label] as const)} value={klass} onChange={(next) => { setKlass(next); setCodes(null); }} />
-          <Pick label={t("For", "किसके लिए")} items={[["parent", t("Parents", "अभिभावक")], ["student", t("Students", "विद्यार्थी")]]} value={role} onChange={(next) => { setRole(next as "parent" | "student"); setCodes(null); }} />
+          <Pick label={t("Class", "कक्षा")} items={labels.map((label) => [label, label] as const)} value={klass} onChange={(next) => { setKlass(next); setCodes(null); setKids(null); }} />
+          <Pick label={t("For", "किसके लिए")} items={[["parent", t("Parents", "अभिभावक")], ["student", t("Students", "विद्यार्थी")]]} value={role} onChange={(next) => { setRole(next as "parent" | "student"); setCodes(null); setKids(null); }} />
         </div>
-        <Btn className="mt-3 w-full" disabled={busy || !klass} onClick={() => void run(async () => setCodes(await classCodes({ data: { schoolId, classLabel: klass, role } })))}>{t("Make the codes", "कोड बनाएँ")}</Btn>
+        <Btn className="mt-3 w-full" disabled={busy || !klass} onClick={() => void run(async () => { if (role === "student") setKids(await studentSlips({ data: { schoolId, classLabel: klass } })); else setCodes(await classCodes({ data: { schoolId, classLabel: klass, role } })); })}>{t("Make the slips", "पर्चियाँ बनाएँ")}</Btn>
       </Card>
+      {kids ? (
+        <section className="mt-3">
+          <div className="no-print mb-2 flex items-center justify-between gap-3"><h2 className="text-lg">{hi ? `${kids.slips.length} पर्चियाँ` : `${kids.slips.length} slips`}</h2>{kids.slips.length ? <Btn kind="line" onClick={() => window.print()}>{t("Print slips", "पर्चियाँ प्रिंट करें")}</Btn> : null}</div>
+          {kids.slips.some((slip) => !slip.born && !slip.hasLogin) ? <p className="no-print mb-2 rounded-xl bg-yellow-tint p-3 text-sm">{t("No birth date in the record, so these need a code from below:", "रिकॉर्ड में जन्म तिथि नहीं है, इन्हें नीचे से कोड दें:")} {kids.slips.filter((slip) => !slip.born && !slip.hasLogin).slice(0, 20).map((slip) => slip.name).join(", ")}</p> : null}
+          <div className="print-cards grid gap-2 sm:grid-cols-2">
+            {kids.slips.map((slip) => (
+              <article key={slip.id} className="rounded-xl border border-dashed border-[#56617f] bg-white p-3 text-[#17224d]">
+                <p className="text-sm">{kids.school}</p>
+                <p className="text-lg leading-tight font-bold">{slip.name} <span className="text-base font-normal">{klass}-{slip.section}, {slip.rollNo}</span></p>
+                <p className="mt-1 text-sm">{site()}</p>
+                <p className="text-sm">{t("Organization ID", "ऑर्ग. आईडी")} <strong>{kids.org}</strong></p>
+                <p className="mt-1">{t("Register number", "रजिस्टर नंबर")} <strong className="text-xl tracking-wide">{slip.register}</strong></p>
+                <p className="text-sm">{slip.hasLogin ? t("Login is made. Use the password.", "लॉगिन बना हुआ है। पासवर्ड डालें।") : t("First time: class and date of birth.", "पहली बार: कक्षा और जन्म तिथि।")}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
       {codes ? (
         <section className="mt-3">
           <div className="no-print mb-2 flex items-center justify-between gap-3"><h2 className="text-lg">{hi ? `${codes.slips.length} पर्चियाँ` : `${codes.slips.length} slips`}</h2>{codes.slips.length ? <Btn kind="line" onClick={() => window.print()}>{t("Print slips", "पर्चियाँ प्रिंट करें")}</Btn> : null}</div>

@@ -84,23 +84,8 @@ function draftOf(input: unknown): StudentDraft {
 }
 
 async function insertLearner(sql: Sql, school: Row, draft: StudentDraft) {
-  const schoolId = String(school.id);
-  const count = await sql<{ n: number }>`select count(*)::int as n from learners where school_id = ${schoolId}`;
-  if (asNum(count[0]?.n) >= asNum(school.student_cap)) throw new Error("This plan's student limit is full");
-  const id = crypto.randomUUID();
-  const roll = draft.rollNo || String(asNum(count[0]?.n) + 1);
-  await sql`
-    insert into learners (
-      id, school_id, owner_user_id, name, class_label, section, roll_no, guardian_name, guardian_phone,
-      board_id, stream, consent_on, sample, dob, gender, address, mother_name, previous_school
-    ) values (
-      ${id}, ${schoolId}, ${String(school.owner_user_id)}, ${draft.name}, ${draft.classLabel || "1"},
-      ${draft.section || "A"}, ${roll}, ${draft.fatherName || "Guardian"}, ${draft.phone || ""},
-      ${String(school.board_id)}, ${null}, current_date, ${false}, ${draft.dob}, ${draft.gender},
-      ${draft.address}, ${draft.motherName}, ${draft.previousSchool}
-    )
-  `;
-  return id;
+  const { addChild } = await import("./numbers.server");
+  return addChild(sql, school, { ...draft, father: draft.fatherName, mother: draft.motherName });
 }
 
 export const scanRegister = createServerFn({ method: "POST" })

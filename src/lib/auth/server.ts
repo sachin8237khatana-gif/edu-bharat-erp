@@ -30,10 +30,10 @@
  * a verified id via `@/lib/auth/middleware`.
  */
 import { betterAuth } from "better-auth";
-import { bearer, genericOAuth } from "better-auth/plugins";
+import { bearer, genericOAuth, oneTimeToken } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { getCookie } from "@tanstack/react-start/server";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { neonPool } from "../../../scripts/neon-pool.mjs";
 import { ensureDbReady, getPglite } from "../db";
 import { emailAndPasswordEnabled } from "./email-password";
@@ -174,6 +174,8 @@ const grokOAuthPlugin = authConfigured
     })
   : null;
 
+export const doorHash = (token: string) => createHash("sha256").update(token).digest("base64url");
+
 export const auth = betterAuth({
   baseURL,
   // Deployed apps inject BETTER_AUTH_SECRET. Preview: process-stable secret on
@@ -247,6 +249,10 @@ export const auth = betterAuth({
     // fires when an Authorization header is present, so the cookie path
     // (deployed apps) is unaffected.
     bearer(),
+
+    // Opens a session after a WhatsApp login code. `edubharat/entry.server.ts` makes the
+    // token once the code is right; nobody can ask for one from a browser.
+    oneTimeToken({ disableClientRequest: true, expiresIn: 2, storeToken: { type: "custom-hasher", hash: async (token) => doorHash(token) } }),
 
     // Bridges Better Auth's Set-Cookie into TanStack Start responses. MUST be
     // last so it runs after every other plugin's hooks.
